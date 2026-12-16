@@ -728,5 +728,40 @@ func _init() -> void:
 	print("SIM30-5 day=%d alive=%d" % [s5_30.day, alive5])
 	check(alive5 >= 25, "30 hari fase 5 desa tidak kolaps")
 
+	# --- Fase 6a: magic dan kepercayaan ---
+	var f6a = SimState.create(occupied(), 20301)
+	var e6a = SimEngine.new(f6a)
+	var me6a = f6a.player()
+	me6a.food = 3
+	var temple6 = f6a.world.find_kind("kuil", "A")
+	me6a.pos = temple6.pos + Vector2(temple6.radius + 1.0, 0)
+	var belief_before = float(f6a.belief_by_village["A"])
+	e6a.do_action("ritual")
+	check(float(f6a.belief_by_village["A"]) > belief_before
+		and f6a.dependence > 0.0, "ritual menaikkan kepercayaan dan ketergantungan")
+	var patient6 = f6a.persons[1]
+	patient6.health = 40.0
+	patient6.pos = me6a.pos + Vector2(1.0, 0)
+	e6a.do_action("sembuh")
+	check(patient6.health > 40.0, "sembuh memulihkan warga sakit")
+	var forecast6 = e6a.do_action("ramal")
+	check(forecast6.contains("Makhluk kuno"), "ramal memberi tahu jadwal makhluk")
+	f6a.dependence = 80.0
+	f6a.last_ritual_day = f6a.day - 5
+	e6a._magic_daily()
+	check(f6a.has_title("kuil", "Nabi Lumbung", me6a.person_id),
+		"ketergantungan tinggi melahirkan gelar kultus")
+	var s6a30 = SimState.create(occupied(), 20302)
+	var e6a30 = SimEngine.new(s6a30)
+	for i in 30 * 1440:
+		e6a30.tick()
+	var alive6a = 0
+	for person in s6a30.persons:
+		if person.alive:
+			alive6a += 1
+	print("SIM30-6A day=%d alive=%d belief=%.0f" % [
+		s6a30.day, alive6a, float(s6a30.belief_by_village["A"])])
+	check(alive6a >= 25, "30 hari fase 6a desa tidak kolaps")
+
 	print("RESULT: %d PASS, %d FAIL" % [passes, failures])
 	quit(1 if failures > 0 else 0)

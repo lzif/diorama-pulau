@@ -265,3 +265,14 @@ hidup kasar. Total 25 person termasuk pemain.
   pemilik. Pemicu: tidak ada, kecuali pemilik membuka lagi.
   Dampak: kebebasan lewat badan dan struktur, bukan menu dewa.
 - Uji simulasi 30 hari fase 5 bersih.
+
+## Fase 6a, magic
+
+- Kepercayaan per desa sebagai mata uang magic. Ritual panen di
+  kuil memakai sesaji dan badan pemain, hasil hujan tidak pasti.
+  Sembuh memulihkan warga sakit dengan biaya badan sendiri.
+  Ramal memberi tahu jadwal makhluk, ketegangan, dan musim.
+- Pendeta menyembuhkan warga sakit saat kepercayaan cukup.
+- Mukjizat berulang menaikkan ketergantungan, desa menunggu dan
+  kerja melambat bila ritual berhenti, gelar Nabi Lumbung lahir
+  dari kultus. Uji simulasi 30 hari fase 6a bersih.

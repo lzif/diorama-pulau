@@ -62,6 +62,7 @@ func _new_day() -> void:
 	for v in ["A", "B"]:
 		state.coal_by_village[v] = clampf(
 			float(state.coal_by_village[v]) + 3.0, 0.0, 40.0)
+	_magic_daily()
 	_trade_between_villages()
 	_tension_daily()
 	_ambition_daily()
@@ -487,7 +488,7 @@ const ACTION_MINUTES = {
 	"pukul": 2, "kuasa": 15, "bangun-pagar": 30, "bangun-peti": 30,
 	"bangun-pohon": 20, "hancurkan": 15, "pompa": 5,
 	"bangun-rumah": 120, "bangun-alat": 60, "luruskan": 10, "mengaku": 15, "tanah-naik": 45, "tanah-turun": 45,
-	"bangun-gudang": 90, "bangun-menara": 90, "bangun-tembok": 45,
+	"bangun-gudang": 90, "ritual": 60, "sembuh": 30, "ramal": 20, "bangun-menara": 90, "bangun-tembok": 45,
 }
 
 
@@ -577,6 +578,11 @@ func do_action(action: String) -> String:
 		"hancurkan":
 			msg = _destroy_structure(me)
 			if msg.begins_with("Tidak ada"):
+				return msg
+		"ritual", "sembuh", "ramal":
+			msg = _magic_action(action, me, near)
+			if msg.begins_with("Dekati") or msg.begins_with("Butuh") \
+					or msg.begins_with("Tidak ada yang sakit"):
 				return msg
 		"tanah-naik", "tanah-turun":
 			msg = _mutate_terrain(action, me)
@@ -928,6 +934,93 @@ func _mutate_terrain(action: String, me) -> String:
 		me.person_id, spot)
 	return "Kamu %s tanah di depanmu, %d sel berubah. Warga melihat." % [
 		"meninggikan" if amount > 0 else "merendahkan", changed]
+
+
+## Fase 6a magic: kepercayaan adalah mata uangnya, badan bayarannya.
+func _magic_daily() -> void:
+	for v in ["A", "B"]:
+		# Pendeta menyembuhkan warga sakit bila kepercayaan cukup.
+		if float(state.belief_by_village[v]) >= 45.0:
+			for person in state.persons:
+				if person.village == v and person.alive \
+						and person.health < 70.0 \
+						and person.person_id != state.player_person_id:
+					person.health = clampf(person.health + 12.0, 0.0, 100.0)
+					person.activity = "disembuhkan pendeta"
+					break
+		state.belief_by_village[v] = clampf(
+			float(state.belief_by_village[v])
+			+ (1.0 if float(state.trust_by_village[v]) > 60.0 else -0.5),
+			0.0, 100.0)
+	# Ketergantungan: mukjizat berulang membuat desa menunggu.
+	if state.dependence > 55.0 and state.day - state.last_ritual_day >= 2:
+		state.trust_by_village["A"] = clampf(
+			float(state.trust_by_village["A"]) - 4.0, 0.0, 100.0)
+		state.emit("cult",
+			"Desa menunggu mukjizat berikutnya, kerja ladang melambat.")
+		state.field_by_village["A"] = maxf(0.0,
+			float(state.field_by_village["A"]) - 2.0)
+	if state.dependence > 75.0 and not state.has_title(
+			"kuil", "Nabi Lumbung", state.player_person_id):
+		state.titles.append({"faction": "kuil", "title": "Nabi Lumbung",
+			"person_id": state.player_person_id, "day": state.day})
+		state.add_chronicle("gelar", "Pengikut menyebut pendatang Nabi Lumbung.")
+
+
+func _magic_action(action: String, me, near) -> String:
+	if action == "sembuh":
+		var patient = near
+		if patient == null or patient.health >= 85.0:
+			patient = null
+			for person in state.persons:
+				if person.alive and person.person_id != me.person_id \
+						and person.health < 85.0 \
+						and person.pos.distance_to(me.pos) < 5.0:
+					patient = person
+					break
+		if patient == null:
+			return "Tidak ada yang sakit cukup dekat untuk disembuhkan."
+		me.fatigue = clampf(me.fatigue + 12.0, 0.0, 100.0)
+		me.health = clampf(me.health - 3.0, 0.0, 100.0)
+		patient.health = clampf(patient.health + 25.0, 0.0, 100.0)
+		state.remember(patient, "sembuh", me.person_id, 3.5,
+			"Pendatang menyembuhkanku.")
+		state.witness(me.pos, "sembuh", me.person_id, 2.0,
+			"Pendatang menyembuhkan %s." % patient.display_name)
+		state.belief_by_village[patient.village] = clampf(
+			float(state.belief_by_village[patient.village]) + 4.0, 0.0, 100.0)
+		state.dependence = clampf(state.dependence + 3.0, 0.0, 100.0)
+		return "Kamu menyembuhkan %s, badanmu ikut lelah." % patient.display_name
+	var temple = state.world.nearest(me.pos, ["kuil"], 7.0)
+	if temple == null:
+		return "Dekati kuil untuk %s." % action
+	var v = temple.village
+	if action == "ramal":
+		var forecast = "Makhluk kuno lewat ladang jam 09.00"
+		if state.tension_food:
+			forecast += ", lumbung desa %s sedang genting" % state.tension_village
+		forecast += ", musim %s." % state.season()
+		state.trust_by_village[v] = clampf(
+			float(state.trust_by_village[v]) + 1.0, 0.0, 100.0)
+		return "Ramalan cuaca: " + forecast
+	# Ritual panen: sesaji makanan, kepercayaan naik, hasil tidak pasti.
+	if me.food < 1:
+		return "Butuh 1 makanan untuk sesaji ritual."
+	me.food -= 1
+	me.fatigue = clampf(me.fatigue + 10.0, 0.0, 100.0)
+	state.last_ritual_day = state.day
+	state.belief_by_village[v] = clampf(
+		float(state.belief_by_village[v]) + 6.0, 0.0, 100.0)
+	state.trust_by_village[v] = clampf(
+		float(state.trust_by_village[v]) + 4.0, 0.0, 100.0)
+	state.dependence = clampf(state.dependence + 6.0, 0.0, 100.0)
+	state.witness(temple.pos, "ritual", me.person_id, 2.5,
+		"Pendatang memimpin ritual panen.")
+	if state.rng.randf() < 0.4 + float(state.belief_by_village[v]) / 250.0:
+		state.field_by_village[v] = clampf(
+			float(state.field_by_village[v]) + 6.0, 0.0, 120.0)
+		return "Ritual diterima, hujan tipis turun ke ladang desa %s." % v
+	return "Ritual selesai, langit diam. Kepercayaan tetap naik."
 
 
 func _weather_power(me) -> String:

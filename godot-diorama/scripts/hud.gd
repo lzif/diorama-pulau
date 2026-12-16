@@ -312,6 +312,12 @@ func _build_game_ui() -> void:
 		func() -> void: game_action.emit("tanah-naik"))
 	_add_button(actions3, "Tanah Turun",
 		func() -> void: game_action.emit("tanah-turun"))
+	_add_button(actions3, "Ritual",
+		func() -> void: game_action.emit("ritual"))
+	_add_button(actions3, "Sembuh",
+		func() -> void: game_action.emit("sembuh"))
+	_add_button(actions3, "Ramal",
+		func() -> void: game_action.emit("ramal"))
 	# Debug di kanan atas, jauh dari zona joystick kiri bawah.
 	_debug_btn = Button.new()
 	_debug_btn.text = "Debug"
