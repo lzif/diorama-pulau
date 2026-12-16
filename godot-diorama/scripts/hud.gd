@@ -102,8 +102,8 @@ func _ready() -> void:
 func _add_button(parent: Container, text: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size = Vector2(96, 52)
-	button.add_theme_font_size_override("font_size", 19)
+	button.custom_minimum_size = Vector2(112, 46)
+	button.add_theme_font_size_override("font_size", 16)
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = Color(0.13, 0.20, 0.24, 0.78)
 	normal.corner_radius_top_left = 14
@@ -260,22 +260,19 @@ func _build_game_ui() -> void:
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_message.size = Vector2(620, 64)
 	_fps = _make_label("", 16, Vector2(28, 208))
-	var actions_box := VBoxContainer.new()
-	actions_box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	actions_box.offset_left = -640
-	actions_box.offset_top = -256
-	actions_box.offset_right = -18
-	actions_box.offset_bottom = -86
-	actions_box.add_theme_constant_override("separation", 8)
-	add_child(actions_box)
-	var actions := HBoxContainer.new()
-	actions.alignment = BoxContainer.ALIGNMENT_END
-	actions.add_theme_constant_override("separation", 8)
-	actions_box.add_child(actions)
-	var actions2 := HBoxContainer.new()
-	actions2.alignment = BoxContainer.ALIGNMENT_END
-	actions2.add_theme_constant_override("separation", 8)
-	actions_box.add_child(actions2)
+	# Semua tombol kata kerja dalam grid 5 kolom supaya tidak
+	# meluber keluar layar saat fase menambah tombol.
+	var actions := GridContainer.new()
+	actions.columns = 5
+	actions.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	actions.offset_left = -640
+	actions.offset_top = -366
+	actions.offset_right = -18
+	actions.offset_bottom = -86
+	actions.add_theme_constant_override("h_separation", 8)
+	actions.add_theme_constant_override("v_separation", 8)
+	add_child(actions)
+	var actions2 := actions
 	_add_button(actions, "Bicara",
 		func() -> void: game_action.emit("bicara"))
 	# Arah dan barang dipilih pemain, bukan ditebak sistem.
@@ -290,10 +287,7 @@ func _build_game_ui() -> void:
 			["Pukul", "pukul"], ["Kuasa", "kuasa"]]:
 		_add_button(actions2, pair[0],
 			func(a := String(pair[1])) -> void: game_action.emit(a))
-	var actions3 := HBoxContainer.new()
-	actions3.alignment = BoxContainer.ALIGNMENT_END
-	actions3.add_theme_constant_override("separation", 8)
-	actions_box.add_child(actions3)
+	var actions3 := actions
 	_build_btn = _add_button(actions3, "Bangun: Pagar", func() -> void:
 		var kinds = ["pagar", "peti", "pohon", "rumah", "alat", "gudang", "menara", "tembok", "mesin", "tambang"]
 		_build_kind = kinds[(kinds.find(_build_kind) + 1) % kinds.size()]

@@ -315,3 +315,14 @@ hidup kasar. Total 25 person termasuk pemain.
 - Save satu slot autosave tanpa muat mundur, catch-up maksimal
   satu hari game. Pemicu: keputusan pemilik. Dampak: pilihan
   permanen.
+
+## v2.0 final semua fase
+
+- Satu APK final v2.0 versionCode 10, keystore permanen yang sama,
+  sesudah fix Fase 1a dan Fase 1b, 2, 3, 4, 5, 6a, 6b, 6c.
+- Tombol kata kerja grid 5 kolom supaya muat di layar.
+- Uji akhir: test_sim 117 PASS termasuk simulasi 30 hari tiap
+  fase, test_input semua lulus, headless run nol error, screenshot
+  karakter dan dewa dilihat sendiri, apksigner dan aapt2 cocok.
+- Bukti HP fisik belum ada, checklist uji akhir satu sesi ada di
+  laporan pemilik.
