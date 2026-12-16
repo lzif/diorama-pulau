@@ -337,6 +337,8 @@ func _on_game_action(action: String) -> void:
 	var me = _sim.player()
 	me.pos = Vector2(_player.global_position.x, _player.global_position.z)
 	_hud.set_message(_engine.do_action(action))
+	if action in ["tanah-naik", "tanah-turun"]:
+		_builder.refresh_terrain()
 	_sync_dynamic_structures()
 	SaveManager.save(_sim)
 
@@ -349,8 +351,12 @@ func _sync_dynamic_structures() -> void:
 		if b.kind == "pohon" and b.condition <= 0.0:
 			_builder.hide_tree_at(b.pos)
 			continue
+		if b.condition <= 0.0 and b.kind in ["rumah", "kuil", "bengkel",
+				"pasar", "sumur"]:
+			_builder.hide_structure_at(b.pos)
+			continue
 		if b.kind not in ["pagar", "peti", "pohon-tanam",
-				"rumah-pemain", "alat"]:
+				"rumah-pemain", "alat", "gudang", "menara", "tembok"]:
 			continue
 		seen[b.building_id] = true
 		if b.condition <= 0.0:
@@ -390,6 +396,19 @@ func _sync_dynamic_structures() -> void:
 				Color(0.58, 0.36, 0.24))
 			Geo.box(node, Vector3(0, 0.75, 1.52), Vector3(0.8, 1.5, 0.08),
 				Color(0.40, 0.29, 0.19))
+		elif b.kind == "gudang":
+			Geo.box(node, Vector3(0, 1.0, 0), Vector3(3.6, 2.0, 3.0),
+				Color(0.72, 0.55, 0.36))
+			Geo.prism(node, Vector3(0, 2.0, 0), Vector3(4.1, 1.4, 3.5),
+				Color(0.45, 0.32, 0.22))
+		elif b.kind == "menara":
+			Geo.cyl(node, Vector3(0, 2.2, 0), 1.1, 4.4,
+				Color(0.78, 0.74, 0.68), Vector3.ZERO, 10)
+			Geo.cone(node, Vector3(0, 5.3, 0), 1.7, 1.8,
+				Color(0.36, 0.42, 0.55), 10)
+		elif b.kind == "tembok":
+			Geo.box(node, Vector3(0, 0.8, 0), Vector3(2.6, 1.6, 0.5),
+				Color(0.66, 0.62, 0.56))
 		elif b.kind == "alat":
 			Geo.box(node, Vector3(0, 0.45, 0), Vector3(1.3, 0.9, 0.9),
 				Color(0.38, 0.40, 0.44))

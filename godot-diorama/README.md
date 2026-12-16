@@ -251,3 +251,17 @@ hidup kasar. Total 25 person termasuk pemain.
 - Mayat lama dikubur dan person dibersihkan supaya daftar tidak
   tumbuh tanpa batas.
 - Uji simulasi 30 hari fase 4 bersih.
+
+## Fase 5, sandbox diperluas
+
+- Bangun struktur sederhana: pagar, peti, pohon, rumah, alat,
+  gudang, menara, tembok, masing-masing menyentuh kebutuhan atau
+  ekonomi desa. Hancurkan meluas ke rumah, kuil, bengkel, pasar,
+  sumur, dengan akibat ekonomi, faksi, ingatan, dan kronik.
+  Bengkel hancur tidak menyala lagi oleh aturan per jam.
+- Ubah terrain skala kecil naik dan turun, heightfield data
+  berubah, view digambar ulang, delta awet di save, saksi ingat.
+- Spawn bebas dan kuasa dewa penuh named limit sesuai keputusan
+  pemilik. Pemicu: tidak ada, kecuali pemilik membuka lagi.
+  Dampak: kebebasan lewat badan dan struktur, bukan menu dewa.
+- Uji simulasi 30 hari fase 5 bersih.

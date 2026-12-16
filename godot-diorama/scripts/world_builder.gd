@@ -135,7 +135,7 @@ func _validate_layout() -> void:
 func _register_fadeable(root: Node3D, center: Vector3, half: Vector3) -> void:
 	var nodes: Array = []
 	_collect_meshes(root, nodes)
-	roofs.append({"nodes": nodes, "center": center, "half": half})
+	roofs.append({"nodes": nodes, "center": center, "half": half, "root": root})
 
 
 func _collect_meshes(node: Node, out: Array) -> void:
@@ -403,6 +403,20 @@ func _build_forest() -> void:
 
 
 ## Sembunyikan pohon record yang dihancurkan dari MultiMesh hutan.
+## Sembunyikan bangunan statis yang record-nya hancur.
+func hide_structure_at(pos: Vector2) -> void:
+	var best: Node3D = null
+	var best_d = 6.0
+	for entry in roofs:
+		var center: Vector3 = entry["center"]
+		var d = pos.distance_to(Vector2(center.x, center.z))
+		if d < best_d:
+			best_d = d
+			best = entry["root"]
+	if best != null:
+		best.visible = false
+
+
 func hide_tree_at(pos: Vector2) -> void:
 	var best = -1
 	var best_d = 2.0

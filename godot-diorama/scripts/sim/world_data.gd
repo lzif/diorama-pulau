@@ -56,6 +56,21 @@ func height_deltas() -> Dictionary:
 	return out
 
 
+## Ubah terrain skala kecil, delta tersimpan lewat height_deltas.
+func mutate_area(center: Vector2, radius: float, amount: float) -> int:
+	var changed = 0
+	for iz in GRID:
+		for ix in GRID:
+			var wx = -EXTENT + ix * STEP
+			var wz = -EXTENT + iz * STEP
+			var d = center.distance_to(Vector2(wx, wz))
+			if d <= radius:
+				var falloff = 1.0 - d / radius
+				heights[iz * GRID + ix] += amount * falloff
+				changed += 1
+	return changed
+
+
 func apply_height_deltas(deltas: Dictionary) -> void:
 	for key in deltas.keys():
 		var idx = int(key)

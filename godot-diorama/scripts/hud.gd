@@ -295,7 +295,7 @@ func _build_game_ui() -> void:
 	actions3.add_theme_constant_override("separation", 8)
 	actions_box.add_child(actions3)
 	_build_btn = _add_button(actions3, "Bangun: Pagar", func() -> void:
-		var kinds = ["pagar", "peti", "pohon", "rumah", "alat"]
+		var kinds = ["pagar", "peti", "pohon", "rumah", "alat", "gudang", "menara", "tembok"]
 		_build_kind = kinds[(kinds.find(_build_kind) + 1) % kinds.size()]
 		_build_btn.text = "Bangun: " + _build_kind.capitalize())
 	_add_button(actions3, "Bangun",
@@ -308,6 +308,10 @@ func _build_game_ui() -> void:
 		func() -> void: game_action.emit("luruskan"))
 	_add_button(actions3, "Mengaku",
 		func() -> void: game_action.emit("mengaku"))
+	_add_button(actions3, "Tanah Naik",
+		func() -> void: game_action.emit("tanah-naik"))
+	_add_button(actions3, "Tanah Turun",
+		func() -> void: game_action.emit("tanah-turun"))
 	# Debug di kanan atas, jauh dari zona joystick kiri bawah.
 	_debug_btn = Button.new()
 	_debug_btn.text = "Debug"

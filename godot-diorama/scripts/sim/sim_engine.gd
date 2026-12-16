@@ -292,6 +292,10 @@ func _hourly_rules() -> void:
 	if m % 60 != 0:
 		return
 	for v in ["A", "B"]:
+		var shop_rec = state.world.find_kind("bengkel", v)
+		if shop_rec != null and shop_rec.condition <= 0.0:
+			state.workshop_by_village[v] = false
+			continue
 		var stock = float(state.coal_by_village[v])
 		if stock > 0.0:
 			state.coal_by_village[v] = maxf(0.0, stock - 0.35)
@@ -318,7 +322,7 @@ func _hourly_rules() -> void:
 		var damage = state.rng.randf_range(2.0, 6.0)
 		var fences = 0
 		for b in state.world.buildings:
-			if b.kind == "pagar" and b.condition > 0.0:
+			if b.kind in ["pagar", "tembok"] and b.condition > 0.0:
 				fences += 1
 		if fences >= 2:
 			damage *= 0.5
@@ -482,7 +486,8 @@ const ACTION_MINUTES = {
 	"beri-kayu": 3, "ambil-kayu": 3, "bantu": 45, "makan": 10,
 	"pukul": 2, "kuasa": 15, "bangun-pagar": 30, "bangun-peti": 30,
 	"bangun-pohon": 20, "hancurkan": 15, "pompa": 5,
-	"bangun-rumah": 120, "bangun-alat": 60, "luruskan": 10, "mengaku": 15,
+	"bangun-rumah": 120, "bangun-alat": 60, "luruskan": 10, "mengaku": 15, "tanah-naik": 45, "tanah-turun": 45,
+	"bangun-gudang": 90, "bangun-menara": 90, "bangun-tembok": 45,
 }
 
 
@@ -564,7 +569,7 @@ func do_action(action: String) -> String:
 			state.emit("hit", "Kamu memukul %s di depan warga." % near.display_name,
 				near.person_id, near.pos)
 			msg = "Kamu memukul %s. Warga yang melihat mengingat wajahmu." % near.display_name
-		"bangun-pagar", "bangun-peti", "bangun-pohon", "bangun-rumah", "bangun-alat":
+		"bangun-pagar", "bangun-peti", "bangun-pohon", "bangun-rumah", "bangun-alat", "bangun-gudang", "bangun-menara", "bangun-tembok":
 			msg = _build_structure(action, me)
 			if msg.begins_with("Butuh") or msg.begins_with("Terlalu") \
 					or msg.begins_with("Tanah"):
@@ -572,6 +577,10 @@ func do_action(action: String) -> String:
 		"hancurkan":
 			msg = _destroy_structure(me)
 			if msg.begins_with("Tidak ada"):
+				return msg
+		"tanah-naik", "tanah-turun":
+			msg = _mutate_terrain(action, me)
+			if msg.begins_with("Terlalu"):
 				return msg
 		"mengaku":
 			msg = _claim_identity(me, near)
@@ -741,6 +750,7 @@ func _build_structure(action: String, me) -> String:
 	var record_kind = "pohon-tanam" if kind == "pohon" else \
 		"rumah-pemain" if kind == "rumah" else kind
 	var cost = 1 if kind == "pohon" else 12 if kind == "rumah" \
+		else 10 if kind in ["gudang", "menara"] \
 		else 6 if kind == "alat" else 2
 	if me.wood < cost:
 		return "Butuh %d kayu untuk bangun %s." % [cost, kind]
@@ -761,7 +771,7 @@ func _build_structure(action: String, me) -> String:
 	rec.village = "A" if spot.distance_to(Geo.VILLAGE_A) \
 		< spot.distance_to(Geo.VILLAGE_B) else "B"
 	rec.pos = spot
-	rec.radius = 2.2 if kind == "rumah" else 0.9
+	rec.radius = 2.2 if kind in ["rumah", "gudang", "menara"] else 0.9
 	rec.owner_person_id = me.person_id
 	rec.condition = 25.0 if kind == "pohon" else 100.0
 	state.world.buildings.append(rec)
@@ -771,31 +781,56 @@ func _build_structure(action: String, me) -> String:
 	state.emit("build", "Kamu membangun %s." % kind, me.person_id, spot)
 	if kind == "rumah":
 		state.add_chronicle("rumah", "Pendatang membangun rumah sendiri.")
+	if kind == "gudang":
+		state.field_by_village[rec.village] = clampf(
+			float(state.field_by_village[rec.village]) + 10.0, 0.0, 150.0)
+	if kind == "menara":
+		state.trust_by_village[rec.village] = clampf(
+			float(state.trust_by_village[rec.village]) + 3.0, 0.0, 100.0)
 	return "Kamu membangun %s. Warga yang melihat mengingatnya." % kind
 
 
 func _destroy_structure(me) -> String:
 	var best = null
-	var best_d = 4.5
+	var best_d = 4.0
 	for b in state.world.buildings:
-		if b.kind not in ["pagar", "peti", "pohon-tanam", "pohon"]:
+		if b.kind not in ["pagar", "peti", "pohon-tanam", "pohon",
+				"rumah", "rumah-pemain", "kuil", "bengkel", "pasar",
+				"sumur", "gudang", "menara", "tembok", "alat"]:
 			continue
 		if b.condition <= 0.0:
 			continue
-		var d = me.pos.distance_to(b.pos)
+		var d = me.pos.distance_to(b.pos) - b.radius
 		if d < best_d:
 			best_d = d
 			best = b
 	if best == null:
-		return "Tidak ada pagar, peti, atau pohon cukup dekat untuk dihancurkan."
+		return "Tidak ada struktur cukup dekat untuk dihancurkan."
 	best.condition = 0.0
 	me.wood += 1
 	me.fatigue = clampf(me.fatigue + 6.0, 0.0, 100.0)
 	nav.build(state.world)
 	var own = best.owner_person_id == me.person_id
-	state.witness(best.pos, "hancurkan", me.person_id,
-		-0.5 if own else -3.0,
-		"Pendatang menghancurkan %s." % best.kind)
+	var severity = -0.5 if own else -3.0
+	if best.kind in ["kuil", "bengkel", "rumah", "sumur"]:
+		severity = -6.0
+		state.add_chronicle("hancur",
+			"Pendatang menghancurkan %s desa %s." % [best.kind, best.village])
+	if best.kind == "kuil":
+		state.trust_by_village[best.village] = clampf(
+			float(state.trust_by_village[best.village]) - 25.0, 0.0, 100.0)
+		state.add_reputation("kuil", me.person_id, 8.0, -8.0, -6.0, 0)
+	if best.kind == "bengkel":
+		state.workshop_by_village[best.village] = false
+		state.add_reputation("bengkel", me.person_id, 8.0, -6.0, -4.0, 0)
+	if best.kind == "rumah" and best.owner_person_id > 0:
+		var homeless = state.person_by_id(best.owner_person_id)
+		if homeless != null:
+			homeless.home_building_id = -1
+			state.remember(homeless, "hancurkan", me.person_id, -6.0,
+				"Pendatang menghancurkan rumahku.")
+	state.witness(best.pos, "hancurkan", me.person_id, severity,
+		"Pendatang menghancurkan %s." % best.kind, 22.0)
 	state.emit("destroy", "Kamu menghancurkan %s." % best.kind,
 		me.person_id, best.pos)
 	return "Kamu menghancurkan %s, dapat 1 kayu.%s" % [best.kind,
@@ -874,6 +909,25 @@ func _claim_identity(me, near) -> String:
 	state.witness(me.pos, "curiga", me.person_id, -2.0,
 		"Orang asing gagal membuktikan pengakuannya.")
 	return "%s menolak pengakuanmu. Kecurigaan menyebar." % near.display_name
+
+
+## Ubah terrain skala kecil di depan pemain, fondasi heightfield
+## sudah bersih dan delta-nya tersimpan di save.
+func _mutate_terrain(action: String, me) -> String:
+	if me.fatigue >= 92.0:
+		return "Terlalu lelah menggali tanah, tidur dulu."
+	var spot = me.pos + Vector2(0.0, 3.0)
+	var amount = 0.55 if action == "tanah-naik" else -0.55
+	var changed = state.world.mutate_area(spot, 4.0, amount)
+	me.fatigue = clampf(me.fatigue + 10.0, 0.0, 100.0)
+	nav.build(state.world)
+	state.witness(spot, "tanah", me.person_id, 1.2,
+		"Pendatang mengubah bentuk tanah.")
+	state.emit("terrain", "Tanah %s." % (
+		"ditinggikan" if amount > 0 else "direndahkan"),
+		me.person_id, spot)
+	return "Kamu %s tanah di depanmu, %d sel berubah. Warga melihat." % [
+		"meninggikan" if amount > 0 else "merendahkan", changed]
 
 
 func _weather_power(me) -> String:

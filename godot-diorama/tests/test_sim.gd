@@ -671,5 +671,62 @@ func _init() -> void:
 	print("SIM30-4 day=%d alive=%d deaths=%d" % [s4_30.day, alive4, s4_30.deaths])
 	check(alive4 >= 24, "30 hari fase 4 desa tidak kolaps")
 
+	# --- Fase 5: sandbox diperluas dan terrain ---
+	var f5 = SimState.create(occupied(), 20291)
+	var e5 = SimEngine.new(f5)
+	var me5 = f5.player()
+	me5.wood = 40
+	me5.fatigue = 0.0
+	me5.pos = Geo.VILLAGE_A + Vector2(0.0, 16.0)
+	var msg5 = e5.do_action("bangun-gudang")
+	me5.pos = Geo.VILLAGE_A + Vector2(6.0, 16.0)
+	me5.fatigue = 0.0
+	e5.do_action("bangun-menara")
+	me5.pos = Geo.VILLAGE_A + Vector2(-3.0, 20.0)
+	me5.fatigue = 0.0
+	e5.do_action("bangun-tembok")
+	var kinds5: Array = []
+	for rec_b in f5.world.buildings:
+		kinds5.append(rec_b.kind)
+	check(kinds5.has("gudang") and kinds5.has("menara")
+		and kinds5.has("tembok"), "bangun struktur sederhana diperluas: " + msg5 + " " + str(kinds5))
+	# Hancurkan bengkel berakibat ekonomi dan nama.
+	var shop5 = f5.world.find_kind("bengkel", "A")
+	me5.pos = shop5.pos
+	e5.do_action("hancurkan")
+	check(shop5.condition <= 0.0
+		and not bool(f5.workshop_by_village["A"]),
+		"menghancurkan bengkel menghentikan bengkel desa")
+	check(float(f5.reputation["bengkel:" + str(me5.person_id)][0]) > 0.0,
+		"menghancurkan bengkel ditakuti faksi bengkel")
+	# Terrain skala kecil berubah dan awet di save.
+	me5.pos = Geo.VILLAGE_A + Vector2(0.0, 20.0)
+	me5.fatigue = 0.0
+	var spot5 = me5.pos + Vector2(0, 3.0)
+	var height_before = f5.world.height_at(spot5.x, spot5.y)
+	e5.do_action("tanah-naik")
+	check(f5.world.height_at(spot5.x, spot5.y) > height_before + 0.2,
+		"tanah naik mengubah heightfield")
+	var path5 = "user://test-fase5-save.json"
+	SaveManager.save(f5, path5)
+	var restored5 = SimState.restore(SaveManager.load_dict(path5), occupied())
+	check(absf(restored5.world.height_at(spot5.x, spot5.y)
+		- f5.world.height_at(spot5.x, spot5.y)) < 0.05,
+		"mutasi terrain awet di save")
+	var restored_kinds5: Array = []
+	for rec_b in restored5.world.buildings:
+		restored_kinds5.append(rec_b.kind)
+	check(restored_kinds5.has("gudang"), "struktur fase 5 awet di save")
+	var s5_30 = SimState.create(occupied(), 20292)
+	var e5_30 = SimEngine.new(s5_30)
+	for i in 30 * 1440:
+		e5_30.tick()
+	var alive5 = 0
+	for person in s5_30.persons:
+		if person.alive:
+			alive5 += 1
+	print("SIM30-5 day=%d alive=%d" % [s5_30.day, alive5])
+	check(alive5 >= 25, "30 hari fase 5 desa tidak kolaps")
+
 	print("RESULT: %d PASS, %d FAIL" % [passes, failures])
 	quit(1 if failures > 0 else 0)
