@@ -1,0 +1,156 @@
+extends RefCounted
+## Ladang, dermaga, perahu, batu, dan bunga. Dipecah dari
+## world_builder.gd supaya file produksi tidak membengkak.
+## b adalah WorldBuilder pemilik footprint dan rng bersama.
+
+const Geo = preload("res://scripts/geo.gd")
+const WOOD = Color(0.52, 0.38, 0.25)
+const WOOD_DARK = Color(0.40, 0.29, 0.19)
+
+var b
+
+
+func build_fields(center: Vector2, rot_y: float) -> void:
+	var field = Node3D.new()
+	field.position = Vector3(center.x, 0, center.y)
+	field.rotation.y = rot_y
+	b.add_child(field)
+	b._register_occupied(center, 6.6, "ladang")
+	var strip_colors: Array[Color] = [
+		Color(0.88, 0.74, 0.34), Color(0.55, 0.76, 0.36),
+		Color(0.80, 0.64, 0.38), Color(0.62, 0.80, 0.40),
+	]
+	# Strip ladang tersegmentasi mengikuti tinggi terrain di tiap segmen,
+	# bukan papan datar besar yang melayang atau tenggelam di lereng.
+	for i in 5:
+		var lx = -5.0 + float(i) * 2.5
+		for j in 6:
+			var lz = -3.1 + float(j) * 1.25
+			var wp = center + Vector2(lx, lz).rotated(-rot_y)
+			Geo.box(field, Vector3(lx, b._ground_y(wp.x, wp.y) + 0.07, lz),
+				Vector3(2.42, 0.16, 1.32), strip_colors[i % strip_colors.size()])
+	# Tanaman kecil berbaris di atas strip.
+	var crop_mesh = CylinderMesh.new()
+	crop_mesh.top_radius = 0.03
+	crop_mesh.bottom_radius = 0.28
+	crop_mesh.height = 0.8
+	crop_mesh.radial_segments = 7
+	crop_mesh.material = Geo.mat(Color(0.48, 0.78, 0.30))
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = crop_mesh
+	mm.instance_count = 100
+	var n = 0
+	for i in 5:
+		for j in 20:
+			var lx = -5.0 + float(i) * 2.5 + b.rng.randf_range(-0.85, 0.85)
+			var lz = -3.3 + float(j % 10) * 0.72 + b.rng.randf_range(-0.2, 0.2)
+			var wp = center + Vector2(lx, lz).rotated(-rot_y)
+			var sc = b.rng.randf_range(0.8, 1.2)
+			mm.set_instance_transform(n, Transform3D(
+				Basis(Vector3.UP, b.rng.randf() * TAU).scaled(Vector3.ONE * sc),
+				Vector3(lx, b._ground_y(wp.x, wp.y) + 0.45, lz)))
+			n += 1
+	var mmi = MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	field.add_child(mmi)
+	# Pagar: tiang mengikuti tanah, palang tersegmentasi antar tiang.
+	for side in [-4.1, 4.1]:
+		var prev = Vector3.ZERO
+		for i in 8:
+			var lx = -6.3 + float(i) * 1.8
+			var wp = center + Vector2(lx, side).rotated(-rot_y)
+			var gy = b._ground_y(wp.x, wp.y)
+			Geo.box(field, Vector3(lx, gy + 0.45, side),
+				Vector3(0.16, 0.95, 0.16), WOOD_DARK)
+			var top = Vector3(lx, gy + 0.72, side)
+			if i > 0:
+				var mid = (prev + top) * 0.5
+				var length = prev.distance_to(top)
+				var rail = Geo.box(field, mid, Vector3(length, 0.11, 0.11), WOOD)
+				rail.rotation.z = atan2(top.y - prev.y, top.x - prev.x)
+			prev = top
+
+
+func build_dock() -> void:
+	var dock = Node3D.new()
+	b.add_child(dock)
+	b._register_occupied(Vector2(3, 50), 3.6, "dermaga")
+	# Papan dermaga menurun halus dari pantai ke laut, tiang sampai air.
+	var prev_y = 0.0
+	for i in 12:
+		var z = 43.0 + float(i) * 1.35
+		var ground = b._ground_y(3.0, z)
+		var y = maxf(ground + 0.42, 1.05)
+		if i > 0:
+			y = clampf(y, prev_y - 0.22, prev_y + 0.05)
+		prev_y = y
+		Geo.box(dock, Vector3(3.0, y, z), Vector3(3.2, 0.22, 1.42), WOOD)
+		if i % 2 == 0:
+			for sx in [1.7, 4.3]:
+				var leg_h = y + 0.9
+				Geo.cyl(dock, Vector3(sx, y - leg_h * 0.5 + 0.1, z),
+					0.16, leg_h, WOOD_DARK, Vector3.ZERO, 8)
+	Geo.collider_box(dock, Vector3(3.0, 1.2, 50.5), Vector3(3.2, 0.5, 16.0), 0.0)
+	b._build_lamp(dock, Vector3(4.35, prev_y + 0.1, 57.2), true)
+	b._register_occupied(Vector2(4.35, 57.2), 0.55, "lampu-dermaga")
+	# Perahu kecil tertambat di samping dermaga: lambung, dek, tiang,
+	# layar, dan tali tambat ke tiang dermaga.
+	var boat = Node3D.new()
+	boat.position = Vector3(7.6, 0.18, 55.5)
+	boat.rotation.y = 0.35
+	dock.add_child(boat)
+	b._register_occupied(Vector2(7.6, 55.5), 2.6, "perahu")
+	Geo.prism(boat, Vector3(0, 1.05, 0), Vector3(2.1, 1.0, 5.4), WOOD_DARK,
+		Vector3(PI, 0, 0), null, true)
+	Geo.box(boat, Vector3(0, 1.08, 0), Vector3(1.85, 0.16, 4.9), WOOD)
+	Geo.box(boat, Vector3(0, 1.32, -1.7), Vector3(1.5, 0.34, 0.9), WOOD_DARK)
+	Geo.cyl(boat, Vector3(0, 2.9, 0.2), 0.09, 3.8, WOOD_DARK, Vector3.ZERO, 8)
+	Geo.cyl(boat, Vector3(0.55, 1.95, 0.2), 0.06, 2.3, WOOD_DARK,
+		Vector3(0, 0, PI * 0.5), 8)
+	var sail = Geo.box(boat, Vector3(0.62, 3.05, 0.2), Vector3(0.07, 2.3, 1.9),
+		Color(0.96, 0.92, 0.82), Vector3(0, 0, -0.10))
+	sail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	Geo.cyl(dock, Vector3(5.6, 1.05, 54.2), 0.045, 3.4, WOOD_DARK,
+		Vector3(0, 0, PI * 0.5), 6)
+
+
+func build_rocks_and_flowers() -> void:
+	var rock_mesh = SphereMesh.new()
+	rock_mesh.radius = 0.8
+	rock_mesh.height = 1.6
+	rock_mesh.radial_segments = 7
+	rock_mesh.rings = 5
+	rock_mesh.material = Geo.mat(Color(0.62, 0.61, 0.59))
+	var spots: Array[Vector3] = []
+	var rock_tries = 0
+	while spots.size() < 55 and rock_tries < 600:
+		rock_tries += 1
+		var ang = b.rng.randf() * TAU
+		var rad = 18.0 + sqrt(b.rng.randf()) * 34.0
+		var x = cos(ang) * rad
+		var z = sin(ang) * rad
+		var h = b._ground_y(x, z)
+		if h > 0.35 and b._is_clear(Vector2(x, z), 2.1):
+			spots.append(Vector3(x, h - 0.25, z))
+	b._fill_multimesh(rock_mesh, spots, 0.1, 0.45, 1.45)
+	# Bunga warna-warni dekat desa dan jalan.
+	var flower_mesh = SphereMesh.new()
+	flower_mesh.radius = 0.14
+	flower_mesh.height = 0.28
+	flower_mesh.radial_segments = 7
+	flower_mesh.rings = 4
+	flower_mesh.material = Geo.mat(Color(0.96, 0.62, 0.72))
+	var fspots: Array[Vector3] = []
+	var flower_tries = 0
+	while fspots.size() < 150 and flower_tries < 900:
+		flower_tries += 1
+		var center = Geo.VILLAGE_A if flower_tries % 2 == 0 else Geo.VILLAGE_B
+		var ang = b.rng.randf() * TAU
+		var rad = 5.5 + b.rng.randf() * 16.0
+		var x = center.x + cos(ang) * rad
+		var z = center.y + sin(ang) * rad
+		var h = b._ground_y(x, z)
+		if h > 0.8 and b._is_clear(Vector2(x, z), 0.35):
+			fspots.append(Vector3(x, h, z))
+	b._fill_multimesh(flower_mesh, fspots, 0.16, 0.65, 1.05)

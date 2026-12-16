@@ -1,0 +1,146 @@
+# Diorama Pulau — prototipe Godot 4 Android
+
+Prototipe uji tampilan, kamera, dan performa Android native untuk konsep
+game sandbox pulau: 3D diorama low-poly cozy, dua desa campur medieval +
+magic + steampunk, makhluk kuno raksasa mengelilingi pulau, kamera zoom
+dari pandangan dewa turun ke belakang karakter dengan tabrakan kamera
+(raycast fisika + lantai minimum terrain + fade atap penghalang).
+
+Belum ada quest, combat, bangun/hancurkan, spawn, atau edit terrain.
+
+## Isi
+
+- Pulau prosedural dari kode: terrain berbukit, pantai, hutan, ladang,
+  jalan desa, dermaga dan perahu.
+- Dua desa: rumah medieval atap jerami, kuil rune menyala dengan kristal
+  melayang, bengkel steampunk pipa kuningan, cerobong berasap, roda gigi
+  berputar, tangki tembaga, sumur dengan pompa uap, pasar, lampu jalan.
+- Pemain chibi bertudung: joystick sentuh atau WASD, relatif arah kamera.
+- 14 warga NPC berjalan sendiri antar titik desa, berhenti ngobrol,
+  sebagian membawa kotak.
+- Makhluk kuno raksasa berlumut berjalan pelan mengelilingi pulau.
+- Kamera: cubit/scroll zoom dewa ke karakter, seret orbit, tombol preset
+  Dewa/Karakter, tabrakan kamera tidak menembus terrain dan bangunan.
+- Waktu Pagi/Senja/Malam: matahari, langit, kabut, lampu desa, jendela,
+  dan rune berubah halus.
+- Semua scene dibangun dari kode GDScript, tanpa aset eksternal.
+
+## Toolchain yang dipakai
+
+- Godot 4.8.stable.official (6b1d9928d), Linux x86_64, dari rilis resmi
+  GitHub godotengine/godot. Template export Android release versi sama,
+  diambil dari paket export templates resmi 4.8-stable.
+- OpenJDK Temurin 17.0.21.1+2 dari Adoptium.
+- Android SDK: command-line tools 13114758, platform-tools (adb 1.0.41),
+  build-tools 36.1.0, platform android-36, dari dl.google.com resmi.
+  Lisensi SDK diterima di `android-sdk/licenses/`.
+  Catatan: sdkmanager tidak bisa jalan lewat proxy mesin ini (Java
+  tunneling gagal), jadi komponen SDK diunduh sebagai zip resmi langsung
+  dan disusun manual ke layout SDK standar.
+- Toolchain lokal di `~/workspace/tools-godot/`, template terpasang di
+  `~/.local/share/godot/export_templates/4.8.stable/`.
+- Editor settings Godot diarahkan ke JDK dan SDK di atas
+  (`export/android/java_sdk_path`, `export/android/android_sdk_path`).
+- Keystore permanen: `~/workspace/tools-godot/diorama-permanent.keystore`,
+  alias `diorama`, password disimpan terpisah mode 600 di
+  `~/.config/diorama-pulau/keystore-password.txt`, tidak di repo.
+  Backup keduanya bersama di tempat aman, kehilangan salah satu berarti
+  APK baru tidak bisa menimpa instalasi lama dan save ikut hilang.
+  Password hanya disuntikkan ke export preset saat export, lalu
+  dibersihkan lagi dari file preset.
+
+## Build ulang APK
+
+```bash
+cd ~/workspace/game-sandbox-pulau/godot-diorama
+mkdir -p ~/workspace/your_files/game-sandbox-pulau-godot
+~/workspace/tools-godot/Godot_v4.8-stable_linux.x86_64 \
+  --headless --path . --export-release "Android" \
+  ~/workspace/your_files/game-sandbox-pulau-godot/diorama-pulau.apk
+```
+
+Export preset: Android arm64-v8a saja, package `id.luki.dioramapulau`,
+nama app "Diorama Pulau", renderer GL Compatibility, orientasi sensor
+landscape, gradle build mati (template prebuilt), APK signed.
+
+## Verifikasi yang sudah dilakukan
+
+- Project jalan headless 240 frame tanpa error script.
+- Render visual dicek lewat Xvfb + OpenGL software (llvmpipe) di
+  1280x720: pandangan dewa dan zoom karakter saat senja, lihat
+  screenshot di folder APK yang sama. Render software ini lambat dan
+  bukan bukti performa HP.
+- APK ter-export, `apksigner verify` lolos skema v2 dan v3,
+  `aapt2 dump badging` menunjukkan package, version, min/target SDK.
+
+## Belum terverifikasi
+
+- APK belum diuji di HP fisik: instalasi, joystick sentuh, cubit zoom,
+  tabrakan kamera, dan FPS di GPU HP asli masih harus dibuktikan di
+  device user. Emulator tidak dipakai dan tidak diklaim sebagai bukti.
+
+## v1.1 (code 2) — perbaikan dari uji HP fisik
+
+- Joystick floating: basis pindah ke titik tap pertama di zona kiri
+  bawah, knob mengikuti jari dari titik itu, lepas jari kembali ke
+  posisi istirahat. Sentuhan kedua tidak merebut joystick aktif.
+  Bug lama: posisi event lokal dikurangi `global_position` sehingga
+  vektor selalu ter-clamp ke maju dan analog tidak bisa mundur.
+- Layout desa diaudit pakai registry footprint: 39 footprint,
+  0 overlap (dicetak `LAYOUT CHECK` tiap start). Rumah di ring lebih
+  lebar, kuil/bengkel/pasar digeser keluar, scatter pohon/batu/bunga
+  menolak footprint bangunan dan jalan.
+- Atap prisma: winding vertex dibalik (muka depan Godot clockwise),
+  bidang bawah dihapus. Sebelumnya lereng dekat kamera ter-cull
+  sehingga atas dinding putih terlihat menembus atap dan berkedip.
+  Atap duduk menembus dinding sedikit dengan overhang, cerobong
+  dekat bubungan dengan collar batu, tangki bengkel berkaki dan
+  berpipa ke dinding, fondasi batu di semua bangunan.
+- Jalan dan alun-alun jadi ribbon/ring mesh mengikuti tinggi
+  terrain, bukan cakram datar bergerigi. Ladang tersegmentasi
+  mengikuti tanah. Dermaga menurun halus, perahu terhubung tali.
+- Kamera: jarak minimum tabrakan 1.15, damping tidak boleh melewati
+  jarak aman, seluruh segmen target-kamera diangkat di atas terrain,
+  fade bangunan utuh hanya saat kamera terdesak dekat karakter.
+- Warga menghindari footprint bangunan saat berjalan antar waypoint.
+- Uji logika: `tests/test_input.gd` (headless) membuktikan joystick
+  empat arah termasuk mundur, floating origin tap pertama, sentuhan
+  kedua tidak merebut, dan layout 0 overlap.
+- Screenshot verifikasi: `screenshot-v1.1-dewa-pagi.png` dan
+  `screenshot-v1.1-karakter-desa.png` di folder APK (render Xvfb
+  software, bukan bukti performa HP).
+
+
+## v1.2 (code 3) Fase 1a, satu desa hidup dan pemain punya badan
+
+Sesuai plan terkunci di `../PLAN.md` Fase 1a. Desa A dibangun dalam:
+16 warga bernama dengan rumah, keluarga, pekerjaan, jadwal harian,
+kebutuhan, sifat ambisi, loyalitas, ketakutan. Desa B 8 warga latar
+hidup kasar. Total 25 person termasuk pemain.
+
+- Pemain punya kebutuhan lapar, lelah, badan, makanan, kayu. Kata
+  kerja sentuh: Bicara, Beri/Ambil, Bantu, Makan, Tidur, Pukul, Kuasa.
+  Kuasa cuaca kecil tidak presisi dan berbahaya bagi badan sendiri.
+- Fondasi teknis: person_id untuk semua tokoh, reputasi keyed
+  person_id, dunia data dulu (heightfield array bisa dimutasi, record
+  bangunan), fixed sim tick 1 menit game terpisah render, RNG sim
+  terpisah visual dan di-seed save, data RefCounted typed, antrean
+  event sim ke view, navigasi grid A star di atas footprint.
+  world_builder.gd dipecah, ladang, dermaga, scatter di
+  world_nature.gd. Tidak ada file produksi di atas 1000 baris.
+- Save autosave satu slot tanpa muat mundur: schema_version 2,
+  migrasi v1, seed dan RNG state disimpan, tulis atomik, satu backup
+  generasi sebelumnya, catch-up maksimal satu hari game. Ukuran save
+  uji sekitar 11,5 KB.
+- Debug panel bisa disembunyikan: loncat 1 jam, paksa ketegangan,
+  bunuh dan bangunkan pemain (bangkit penuh itu Fase 4), simpan
+  sekarang, angka reputasi per faksi, overlay FPS.
+- Aturan kecil tiga kuasa: kepercayaan kuil naik turun, bengkel
+  berhenti tanpa batu bara dan roda gigi ikut berhenti, makhluk kuno
+  lewat terjadwal pagi menginjak ladang dan menakuti warga.
+- Uji: `tests/test_sim.gd` 31 PASS termasuk simulasi cepat 30 hari
+  game (semua hidup, warga bergerak, 1 kelaparan berat di akhir),
+  save rusak jatuh ke backup, determinisme seed. `tests/test_input.gd`
+  tetap lulus, joystick floating dan layout 0 overlap tidak regresi.
+- Belum terbukti di HP fisik: FPS, sentuhan kata kerja, rasa hidup
+  desa. Itu uji pemilik sesi 10 menit.

@@ -1,0 +1,325 @@
+extends Node3D
+## Orkestrasi prototipe diorama: dunia, pemain, warga, makhluk kuno,
+## kamera, HUD, dan siklus waktu pagi/senja/malam.
+
+const Geo = preload("res://scripts/geo.gd")
+const WorldBuilder = preload("res://scripts/world_builder.gd")
+const PlayerScript = preload("res://scripts/player.gd")
+const NpcScript = preload("res://scripts/npc.gd")
+const CreatureScript = preload("res://scripts/creature.gd")
+const CameraRigScript = preload("res://scripts/camera_rig.gd")
+const HudScript = preload("res://scripts/hud.gd")
+const SimState = preload("res://scripts/sim/sim_state.gd")
+const SimEngine = preload("res://scripts/sim/sim_engine.gd")
+const SaveManager = preload("res://scripts/sim/save_manager.gd")
+
+var _player: CharacterBody3D
+var _camera_rig: Node3D
+var _hud: CanvasLayer
+var _sun: DirectionalLight3D
+var _env: Environment
+var _sky_mat: ProceduralSkyMaterial
+var _world: Dictionary = {}
+var _time_current: Dictionary = {}
+var _time_target: Dictionary = {}
+var _elapsed := 0.0
+var _shot_mode := ""
+var _shot_out := ""
+var _shot_frames := 0
+var _sim: RefCounted
+var _engine: RefCounted
+var _tick_acc := 0.0
+var _save_acc := 0.0
+var _message_until := 0.0
+
+const TIME_PRESETS := {
+	"pagi": {
+		"sun_rot": Vector3(-52.0, -38.0, 0.0),
+		"sun_color": Color(1.0, 0.94, 0.82), "sun_energy": 1.02,
+		"sky_top": Color(0.32, 0.62, 0.92), "sky_horizon": Color(0.78, 0.90, 0.97),
+		"ground": Color(0.45, 0.62, 0.50),
+		"ambient": Color(0.72, 0.82, 0.92), "ambient_energy": 0.36,
+		"fog": Color(0.78, 0.90, 0.97), "fog_density": 0.0007,
+		"lamp": 0.0, "lamp_glow": 0.35, "rune": 1.5, "window": 0.25,
+	},
+	"senja": {
+		"sun_rot": Vector3(-14.0, -112.0, 0.0),
+		"sun_color": Color(1.0, 0.62, 0.38), "sun_energy": 1.05,
+		"sky_top": Color(0.36, 0.42, 0.72), "sky_horizon": Color(0.99, 0.66, 0.42),
+		"ground": Color(0.42, 0.36, 0.34),
+		"ambient": Color(0.72, 0.58, 0.62), "ambient_energy": 0.30,
+		"fog": Color(0.94, 0.66, 0.48), "fog_density": 0.0022,
+		"lamp": 0.85, "lamp_glow": 2.0, "rune": 2.4, "window": 1.7,
+	},
+	"malam": {
+		"sun_rot": Vector3(-38.0, 128.0, 0.0),
+		"sun_color": Color(0.62, 0.72, 0.98), "sun_energy": 0.32,
+		"sky_top": Color(0.05, 0.09, 0.24), "sky_horizon": Color(0.16, 0.24, 0.44),
+		"ground": Color(0.08, 0.12, 0.16),
+		"ambient": Color(0.34, 0.44, 0.68), "ambient_energy": 0.28,
+		"fog": Color(0.13, 0.20, 0.36), "fog_density": 0.0028,
+		"lamp": 1.6, "lamp_glow": 3.2, "rune": 3.4, "window": 2.6,
+	},
+}
+
+
+func _ready() -> void:
+	_build_environment()
+	var builder := WorldBuilder.new()
+	add_child(builder)
+	_world = builder.build()
+	_init_sim()
+
+	_player = PlayerScript.new()
+	var me = _sim.player()
+	var spawn = Vector3(me.pos.x, 0, me.pos.y)
+	spawn.y = Geo.height_at(spawn.x, spawn.z) + 0.4
+	_player.position = spawn
+	add_child(_player)
+
+	_spawn_npcs()
+	var creature := CreatureScript.new()
+	add_child(creature)
+
+	_camera_rig = CameraRigScript.new()
+	_camera_rig.target_node = _player
+	_camera_rig.roofs = _world["roofs"]
+	add_child(_camera_rig)
+
+	_hud = HudScript.new()
+	add_child(_hud)
+	_hud.camera_preset.connect(func(mode: String) -> void:
+		_camera_rig.set_preset(mode))
+	_hud.time_preset.connect(_set_time_preset)
+	_hud.game_action.connect(_on_game_action)
+	_hud.debug_action.connect(_on_debug_action)
+	_hud.set_message("Kamu pendatang lapar di tepi desa. Bantu kerja, makan, cari tempat tidur.")
+
+	_time_current = TIME_PRESETS["pagi"].duplicate()
+	_time_target = TIME_PRESETS["pagi"].duplicate()
+	_apply_time()
+	_setup_screenshot_mode()
+
+
+## Mode verifikasi render: --shot=dewa|karakter --out=/path.png
+## --time=pagi|senja|malam. Dipakai screenshot bukti, bukan gameplay.
+func _setup_screenshot_mode() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shot="):
+			_shot_mode = arg.trim_prefix("--shot=")
+		elif arg.begins_with("--out="):
+			_shot_out = arg.trim_prefix("--out=")
+		elif arg.begins_with("--time="):
+			var preset := arg.trim_prefix("--time=")
+			if TIME_PRESETS.has(preset):
+				_time_current = TIME_PRESETS[preset].duplicate()
+				_time_target = TIME_PRESETS[preset].duplicate()
+				_apply_time()
+	if _shot_mode == "karakter":
+		_player.position = Vector3(Geo.VILLAGE_A.x + 1.5,
+			Geo.height_at(Geo.VILLAGE_A.x + 1.5, Geo.VILLAGE_A.y + 6.5) + 0.4,
+			Geo.VILLAGE_A.y + 6.5)
+		_camera_rig.yaw = 2.65
+		_camera_rig.zoom_t = 1.0
+		_camera_rig.set_preset("karakter")
+	elif _shot_mode == "dewa":
+		_camera_rig.yaw = 0.75
+		_camera_rig.zoom_t = 0.0
+		_camera_rig.set_preset("dewa")
+
+
+func _build_environment() -> void:
+	_sun = DirectionalLight3D.new()
+	_sun.shadow_enabled = true
+	_sun.shadow_bias = 0.06
+	_sun.shadow_normal_bias = 1.6
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	_sun.directional_shadow_max_distance = 260.0
+	_sun.light_angular_distance = 1.2
+	add_child(_sun)
+
+	_sky_mat = ProceduralSkyMaterial.new()
+	_sky_mat.sun_angle_max = 24.0
+	_sky_mat.sun_curve = 0.08
+	var sky := Sky.new()
+	sky.sky_material = _sky_mat
+	_env = Environment.new()
+	_env.background_mode = Environment.BG_SKY
+	_env.sky = sky
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	_env.tonemap_exposure = 0.94
+	_env.fog_enabled = true
+	_env.glow_enabled = true
+	_env.glow_intensity = 0.55
+	_env.glow_strength = 0.85
+	_env.glow_bloom = 0.08
+	var world_env := WorldEnvironment.new()
+	world_env.environment = _env
+	add_child(world_env)
+
+
+func _init_sim() -> void:
+	var saved := SaveManager.load_dict()
+	if saved.is_empty() or saved.get("persons", []).is_empty():
+		_sim = SimState.create(_world["occupied"])
+	else:
+		_sim = SimState.from_dict(saved)
+		# Bangunan view tetap sumber posisi, record save membawa pemilik.
+		var fresh = SimState.create(_world["occupied"], _sim.seed_value)
+		if _sim.world.buildings.size() != fresh.world.buildings.size():
+			_sim.world.buildings = fresh.world.buildings
+	_engine = SimEngine.new(_sim)
+	var catchup := SaveManager.catchup_minutes(
+		int(saved.get("saved_unix", 0)), int(Time.get_unix_time_from_system()))
+	for i in catchup:
+		_engine.tick()
+	if catchup > 0:
+		_sim.emit("catchup", "Desa jalan %d menit selama kamu pergi." % catchup)
+
+
+func _spawn_npcs() -> void:
+	for p in _sim.persons:
+		if p.person_id == _sim.player_person_id:
+			continue
+		var npc := NpcScript.new()
+		add_child(npc)
+		npc.bind_person(p, 1000 + p.person_id * 37)
+
+
+func _set_time_preset(name: String) -> void:
+	if TIME_PRESETS.has(name):
+		_time_target = TIME_PRESETS[name].duplicate()
+		_sim.minute_of_day = {"pagi": 480.0, "senja": 1050.0,
+			"malam": 1260.0}[name]
+
+
+func _process(delta: float) -> void:
+	_elapsed += delta
+	if _shot_mode != "" and _shot_out != "":
+		_shot_frames += 1
+		if _shot_frames == 45:
+			var img := get_viewport().get_texture().get_image()
+			img.save_png(_shot_out)
+			print("SCREENSHOT SAVED: ", _shot_out)
+			get_tree().quit()
+	if _player != null and _hud != null and _camera_rig != null:
+		_player.joystick_vector = _hud.joystick_vector
+		_player.camera_yaw = _camera_rig.yaw
+	_tick_sim(delta)
+	# Kristal melayang berputar, roda gigi bengkel berputar.
+	for crystal in _world.get("crystals", []):
+		var c := crystal as Node3D
+		c.rotation.y += delta * 0.9
+		c.position.y = 3.1 + sin(_elapsed * 1.7 + c.global_position.x) * 0.16
+	for gear in _world.get("gears", []):
+		if _sim.workshop_running:
+			(gear as Node3D).rotation.z += delta * 0.85
+	# Transisi waktu halus.
+	var w := clampf(delta * 2.4, 0.0, 1.0)
+	for key in _time_target.keys():
+		var cur = _time_current[key]
+		var tgt = _time_target[key]
+		if cur is Color:
+			_time_current[key] = (cur as Color).lerp(tgt, w)
+		elif cur is Vector3:
+			_time_current[key] = (cur as Vector3).lerp(tgt, w)
+		elif cur is float:
+			_time_current[key] = lerpf(cur, tgt, w)
+	_apply_time()
+
+
+func _apply_time() -> void:
+	if _time_current.is_empty():
+		return
+	_sun.rotation_degrees = _time_current["sun_rot"]
+	_sun.light_color = _time_current["sun_color"]
+	_sun.light_energy = _time_current["sun_energy"]
+	_sky_mat.sky_top_color = _time_current["sky_top"]
+	_sky_mat.sky_horizon_color = _time_current["sky_horizon"]
+	_sky_mat.ground_bottom_color = (_time_current["ground"] as Color).darkened(0.25)
+	_sky_mat.ground_horizon_color = _time_current["sky_horizon"]
+	_env.ambient_light_color = _time_current["ambient"]
+	_env.ambient_light_energy = _time_current["ambient_energy"]
+	_env.fog_light_color = _time_current["fog"]
+	_env.fog_density = _time_current["fog_density"]
+	for light in _world.get("lamp_lights", []):
+		(light as OmniLight3D).light_energy = _time_current["lamp"]
+	for m in _world.get("lamp_mats", []):
+		(m as StandardMaterial3D).emission_energy_multiplier = _time_current["lamp_glow"]
+	for m in _world.get("rune_mats", []):
+		(m as StandardMaterial3D).emission_energy_multiplier = _time_current["rune"]
+	for m in _world.get("window_mats", []):
+		(m as StandardMaterial3D).emission_energy_multiplier = _time_current["window"]
+
+
+func _tick_sim(delta: float) -> void:
+	if _sim == null:
+		return
+	var me = _sim.player()
+	me.pos = Vector2(_player.global_position.x, _player.global_position.z)
+	_tick_acc += delta
+	while _tick_acc >= 1.0:
+		_tick_acc -= 1.0
+		_engine.tick()
+	_save_acc += delta
+	if _save_acc >= 30.0:
+		_save_acc = 0.0
+		SaveManager.save(_sim)
+	for e in _sim.events:
+		_hud.set_message(e.message)
+	_sim.events.clear()
+	var near = _engine.nearest_person(me.pos, 4.2)
+	var bed = _sim.world.nearest(me.pos, ["rumah", "kuil"], 6.5)
+	_hud.set_status("%s  Lapar %.0f  Lelah %.0f  Badan %.0f  Makanan %d Kayu %d" % [
+		_sim.clock_text(), me.hunger, me.fatigue, me.health, me.food, me.wood])
+	_hud.set_context("Dekat: %s (%s, %s)%s  Kuil percaya %.0f  Batu bara %.0f%s" % [
+		near.display_name if near != null else "-",
+		near.job if near != null else "-",
+		near.activity if near != null else "-",
+		"  Bisa tidur di sini" if bed != null else "",
+		_sim.temple_trust, _sim.coal,
+		"" if _sim.workshop_running else "  Bengkel berhenti"])
+	_hud.set_fps(Engine.get_frames_per_second())
+	_hud.set_debug_text(_sim.reputation_text(me.person_id) +
+		"\nPangan ladang %.0f  Ketegangan %s" % [
+		_sim.field_food, "ya" if _sim.tension_food else "tidak"])
+	_sync_sun_to_sim()
+
+
+func _sync_sun_to_sim() -> void:
+	var hour: float = _sim.minute_of_day / 60.0
+	var name := "pagi" if hour >= 6.0 and hour < 16.5 else \
+		"senja" if hour >= 16.5 and hour < 19.5 else "malam"
+	_time_target = TIME_PRESETS[name].duplicate()
+
+
+func _on_game_action(action: String) -> void:
+	var me = _sim.player()
+	me.pos = Vector2(_player.global_position.x, _player.global_position.z)
+	_hud.set_message(_engine.do_action(action))
+	SaveManager.save(_sim)
+
+
+func _on_debug_action(action: String) -> void:
+	match action:
+		"loncat":
+			for i in 60:
+				_engine.tick()
+			_hud.set_message("Debug: waktu loncat 1 jam.")
+		"tension":
+			_hud.set_message(_engine.debug_force_tension())
+		"kill":
+			_hud.set_message(_engine.debug_kill_player())
+		"revive":
+			_hud.set_message(_engine.debug_revive_player())
+		"save":
+			var err := SaveManager.save(_sim)
+			_hud.set_message("Debug: save %s." % ("berhasil" if err == OK else "gagal"))
+	SaveManager.save(_sim)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and _sim != null:
+		SaveManager.save(_sim)
