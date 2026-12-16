@@ -74,6 +74,10 @@ var deaths: int = 0
 ## Person lama yang klaim identitasnya sudah diterima sekali.
 ## Penerimaan berikutnya hanya mengukuhkan, tanpa reputasi baru.
 var claimed_old_person_ids: Array = []
+## Satu wajah baru hanya boleh menerima satu klaim identitas total,
+## kunci person_id pengaku ke person_id tokoh lama. Tanpa ini wajah
+## baru bisa mengaku sebagai banyak tokoh mati dan menumpuk reputasi.
+var claimed_identity_by: Dictionary = {}
 ## Fase 6a: kepercayaan sebagai mata uang magic.
 var belief_by_village: Dictionary = {"A": 40.0, "B": 35.0}
 var dependence: float = 0.0
@@ -272,15 +276,20 @@ func witness(pos: Vector2, kind: String, actor_id: int,
 	var village = "A" if pos.distance_to(Geo.VILLAGE_A) \
 		<= pos.distance_to(Geo.VILLAGE_B) else "B"
 	var count = 0
+	var heard_by: Array = []
 	for person in persons:
 		if person.person_id == actor_id or not person.alive:
 			continue
 		if person.pos.distance_to(pos) <= radius:
 			remember(person, kind, actor_id, strength, text)
+			heard_by.append(person.person_id)
 			count += 1
 	if count > 0 and absf(strength) >= 1.5:
+		# heard_by dan clarified_by membuat rumor tidak menyebar ulang
+		# ke warga yang ingatannya sudah decay atau sudah diluruskan.
 		rumors.append({"subject": actor_id, "text": text,
-			"strength": strength, "day": day, "village": village})
+			"strength": strength, "day": day, "village": village,
+			"heard_by": heard_by, "clarified_by": []})
 		while rumors.size() > 24:
 			rumors.pop_front()
 	return count
@@ -386,7 +395,8 @@ func to_dict(saved_unix: int) -> Dictionary:
 		"pump_by_village": pump_by_village,
 		"next_building_id": next_building_id, "titles": titles, "next_person_id": next_person_id,
 		"deaths": deaths,
-		"claimed_old_person_ids": claimed_old_person_ids, "belief_by_village": belief_by_village,
+		"claimed_old_person_ids": claimed_old_person_ids,
+		"claimed_identity_by": claimed_identity_by, "belief_by_village": belief_by_village,
 		"dependence": dependence, "last_ritual_day": last_ritual_day,
 		"creature_health": creature_health,
 		"creature_mood": creature_mood,
@@ -437,6 +447,14 @@ static func from_dict(d: Dictionary,
 	s.next_person_id = int(d.get("next_person_id", 1000))
 	s.deaths = int(d.get("deaths", 0))
 	s.claimed_old_person_ids = d.get("claimed_old_person_ids", [])
+	s.claimed_identity_by = d.get("claimed_identity_by", {})
+	if s.claimed_identity_by.is_empty() \
+			and not s.claimed_old_person_ids.is_empty():
+		# Save v2.1 belum punya penanda per wajah. Wajah pemain saat ini
+		# dianggap sudah memakai satu klaimnya, supaya farming identitas
+		# tidak terbuka lagi lewat save lama.
+		s.claimed_identity_by[str(s.player_person_id)] = \
+			int(s.claimed_old_person_ids[0])
 	if d.has("belief_by_village"):
 		for v in ["A", "B"]:
 			s.belief_by_village[v] = float(d["belief_by_village"].get(v, 40.0))

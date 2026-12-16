@@ -189,6 +189,19 @@ func _clarify_rumor(me, near) -> String:
 		return "%s sudah mendengar penjelasanmu hari ini." % near.display_name
 	var before = float(found["strength"])
 	found["strength"] = before * 0.35
+	# Warga yang sudah diluruskan tidak boleh kena sebar ulang rumor
+	# yang sama, dan sumber rumornya ikut mengecil.
+	for rumor in state.rumors:
+		if int(rumor.get("subject", -1)) == me.person_id:
+			var clarified: Array = rumor.get("clarified_by", [])
+			if near.person_id not in clarified:
+				clarified.append(near.person_id)
+			rumor["clarified_by"] = clarified
+			var heard: Array = rumor.get("heard_by", [])
+			if near.person_id not in heard:
+				heard.append(near.person_id)
+			rumor["heard_by"] = heard
+			rumor["strength"] = float(rumor.get("strength", 0.0)) * 0.7
 	state.add_reputation(near.faction, me.person_id, 0, 0.8, 0.4, 0)
 	return "Kamu meluruskan rumor ke %s, ceritanya mengecil." % near.display_name
 
@@ -214,6 +227,13 @@ func _claim_identity(me, near) -> String:
 		state.witness(me.pos, "curiga", me.person_id, -1.0,
 			"Orang asing mengaku-ngaku tanpa bukti.")
 		return "%s tidak punya ingatan tokoh lama untuk mengujimu. Dia curiga." % near.display_name
+	if state.claimed_identity_by.has(str(me.person_id)) \
+			and int(state.claimed_identity_by[str(me.person_id)]) != best_old:
+		# Satu wajah, satu identitas yang diakui. Mengaku sebagai tokoh
+		# mati lain sesudah itu adalah farming reputasi, ditolak warga.
+		state.witness(me.pos, "curiga", me.person_id, -2.0,
+			"Orang asing mengaku sebagai tokoh mati yang berbeda-beda.")
+		return "%s menolak, satu wajah tidak bisa jadi banyak tokoh mati." % near.display_name
 	if best_old in state.claimed_old_person_ids:
 		state.remember(near, "mengaku", me.person_id, 1.0,
 			"Tokoh lama yang kembali mengukuhkan namanya.")
@@ -221,6 +241,7 @@ func _claim_identity(me, near) -> String:
 	if best_strength >= 1.8 or state.rng.randf() < clampf(
 			0.25 + best_strength * 0.12, 0.0, 0.85):
 		state.claimed_old_person_ids.append(best_old)
+		state.claimed_identity_by[str(me.person_id)] = best_old
 		for faction in ["kuil", "bengkel", "keluarga-kepala-desa", "warga"]:
 			var old_v: Array = state.reputation.get(
 				faction + ":" + str(best_old), [0, 0, 0, 0])

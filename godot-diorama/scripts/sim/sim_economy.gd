@@ -195,6 +195,16 @@ func _memory_decay_daily() -> void:
 ## sebagai ingatan jenis rumor dengan distorsi. Inilah yang membuat
 ## Luruskan bisa dipakai alami, bukan hanya ingatan tanaman uji.
 func _rumor_daily() -> void:
+	# Rumor menua dan mati. Kekuatan sumber decay tiap hari dan entri
+	# dibuang sesudah seminggu atau saat sudah terlalu lemah, supaya
+	# satu kejadian tidak menyebar selamanya mengalahkan decay ingatan.
+	var alive_rumors: Array = []
+	for rumor in state.rumors:
+		rumor["strength"] = float(rumor.get("strength", 0.0)) * 0.72
+		if state.day - int(rumor.get("day", state.day)) < 7 \
+				and absf(float(rumor["strength"])) >= 0.6:
+			alive_rumors.append(rumor)
+	state.rumors = alive_rumors
 	for rumor in state.rumors:
 		var subject = int(rumor.get("subject", -1))
 		var village = String(rumor.get("village", "A"))
@@ -206,6 +216,11 @@ func _rumor_daily() -> void:
 			if not person.alive or person.person_id == subject \
 					or person.person_id == state.player_person_id \
 					or person.village != village:
+				continue
+			# Sudah pernah dengar atau sudah diluruskan: jangan sebar
+			# ulang walau ingatan rumornya sudah decay hilang.
+			if person.person_id in rumor.get("heard_by", []) \
+					or person.person_id in rumor.get("clarified_by", []):
 				continue
 			var knows = false
 			for m in person.memories:
@@ -221,4 +236,7 @@ func _rumor_daily() -> void:
 					+ text.substr(1)
 			state.remember(person, "rumor", subject,
 				float(rumor.get("strength", 0.0)) * 0.8, distorted)
+			var heard: Array = rumor.get("heard_by", [])
+			heard.append(person.person_id)
+			rumor["heard_by"] = heard
 			spread += 1

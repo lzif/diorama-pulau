@@ -181,23 +181,31 @@ func _test_layout() -> void:
 		not MainScript.dynamic_collider_spec("mesin").is_empty()
 		and not MainScript.dynamic_collider_spec("tambang").is_empty()
 		and not MainScript.dynamic_collider_spec("rumah-pemain").is_empty())
-	# Bangunan statis hancur tidak menyisakan dinding tak terlihat.
-	var roof_entry = builder.roofs[0]
-	var roof_root = roof_entry["root"]
-	var roof_center: Vector3 = roof_entry["center"]
-	builder.hide_structure_at(Vector2(roof_center.x, roof_center.z))
+	# SEMUA bangunan statis hancur tidak menyisakan dinding tak terlihat.
+	# Uji lama hanya memeriksa roofs[0] yang kebetulan sumur, satu-satunya
+	# collider di bawah root, jadi lulus palsu untuk rumah kuil bengkel lapak.
+	for entry in builder.roofs:
+		var c: Vector3 = entry["center"]
+		builder.hide_structure_at(Vector2(c.x, c.z))
 	var shapes_disabled = true
 	var shape_count = 0
-	var stack: Array = [roof_root]
-	while not stack.is_empty():
-		var node = stack.pop_back()
-		if node is CollisionShape3D:
-			shape_count += 1
-			if not (node as CollisionShape3D).disabled:
-				shapes_disabled = false
-		for child in node.get_children():
-			stack.append(child)
-	_check("bangunan statis hancur collision mati",
-		not roof_root.visible and shape_count > 0 and shapes_disabled,
-		str(shape_count) + " shape")
+	var hidden_count = 0
+	for entry in builder.roofs:
+		if not (entry["root"] as Node3D).visible:
+			hidden_count += 1
+		var stack: Array = [entry["root"]]
+		if entry.get("collider") != null:
+			stack.append(entry["collider"])
+		while not stack.is_empty():
+			var node = stack.pop_back()
+			if node is CollisionShape3D:
+				shape_count += 1
+				if not (node as CollisionShape3D).disabled:
+					shapes_disabled = false
+			for child in node.get_children():
+				stack.append(child)
+	_check("semua bangunan statis hancur collision mati",
+		hidden_count == builder.roofs.size() and shape_count >= builder.roofs.size()
+			and shapes_disabled,
+		str(hidden_count) + " struktur, " + str(shape_count) + " shape, 0 enabled")
 	builder.queue_free()

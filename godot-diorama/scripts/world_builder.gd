@@ -132,10 +132,15 @@ func _validate_layout() -> void:
 
 
 ## Daftarkan seluruh mesh sebuah bangunan untuk fade kamera.
-func _register_fadeable(root: Node3D, center: Vector3, half: Vector3) -> void:
+func _register_fadeable(root: Node3D, center: Vector3, half: Vector3,
+		collider: StaticBody3D = null) -> void:
 	var nodes: Array = []
 	_collect_meshes(root, nodes)
-	roofs.append({"nodes": nodes, "center": center, "half": half, "root": root})
+	# Collider disimpan sebagai referensi per struktur. Collider rumah,
+	# kuil, bengkel, dan lapak adalah anak parent, bukan anak root
+	# bangunan, jadi menyapu anak root saja menyisakan dinding gaib.
+	roofs.append({"nodes": nodes, "center": center, "half": half,
+		"root": root, "collider": collider})
 
 
 func _collect_meshes(node: Node, out: Array) -> void:
@@ -406,17 +411,24 @@ func _build_forest() -> void:
 ## Sembunyikan bangunan statis yang record-nya hancur.
 func hide_structure_at(pos: Vector2) -> void:
 	var best: Node3D = null
+	var best_entry: Dictionary = {}
 	var best_d = 6.0
 	for entry in roofs:
+		if not (entry["root"] as Node3D).visible:
+			continue
 		var center: Vector3 = entry["center"]
 		var d = pos.distance_to(Vector2(center.x, center.z))
 		if d < best_d:
 			best_d = d
 			best = entry["root"]
-	if best != null and best.visible:
+			best_entry = entry
+	if best != null:
 		best.visible = false
-		# Bangunan hancur tidak menyisakan dinding tak terlihat.
+		# Bangunan hancur tidak menyisakan dinding tak terlihat,
+		# termasuk collider yang anak parent, bukan anak root.
 		var stack: Array = [best]
+		if best_entry.get("collider") != null:
+			stack.append(best_entry["collider"])
 		while not stack.is_empty():
 			var node = stack.pop_back()
 			if node is CollisionShape3D:
@@ -634,10 +646,10 @@ func _build_house(parent: Node3D, pos: Vector3, rot_y: float, s: float) -> void:
 	# Kotak dan tong menempel dinding samping, di dalam footprint.
 	Geo.box(house, Vector3(2.05, 0.42, 0.85), Vector3(0.72, 0.84, 0.72), WOOD)
 	Geo.cyl(house, Vector3(2.05, 0.45, -0.25), 0.36, 0.9, WOOD_DARK, Vector3.ZERO, 10)
-	Geo.collider_box(parent, pos + Vector3(0, 1.6 * s, 0),
+	var collider = Geo.collider_box(parent, pos + Vector3(0, 1.6 * s, 0),
 		Vector3(3.9, 4.4, 3.3) * s, rot_y)
 	_register_fadeable(house, pos + Vector3(0, 2.0 * s, 0),
-		Vector3(2.6, 2.3, 2.3) * s)
+		Vector3(2.6, 2.3, 2.3) * s, collider)
 
 
 func _build_temple(parent: Node3D, pos: Vector3, s: float) -> void:
@@ -684,10 +696,10 @@ func _build_temple(parent: Node3D, pos: Vector3, s: float) -> void:
 	cmi.mesh = cm
 	crystal.add_child(cmi)
 	crystals.append(crystal)
-	Geo.collider_box(parent, pos + Vector3(0, 2.4 * s, 0),
+	var collider = Geo.collider_box(parent, pos + Vector3(0, 2.4 * s, 0),
 		Vector3(7.0, 5.6, 6.0) * s, 0.0)
 	_register_fadeable(temple, pos + Vector3(0, 2.7 * s, 0),
-		Vector3(4.1, 3.0, 3.5) * s)
+		Vector3(4.1, 3.0, 3.5) * s, collider)
 
 
 func _build_workshop(parent: Node3D, pos: Vector3, rot_y: float, s: float, village_tag: String = "A") -> void:
@@ -750,10 +762,10 @@ func _build_workshop(parent: Node3D, pos: Vector3, rot_y: float, s: float, villa
 		Geo.box(gear, Vector3(cos(ang) * 0.82, sin(ang) * 0.82, 0),
 			Vector3(0.26, 0.26, 0.2), BRASS, Vector3(0, 0, ang))
 	gears.append({"node": gear, "village": village_tag})
-	Geo.collider_box(parent, pos + Vector3(0, 2.4 * s, 0),
+	var collider = Geo.collider_box(parent, pos + Vector3(0, 2.4 * s, 0),
 		Vector3(7.6, 5.8, 5.0) * s, rot_y)
 	_register_fadeable(shop, pos + Vector3(0, 2.6 * s, 0),
-		Vector3(4.2, 2.9, 3.0) * s)
+		Vector3(4.2, 2.9, 3.0) * s, collider)
 
 
 func _build_well(parent: Node3D, pos: Vector3) -> void:
@@ -775,9 +787,10 @@ func _build_well(parent: Node3D, pos: Vector3) -> void:
 	Geo.cyl(parent, pos + Vector3(1.35, 0.85, 0.35), 0.11, 1.15, BRASS,
 		Vector3(0, 0.42, PI * 0.5), 8)
 	_add_smoke(parent, pos + Vector3(1.9, 2.4, 0.6), 0.4, 6)
-	Geo.collider_box(parent, Vector3(0.4, 1.1, 0.2), Vector3(3.4, 2.4, 2.4), 0.0)
+	var collider = Geo.collider_box(parent, Vector3(0.4, 1.1, 0.2),
+		Vector3(3.4, 2.4, 2.4), 0.0)
 	_register_fadeable(well, well.position + Vector3(0.4, 1.6, 0.2),
-		Vector3(2.0, 1.9, 1.5))
+		Vector3(2.0, 1.9, 1.5), collider)
 
 
 func _build_lamp(parent: Node3D, pos: Vector3, with_light: bool) -> void:
@@ -828,8 +841,10 @@ func _build_market_stall(parent: Node3D, pos: Vector3, rot_y: float) -> void:
 			Color(0.95, 0.75, 0.30)][i % 3]
 		Geo.sphere(stall, Vector3(-1.0 + (i % 3) * 0.95, 1.02, -0.32 + (i / 3) * 0.64),
 			0.30, fruit, Vector3(1, 0.82, 1))
-	Geo.collider_box(parent, pos + Vector3(0, 1.1, 0), Vector3(2.8, 2.4, 1.8), rot_y)
-	_register_fadeable(stall, pos + Vector3(0, 1.4, 0), Vector3(1.8, 1.5, 1.2))
+	var collider = Geo.collider_box(parent, pos + Vector3(0, 1.1, 0),
+		Vector3(2.8, 2.4, 1.8), rot_y)
+	_register_fadeable(stall, pos + Vector3(0, 1.4, 0),
+		Vector3(1.8, 1.5, 1.2), collider)
 
 
 func _add_smoke(parent: Node3D, pos: Vector3, scale_v: float, amount: int) -> void:

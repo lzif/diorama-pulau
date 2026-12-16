@@ -361,3 +361,25 @@ hidup kasar. Total 25 person termasuk pemain.
   kesetaraan NPC penuh, festival dan politik faksi penuh, animasi
   prosedural, dialog satu baris. Pemicu dan dampak sama seperti
   daftar named limit akhir semua fase di atas.
+
+## v2.2 (code 12) fix round re-review v2.1
+
+- Collider bangunan statis disimpan sebagai referensi per struktur
+  di daftar fadeable. Rumah, kuil, bengkel, dan lapak collider-nya
+  anak parent, bukan anak root, jadi hide_structure_at sekarang
+  mematikan collider referensi itu juga. Uji memeriksa SEMUA 26
+  struktur terdaftar: 28 shape, nol enabled sesudah disembunyikan.
+- Satu wajah baru hanya menerima satu klaim identitas total,
+  penanda claimed_identity_by di state dan save. Mengaku sebagai
+  tokoh mati berbeda sesudah klaim pertama ditolak warga, farming
+  reputasi dari banyak tokoh mati tertutup. Save v2.1 tanpa penanda
+  per wajah dianggap wajah pemain saat ini sudah memakai klaimnya.
+- Rumor menua dan mati: kekuatan sumber decay 0,72 per hari, entri
+  dibuang sesudah seminggu atau saat terlalu lemah. Warga yang
+  sudah dengar atau sudah diluruskan tidak kena sebar ulang walau
+  ingatan rumornya sudah decay hilang.
+- Uji: test_sim 142 PASS termasuk simulasi 30 hari tiap fase dan
+  eksploitasi tiga tokoh mati serta rumor pukul yang menyusut
+  sampai hilang, test_input semua lulus, headless run nol error,
+  screenshot karakter v2.2 dilihat sendiri. Render software bukan
+  bukti performa HP.

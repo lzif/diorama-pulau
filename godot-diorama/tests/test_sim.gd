@@ -1052,5 +1052,80 @@ func _init() -> void:
 		"save v2 termigrasi ke v3")
 
 
+	# --- Fix round v2.2 dari re-review v2.1 ---
+	# 2. Farming identitas: tiga tokoh mati bereputasi besar, satu wajah
+	# baru hanya boleh menerima satu klaim total.
+	var farm = SimState.create(occupied(), 22001)
+	var farm_engine = SimEngine.new(farm)
+	var farm_me = farm.player()
+	for i in 3:
+		var dead_npc = farm.persons[1 + i * 2]
+		var farm_witness = farm.persons[2 + i * 2]
+		dead_npc.alive = false
+		dead_npc.activity = "mati"
+		for faction in ["kuil", "bengkel", "keluarga-kepala-desa", "warga"]:
+			farm.add_reputation(faction, dead_npc.person_id, 0, 40, 40, 0)
+		farm_witness.pos = Geo.VILLAGE_A + Vector2(float(i) * 12.0, 24.0)
+		farm_witness.memories.clear()
+		farm.remember(farm_witness, "beri", dead_npc.person_id, 3.0,
+			"Tokoh lama memberi makanan ke warga.")
+		farm_me.pos = farm_witness.pos + Vector2(1.0, 0)
+		farm_engine.do_action("mengaku")
+	var farm_rep: Array = farm.reputation.get(
+		"warga:" + str(farm_me.person_id), [0, 0, 0, 0])
+	check(farm.claimed_old_person_ids.size() == 1
+		and farm.claimed_identity_by.size() == 1,
+		"satu wajah hanya menerima satu klaim identitas total")
+	check(float(farm_rep[1]) <= 40.0 and float(farm_rep[2]) <= 40.0,
+		"farming tiga tokoh mati tidak menumpuk reputasi melebihi lama")
+	var farm_path = "user://test-farm-save.json"
+	SaveManager.save(farm, farm_path)
+	check(SimState.from_dict(SaveManager.load_dict(farm_path)
+		).claimed_identity_by.size() == 1,
+		"penanda satu klaim per wajah awet di save")
+	# 3. Rumor mati: satu kejadian pukul menyebar, diluruskan, lalu
+	# pemegangnya menyusut sampai hilang, tidak menyebar selamanya.
+	var rdecay = SimState.create(occupied(), 22002)
+	var rdecay_engine = SimEngine.new(rdecay)
+	rdecay.minute_of_day = 600.0
+	var rdecay_me = rdecay.player()
+	var rdecay_victim = rdecay.persons[1]
+	var rdecay_witness = rdecay.persons[2]
+	rdecay_me.pos = Geo.VILLAGE_A + Vector2(0, 8)
+	rdecay_victim.pos = rdecay_me.pos + Vector2(1.2, 0)
+	rdecay_witness.pos = rdecay_me.pos + Vector2(2.5, 0)
+	rdecay_engine.do_action("pukul")
+	for i in 3 * 1440:
+		rdecay_engine.tick()
+	var holders_peak = 0
+	var clarify_target = null
+	for person in rdecay.persons:
+		for m in person.memories:
+			if String(m.get("kind", "")) == "rumor" \
+					and int(m.get("actor", -1)) == rdecay_me.person_id:
+				holders_peak += 1
+				clarify_target = person
+	check(holders_peak > 0, "rumor pukul menyebar sebelum decay")
+	if clarify_target != null:
+		rdecay_me.pos = clarify_target.pos + Vector2(1.0, 0)
+		var rdecay_msg = rdecay_engine.do_action("luruskan")
+		check(rdecay_msg.contains("meluruskan"),
+			"Luruskan tetap bekerja sebelum rumor mati")
+	for i in 14 * 1440:
+		rdecay_engine.tick()
+	var holders_late = 0
+	for person in rdecay.persons:
+		for m in person.memories:
+			if String(m.get("kind", "")) == "rumor" \
+					and int(m.get("actor", -1)) == rdecay_me.person_id:
+				holders_late += 1
+	var rumor_entries_left = 0
+	for rumor in rdecay.rumors:
+		if int(rumor.get("subject", -1)) == rdecay_me.person_id \
+				and String(rumor.get("text", "")).contains("memukul"):
+			rumor_entries_left += 1
+	check(holders_late == 0 and rumor_entries_left == 0,
+		"rumor pukul menyusut dan mati, tidak menyebar selamanya")
+
 	print("RESULT: %d PASS, %d FAIL" % [passes, failures])
 	quit(1 if failures > 0 else 0)

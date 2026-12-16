@@ -15,6 +15,7 @@ static func migrate(d: Dictionary) -> Dictionary:
 	if version < 3:
 		# v3: penanda klaim identitas yang sudah diterima sekali.
 		d["claimed_old_person_ids"] = d.get("claimed_old_person_ids", [])
+		d["claimed_identity_by"] = d.get("claimed_identity_by", {})
 	if version < 2:
 		# v1 prototipe: hanya seed, hari, menit, posisi pemain.
 		# Field lama dipertahankan, yang kurang diberi default, dan
