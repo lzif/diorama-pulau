@@ -22,6 +22,8 @@ var food: int = 1
 var wood: int = 0
 var alive: bool = true
 var coarse: bool = false
+## Ingatan terbatas: maksimal 8 peristiwa terkuat, decay harian.
+var memories: Array = []
 
 
 func to_dict() -> Dictionary:
@@ -32,6 +34,7 @@ func to_dict() -> Dictionary:
 		"hunger": hunger, "fatigue": fatigue, "health": health,
 		"ambition": ambition, "loyalty": loyalty, "fear": fearfulness,
 		"food": food, "wood": wood, "alive": alive, "coarse": coarse,
+		"memories": memories,
 	}
 
 
@@ -56,4 +59,5 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	p.wood = int(d.get("wood", 0))
 	p.alive = bool(d.get("alive", true))
 	p.coarse = bool(d.get("coarse", false))
+	p.memories = d.get("memories", [])
 	return p

@@ -24,6 +24,8 @@ var _debug_text: Label
 var _debug_btn: Button
 var _item := "makanan"
 var _item_btn: Button
+var _build_kind := "pagar"
+var _build_btn: Button
 
 const JOY_RADIUS := 62.0
 const JOY_DEADZONE := 0.12
@@ -261,7 +263,7 @@ func _build_game_ui() -> void:
 	var actions_box := VBoxContainer.new()
 	actions_box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	actions_box.offset_left = -640
-	actions_box.offset_top = -196
+	actions_box.offset_top = -256
 	actions_box.offset_right = -18
 	actions_box.offset_bottom = -86
 	actions_box.add_theme_constant_override("separation", 8)
@@ -288,6 +290,20 @@ func _build_game_ui() -> void:
 			["Pukul", "pukul"], ["Kuasa", "kuasa"]]:
 		_add_button(actions2, pair[0],
 			func(a := String(pair[1])) -> void: game_action.emit(a))
+	var actions3 := HBoxContainer.new()
+	actions3.alignment = BoxContainer.ALIGNMENT_END
+	actions3.add_theme_constant_override("separation", 8)
+	actions_box.add_child(actions3)
+	_build_btn = _add_button(actions3, "Bangun: Pagar", func() -> void:
+		_build_kind = "peti" if _build_kind == "pagar" else \
+			"pohon" if _build_kind == "peti" else "pagar"
+		_build_btn.text = "Bangun: " + _build_kind.capitalize())
+	_add_button(actions3, "Bangun",
+		func() -> void: game_action.emit("bangun-" + _build_kind))
+	_add_button(actions3, "Hancurkan",
+		func() -> void: game_action.emit("hancurkan"))
+	_add_button(actions3, "Pompa",
+		func() -> void: game_action.emit("pompa"))
 	# Debug di kanan atas, jauh dari zona joystick kiri bawah.
 	_debug_btn = Button.new()
 	_debug_btn.text = "Debug"

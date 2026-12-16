@@ -2,6 +2,7 @@ extends RefCounted
 ## Aturan simulasi Fase 1a. Fixed tick dalam menit game, terpisah render.
 
 const NavGrid = preload("res://scripts/sim/nav_grid.gd")
+const BuildingRecord = preload("res://scripts/sim/building_record.gd")
 const Geo = preload("res://scripts/geo.gd")
 
 var state: RefCounted
@@ -38,6 +39,30 @@ func tick() -> void:
 
 
 func _new_day() -> void:
+	# Ingatan decay, rumor menyebar ke warga desa yang belum tahu.
+	for person in state.persons:
+		var kept: Array = []
+		for m in person.memories:
+			m["strength"] = float(m["strength"]) * 0.92
+			if absf(float(m["strength"])) > 0.25:
+				kept.append(m)
+		person.memories = kept
+	for rumor in state.rumors:
+		for person in state.persons:
+			if person.person_id == int(rumor["subject"]) \
+					or person.village != String(rumor.get("village", "A")):
+				continue
+			if state.memory_score(person, int(rumor["subject"])) == 0.0 \
+					and state.rng.randf() < 0.35:
+				state.remember(person, "rumor", int(rumor["subject"]),
+					float(rumor["strength"]) * 0.5,
+					"Kata orang, " + String(rumor["text"]).to_lower())
+	# Pohon tanam tumbuh, yang matang menyumbang pangan kecil.
+	for b in state.world.buildings:
+		if b.kind == "pohon-tanam" and b.condition > 0.0:
+			b.condition = minf(100.0, b.condition + 12.0)
+			if b.condition >= 100.0:
+				state.field_food = clampf(state.field_food + 0.4, 0.0, 120.0)
 	state.field_food = clampf(state.field_food + 20.0, 0.0, 120.0)
 	# Gerobak batu bara dari tambang tepi pulau datang tiap pagi ke
 	# kedua desa. Ini aliran masuknya, konsumsi per jam di bawah.
@@ -69,10 +94,25 @@ func _hourly_rules() -> void:
 			state.workshop_by_village[v] = false
 			state.emit("workshop",
 				"Bengkel desa %s berhenti, batu bara habis." % v)
+	# Pompa menyala: bakar batu bara ekstra, ladang terairi.
+	for v in ["A", "B"]:
+		if bool(state.pump_by_village.get(v, false)):
+			if float(state.coal_by_village[v]) > 0.1:
+				state.coal_by_village[v] = float(state.coal_by_village[v]) - 0.1
+				state.field_food = clampf(state.field_food + 0.25, 0.0, 120.0)
+			else:
+				state.pump_by_village[v] = false
+				state.emit("pump", "Pompa desa %s mati, batu bara habis." % v)
 	# Makhluk kuno lewat terjadwal pagi hari, dampak nyata ke ladang.
 	if m == 540 and state.creature_last_day != state.day:
 		state.creature_last_day = state.day
 		var damage = state.rng.randf_range(2.0, 6.0)
+		var fences = 0
+		for b in state.world.buildings:
+			if b.kind == "pagar" and b.condition > 0.0:
+				fences += 1
+		if fences >= 2:
+			damage *= 0.5
 		state.field_food = maxf(0.0, state.field_food - damage)
 		state.temple_trust = clampf(state.temple_trust - 2.0, 0.0, 100.0)
 		for p in state.persons:
@@ -165,6 +205,16 @@ func _schedule_target(p) -> Vector2:
 
 
 func _move_person(p) -> void:
+	# Reaksi sifat dan ingatan: warga yang mengingat perbuatan buruk
+	# pemain menjaga jarak saat pemain mendekat.
+	var me = state.player()
+	if me != null and p.pos.distance_to(me.pos) < 3.2 \
+			and state.memory_score(p, me.person_id) < -2.0:
+		var away = (p.pos - me.pos)
+		if away.length() > 0.01:
+			p.pos += away.normalized() * 0.7
+			p.activity = "menghindar"
+			return
 	# Target jadwal diperbarui berkala, bukan tiap tick.
 	if (state.tick_count + p.person_id) % 45 == 0 or p.path.is_empty():
 		var dest = _schedule_target(p)
@@ -215,7 +265,8 @@ func nearest_person(pos: Vector2, max_dist: float) -> RefCounted:
 const ACTION_MINUTES = {
 	"bicara": 5, "beri-makanan": 3, "ambil-makanan": 3,
 	"beri-kayu": 3, "ambil-kayu": 3, "bantu": 45, "makan": 10,
-	"pukul": 2, "kuasa": 15,
+	"pukul": 2, "kuasa": 15, "bangun-pagar": 30, "bangun-peti": 30,
+	"bangun-pohon": 20, "hancurkan": 15, "pompa": 5,
 }
 
 
@@ -258,6 +309,9 @@ func do_action(action: String) -> String:
 				extra = " Bengkel desa ini berhenti, batu bara habis."
 			if not _cooldown_blocked(action, str(near.person_id), 30):
 				state.add_reputation(near.faction, me.person_id, 0, 0.4, 0.6, 0)
+			var mem = state.strongest_memory(near, me.person_id)
+			if not mem.is_empty():
+				extra += " Dia ingat: " + String(mem["text"])
 			msg = "%s (%s) lagi %s, sekarang %s.%s" % [
 				near.display_name, near.job, near.activity, mood, extra]
 		"beri-makanan", "ambil-makanan", "beri-kayu", "ambil-kayu":
@@ -289,9 +343,24 @@ func do_action(action: String) -> String:
 			near.path.clear()
 			state.add_reputation(near.faction, me.person_id,
 				4.0 + near.fearfulness * 3.0, -3.0, -4.0, 0)
+			state.witness(me.pos, "pukul", me.person_id, -4.0,
+				"Pendatang memukul %s." % near.display_name)
 			state.emit("hit", "Kamu memukul %s di depan warga." % near.display_name,
 				near.person_id, near.pos)
 			msg = "Kamu memukul %s. Warga yang melihat mengingat wajahmu." % near.display_name
+		"bangun-pagar", "bangun-peti", "bangun-pohon":
+			msg = _build_structure(action, me)
+			if msg.begins_with("Butuh") or msg.begins_with("Terlalu") \
+					or msg.begins_with("Tanah"):
+				return msg
+		"hancurkan":
+			msg = _destroy_structure(me)
+			if msg.begins_with("Tidak ada"):
+				return msg
+		"pompa":
+			msg = _toggle_pump(me)
+			if msg.begins_with("Dekati"):
+				return msg
 		"kuasa":
 			if me.fatigue >= 95.0:
 				return "Badanmu terlalu lelah untuk memanggil kuasa."
@@ -334,8 +403,12 @@ func _give_take(action: String, me, near) -> String:
 			me.wood += 1
 	if giving:
 		state.add_reputation(near.faction, me.person_id, 0, 1.0, 2.0, -1.0)
+		state.remember(near, "beri", me.person_id, 2.0,
+			"Pendatang memberi %s." % item)
 		return "Kamu memberi %s ke %s." % [item, near.display_name]
 	state.add_reputation(near.faction, me.person_id, 1.5, -1.0, -1.5, 2.0)
+	state.witness(me.pos, "ambil", me.person_id, -2.5,
+		"Pendatang mengambil %s dari %s." % [item, near.display_name])
 	return "Kamu mengambil %s dari %s. Dia melihatnya." % [item, near.display_name]
 
 
@@ -410,6 +483,88 @@ func _sleep(me) -> String:
 	me.health = clampf(me.health + (6.0 if nap else 18.0), 0.0, 100.0)
 	return "Kamu tidur siang dua jam." if nap \
 		else "Kamu tidur sampai pagi. Desa sudah bergerak tanpamu."
+
+
+## Irisan sandbox Fase 1b: bangun skala kecil yang menyentuh
+## kebutuhan warga. Pagar melindungi ladang, peti menyimpan makanan,
+## pohon tanam tumbuh dan menyumbang pangan.
+func _build_structure(action: String, me) -> String:
+	var kind = action.trim_prefix("bangun-")
+	var record_kind = "pohon-tanam" if kind == "pohon" else kind
+	var cost = 1 if kind == "pohon" else 2
+	if me.wood < cost:
+		return "Butuh %d kayu untuk bangun %s." % [cost, kind]
+	if me.fatigue >= 92.0:
+		return "Terlalu lelah untuk membangun, tidur dulu."
+	var spot = me.pos + Vector2(0.0, 2.4)
+	if state.world.height_at(spot.x, spot.y) < 0.35:
+		return "Tanah di depanmu air atau pantai, tidak bisa dibangun."
+	for b in state.world.buildings:
+		if b.condition > 0.0 and spot.distance_to(b.pos) < b.radius + 1.0:
+			return "Terlalu dekat %s, cari tempat lapang." % b.kind
+	me.wood -= cost
+	me.fatigue = clampf(me.fatigue + 8.0, 0.0, 100.0)
+	var rec = BuildingRecord.new()
+	rec.building_id = state.next_building_id
+	state.next_building_id += 1
+	rec.kind = record_kind
+	rec.village = "A" if spot.distance_to(Geo.VILLAGE_A) \
+		< spot.distance_to(Geo.VILLAGE_B) else "B"
+	rec.pos = spot
+	rec.radius = 0.9
+	rec.owner_person_id = me.person_id
+	rec.condition = 25.0 if kind == "pohon" else 100.0
+	state.world.buildings.append(rec)
+	nav.build(state.world)
+	state.witness(spot, "bangun", me.person_id, 1.8,
+		"Pendatang membangun %s." % kind)
+	state.emit("build", "Kamu membangun %s." % kind, me.person_id, spot)
+	return "Kamu membangun %s. Warga yang melihat mengingatnya." % kind
+
+
+func _destroy_structure(me) -> String:
+	var best = null
+	var best_d = 4.5
+	for b in state.world.buildings:
+		if b.kind not in ["pagar", "peti", "pohon-tanam", "pohon"]:
+			continue
+		if b.condition <= 0.0:
+			continue
+		var d = me.pos.distance_to(b.pos)
+		if d < best_d:
+			best_d = d
+			best = b
+	if best == null:
+		return "Tidak ada pagar, peti, atau pohon cukup dekat untuk dihancurkan."
+	best.condition = 0.0
+	me.wood += 1
+	me.fatigue = clampf(me.fatigue + 6.0, 0.0, 100.0)
+	nav.build(state.world)
+	var own = best.owner_person_id == me.person_id
+	state.witness(best.pos, "hancurkan", me.person_id,
+		-0.5 if own else -3.0,
+		"Pendatang menghancurkan %s." % best.kind)
+	state.emit("destroy", "Kamu menghancurkan %s." % best.kind,
+		me.person_id, best.pos)
+	return "Kamu menghancurkan %s, dapat 1 kayu.%s" % [best.kind,
+		"" if own else " Itu bukan milikmu, warga melihat."]
+
+
+func _toggle_pump(me) -> String:
+	var well = state.world.nearest(me.pos, ["sumur"], 6.5)
+	if well == null:
+		return "Dekati sumur pompa desa untuk menyalakan atau mematikan pompa."
+	var v = well.village
+	if _cooldown_blocked("pompa", v, 30):
+		return "Pompa desa %s baru saja diubah, tunggu sebentar." % v
+	state.pump_by_village[v] = not bool(state.pump_by_village[v])
+	state.witness(well.pos, "pompa", me.person_id, 1.0,
+		"Pendatang %s pompa desa %s." % [
+			"menyalakan" if state.pump_by_village[v] else "mematikan", v])
+	return "Pompa desa %s %s. %s" % [v,
+		"menyala" if state.pump_by_village[v] else "mati",
+		"Batu bara terbakar, ladang terairi." if state.pump_by_village[v]
+		else "Batu bara hemat, ladang kering pelan."]
 
 
 func _weather_power(me) -> String:

@@ -188,3 +188,17 @@ hidup kasar. Total 25 person termasuk pemain.
 - Mutasi terrain belum punya kata kerja pemain. Pemicu: Fase 5.
   Dampak: heightfield dan simpan delta sudah siap, view bisa
   digambar ulang lewat refresh_terrain.
+
+## Fase 1b, ingatan, rumor, irisan sandbox
+
+- Warga mengingat maksimal 8 peristiwa terkuat tentang pemain,
+  decay harian. Perbuatan bersaksi melahirkan rumor yang menyebar
+  ke warga desa lain yang belum tahu. Warga mengingat buruk
+  menjaga jarak, bicara menyebut ingatan terkuat mereka.
+- Irisan sandbox bangun dan hancurkan skala kecil: pagar
+  melindungi ladang dari makhluk kuno, peti, tanam pohon yang
+  tumbuh dan menyumbang pangan, hancurkan pagar peti pohon memberi
+  kayu dan diingat saksi, pompa sumur bisa dinyalakan dan
+  dimatikan dengan akibat batu bara dan pangan. Struktur adalah
+  record data, node view digambar dari record, awet di save.
+- Uji simulasi 30 hari fase 1b bersih, semua hidup.

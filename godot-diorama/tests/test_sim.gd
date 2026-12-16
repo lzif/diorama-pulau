@@ -382,5 +382,83 @@ func _init() -> void:
 	check(nap_state.player().hunger < 20.0 + 120.0 * 0.05,
 		"lapar naik lebih lambat saat tidur")
 
+	# --- Fase 1b: ingatan, rumor, irisan sandbox ---
+	var f1b = SimState.create(occupied(), 20261)
+	var e1b = SimEngine.new(f1b)
+	var me1b = f1b.player()
+	me1b.wood = 10
+	me1b.fatigue = 0.0
+	me1b.pos = Geo.VILLAGE_A + Vector2(0.0, 15.0)
+	var witness_near = f1b.persons[1]
+	witness_near.pos = me1b.pos + Vector2(2.0, 0)
+	var msg1b = e1b.do_action("bangun-pagar")
+	var fences = 0
+	for rec_b in f1b.world.buildings:
+		if rec_b.kind == "pagar" and rec_b.condition > 0.0:
+			fences += 1
+	check(fences == 1 and me1b.wood == 8, "bangun pagar mengurangi kayu: " + msg1b)
+	check(f1b.memory_score(witness_near, me1b.person_id) > 0.0,
+		"saksi mengingat pemain membangun")
+	check(f1b.rumors.size() > 0, "perbuatan bersaksi melahirkan rumor")
+	me1b.pos = Geo.VILLAGE_A + Vector2(3.0, 15.0)
+	e1b.do_action("bangun-peti")
+	me1b.pos = Geo.VILLAGE_A + Vector2(-3.0, 15.0)
+	e1b.do_action("bangun-pohon")
+	var kinds1b: Array = []
+	for rec_b in f1b.world.buildings:
+		kinds1b.append(rec_b.kind)
+	check(kinds1b.has("peti") and kinds1b.has("pohon-tanam"),
+		"bangun peti dan tanam pohon jadi record")
+	# Struktur dinamis awet lewat save dan restore.
+	var path1b = "user://test-fase1b-save.json"
+	SaveManager.save(f1b, path1b)
+	var restored1b = SimState.restore(SaveManager.load_dict(path1b), occupied())
+	var restored_kinds: Array = []
+	for rec_b in restored1b.world.buildings:
+		restored_kinds.append(rec_b.kind)
+	check(restored_kinds.has("pagar") and restored_kinds.has("peti"),
+		"struktur sandbox awet di save")
+	check(restored1b.persons[1].memories.size() > 0,
+		"ingatan warga awet di save")
+	# Hancurkan pohon orang lain berakibat ingatan buruk.
+	var tree_rec = f1b.world.find_kind("pohon")
+	me1b.pos = tree_rec.pos + Vector2(1.5, 0)
+	witness_near.pos = me1b.pos + Vector2(2.0, 0)
+	var wood_before = me1b.wood
+	var score_before = f1b.memory_score(witness_near, me1b.person_id)
+	e1b.do_action("hancurkan")
+	check(tree_rec.condition <= 0.0 and me1b.wood == wood_before + 1,
+		"hancurkan pohon memberi kayu")
+	check(f1b.memory_score(witness_near, me1b.person_id) < score_before,
+		"menghancurkan milik umum diingat buruk")
+	# Pompa toggle menyentuh ekonomi.
+	var well = f1b.world.find_kind("sumur", "A")
+	me1b.pos = well.pos + Vector2(3.0, 0)
+	e1b.do_action("pompa")
+	check(bool(f1b.pump_by_village["A"]), "pompa bisa dinyalakan di sumur")
+	var field_before = f1b.field_food
+	var coal_before = float(f1b.coal_by_village["A"])
+	f1b.minute_of_day = 659.0
+	e1b.tick()
+	check(float(f1b.coal_by_village["A"]) < coal_before,
+		"pompa menyala membakar batu bara")
+	# Ingatan dibatasi 8 dan decay.
+	for i in 20:
+		f1b.remember(witness_near, "uji", me1b.person_id, 1.0, "uji")
+	check(witness_near.memories.size() <= 8, "ingatan warga dibatasi 8")
+	# Simulasi 30 hari fase 1b tetap bersih.
+	var s1b30 = SimState.create(occupied(), 777001)
+	var e1b30 = SimEngine.new(s1b30)
+	s1b30.pump_by_village["A"] = true
+	for i in 30 * 1440:
+		e1b30.tick()
+	var alive1b = 0
+	for person in s1b30.persons:
+		if person.alive:
+			alive1b += 1
+	print("SIM30-1B day=%d field=%.1f alive=%d rumors=%d" % [
+		s1b30.day, s1b30.field_food, alive1b, s1b30.rumors.size()])
+	check(alive1b == s1b30.persons.size(), "30 hari fase 1b desa tidak kolaps")
+
 	print("RESULT: %d PASS, %d FAIL" % [passes, failures])
 	quit(1 if failures > 0 else 0)

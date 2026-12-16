@@ -39,6 +39,8 @@ var _message_until := 0.0
 var _saved: Dictionary = {}
 var _world_data: RefCounted
 var _creature: Node3D
+var _builder: Node3D
+var _dynamic_nodes: Dictionary = {}
 
 const TIME_PRESETS := {
 	"pagi": {
@@ -78,10 +80,10 @@ func _ready() -> void:
 	_saved = SaveManager.load_dict()
 	_world_data = WorldData.new()
 	_world_data.apply_height_deltas(_saved.get("height_deltas", {}))
-	var builder := WorldBuilder.new()
-	builder.world_data = _world_data
-	add_child(builder)
-	_world = builder.build()
+	_builder = WorldBuilder.new()
+	_builder.world_data = _world_data
+	add_child(_builder)
+	_world = _builder.build()
 	_init_sim()
 
 	_player = PlayerScript.new()
@@ -111,6 +113,7 @@ func _ready() -> void:
 	_hud.game_action.connect(_on_game_action)
 	_hud.debug_action.connect(_on_debug_action)
 	_hud.set_message("Kamu pendatang lapar di tepi desa. Bantu kerja, makan, cari tempat tidur.")
+	_sync_dynamic_structures()
 
 	_time_current = TIME_PRESETS["pagi"].duplicate()
 	_time_target = TIME_PRESETS["pagi"].duplicate()
@@ -315,7 +318,69 @@ func _on_game_action(action: String) -> void:
 	var me = _sim.player()
 	me.pos = Vector2(_player.global_position.x, _player.global_position.z)
 	_hud.set_message(_engine.do_action(action))
+	_sync_dynamic_structures()
 	SaveManager.save(_sim)
+
+
+## Gambar struktur sandbox dinamis dari record data. Record adalah
+## sumber kebenaran, node hanya view.
+func _sync_dynamic_structures() -> void:
+	var seen: Dictionary = {}
+	for b in _sim.world.buildings:
+		if b.kind == "pohon" and b.condition <= 0.0:
+			_builder.hide_tree_at(b.pos)
+			continue
+		if b.kind not in ["pagar", "peti", "pohon-tanam",
+				"rumah-pemain", "alat"]:
+			continue
+		seen[b.building_id] = true
+		if b.condition <= 0.0:
+			if _dynamic_nodes.has(b.building_id):
+				(_dynamic_nodes[b.building_id] as Node3D).queue_free()
+				_dynamic_nodes.erase(b.building_id)
+			continue
+		if _dynamic_nodes.has(b.building_id):
+			continue
+		var node := Node3D.new()
+		var gy = _world_data.height_at(b.pos.x, b.pos.y)
+		node.position = Vector3(b.pos.x, gy, b.pos.y)
+		add_child(node)
+		if b.kind == "pagar":
+			for sx in [-0.8, 0.0, 0.8]:
+				Geo.box(node, Vector3(sx, 0.5, 0), Vector3(0.14, 1.0, 0.14),
+					Color(0.40, 0.29, 0.19))
+			Geo.box(node, Vector3(0, 0.72, 0), Vector3(1.9, 0.12, 0.1),
+				Color(0.52, 0.38, 0.25))
+			Geo.box(node, Vector3(0, 0.38, 0), Vector3(1.9, 0.12, 0.1),
+				Color(0.52, 0.38, 0.25))
+		elif b.kind == "peti":
+			Geo.box(node, Vector3(0, 0.35, 0), Vector3(0.95, 0.7, 0.7),
+				Color(0.58, 0.40, 0.24))
+			Geo.box(node, Vector3(0, 0.76, 0), Vector3(1.02, 0.14, 0.76),
+				Color(0.40, 0.29, 0.19))
+		elif b.kind == "pohon-tanam":
+			var grow = clampf(b.condition / 100.0, 0.25, 1.0)
+			Geo.cyl(node, Vector3(0, 0.55 * grow, 0), 0.14, 1.1 * grow,
+				Color(0.40, 0.29, 0.19), Vector3.ZERO, 7)
+			Geo.cone(node, Vector3(0, (1.1 + 1.1 * grow), 0),
+				0.95 * grow, 2.2 * grow, Color(0.26, 0.55, 0.30), 9)
+		elif b.kind == "rumah-pemain":
+			Geo.box(node, Vector3(0, 1.1, 0), Vector3(3.4, 2.2, 3.0),
+				Color(0.93, 0.85, 0.70))
+			Geo.prism(node, Vector3(0, 2.2, 0), Vector3(3.9, 1.5, 3.5),
+				Color(0.58, 0.36, 0.24))
+			Geo.box(node, Vector3(0, 0.75, 1.52), Vector3(0.8, 1.5, 0.08),
+				Color(0.40, 0.29, 0.19))
+		elif b.kind == "alat":
+			Geo.box(node, Vector3(0, 0.45, 0), Vector3(1.3, 0.9, 0.9),
+				Color(0.38, 0.40, 0.44))
+			Geo.cyl(node, Vector3(0, 1.25, 0), 0.42, 0.7,
+				Color(0.78, 0.58, 0.28), Vector3.ZERO, 12)
+		_dynamic_nodes[b.building_id] = node
+	for bid in _dynamic_nodes.keys():
+		if not seen.has(bid):
+			(_dynamic_nodes[bid] as Node3D).queue_free()
+			_dynamic_nodes.erase(bid)
 
 
 func _on_debug_action(action: String) -> void:

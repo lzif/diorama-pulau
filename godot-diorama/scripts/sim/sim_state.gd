@@ -47,6 +47,11 @@ var action_cooldowns: Dictionary = {}
 var catchup_mode: bool = false
 ## Selama tidur pemain, lapar naik lebih lambat dan lelah turun.
 var player_sleeping: bool = false
+## Rumor sederhana Fase 1b, distorsi penuh Fase 2.
+var rumors: Array = []
+## Pompa uap per desa, kata kerja sandbox irisan pertama.
+var pump_by_village: Dictionary = {"A": false, "B": false}
+var next_building_id: int = 10000
 
 
 static func create(occupied: Array, seed_v: int = 16122026,
@@ -99,6 +104,15 @@ static func restore(saved: Dictionary, occupied: Array,
 		if sb != null and sb.kind == fb.kind:
 			fb.owner_person_id = sb.owner_person_id
 			fb.condition = sb.condition
+	# Struktur sandbox dinamis tidak ada di footprint view awal,
+	# mereka dibawa dari save apa adanya.
+	var fresh_ids: Dictionary = {}
+	for fb in fresh_world.buildings:
+		fresh_ids[fb.building_id] = true
+	for sb in s.world.buildings:
+		if not fresh_ids.has(sb.building_id) and sb.kind in \
+				["pagar", "peti", "pohon-tanam", "rumah-pemain", "alat"]:
+			fresh_world.buildings.append(sb)
 	s.world.buildings = fresh_world.buildings
 	s.world.apply_height_deltas(saved.get("height_deltas", {}))
 	return s
@@ -184,6 +198,53 @@ func emit(kind: String, message: String, pid: int = -1,
 		events.pop_front()
 
 
+## Catat ingatan ke seorang warga, dibatasi 8 terkuat.
+func remember(person, kind: String, actor_id: int, strength: float,
+		text: String) -> void:
+	person.memories.append({"kind": kind, "actor": actor_id,
+		"strength": strength, "day": day, "text": text})
+	person.memories.sort_custom(func(a, b):
+		return absf(float(a["strength"])) > absf(float(b["strength"])))
+	while person.memories.size() > 8:
+		person.memories.pop_back()
+
+
+## Skor ingatan warga tentang aktor, positif baik negatif buruk.
+func memory_score(person, actor_id: int) -> float:
+	var total = 0.0
+	for m in person.memories:
+		if int(m.get("actor", -1)) == actor_id:
+			total += float(m.get("strength", 0.0))
+	return total
+
+
+func strongest_memory(person, actor_id: int) -> Dictionary:
+	var best: Dictionary = {}
+	for m in person.memories:
+		if int(m.get("actor", -1)) == actor_id and (best.is_empty()
+				or absf(float(m["strength"])) > absf(float(best["strength"]))):
+			best = m
+	return best
+
+
+## Saksi di sekitar titik mengingat perbuatan, dan rumor lahir.
+func witness(pos: Vector2, kind: String, actor_id: int,
+		strength: float, text: String, radius: float = 14.0) -> int:
+	var count = 0
+	for person in persons:
+		if person.person_id == actor_id or not person.alive:
+			continue
+		if person.pos.distance_to(pos) <= radius:
+			remember(person, kind, actor_id, strength, text)
+			count += 1
+	if count > 0 and absf(strength) >= 1.5:
+		rumors.append({"subject": actor_id, "text": text,
+			"strength": strength, "day": day, "village": "A"})
+		while rumors.size() > 12:
+			rumors.pop_front()
+	return count
+
+
 func add_reputation(faction: String, pid: int, fear: float, respect: float,
 		love: float, debt: float) -> void:
 	var key = faction + ":" + str(pid)
@@ -227,7 +288,9 @@ func to_dict(saved_unix: int) -> Dictionary:
 		"coal_by_village": coal_by_village,
 		"workshop_by_village": workshop_by_village,
 		"height_deltas": world.height_deltas(),
-		"action_cooldowns": action_cooldowns,
+		"action_cooldowns": action_cooldowns, "rumors": rumors,
+		"pump_by_village": pump_by_village,
+		"next_building_id": next_building_id,
 		"field_food": field_food, "tension_food": tension_food,
 		"creature_last_day": creature_last_day,
 		"reputation": reputation, "relations": relations,
@@ -260,6 +323,11 @@ static func from_dict(d: Dictionary,
 			s.workshop_by_village[v] = bool(
 				d["workshop_by_village"].get(v, true))
 	s.action_cooldowns = d.get("action_cooldowns", {})
+	s.rumors = d.get("rumors", [])
+	s.next_building_id = int(d.get("next_building_id", 10000))
+	if d.has("pump_by_village"):
+		for v in ["A", "B"]:
+			s.pump_by_village[v] = bool(d["pump_by_village"].get(v, false))
 	s.field_food = float(d.get("field_food", 60.0))
 	s.tension_food = bool(d.get("tension_food", false))
 	s.creature_last_day = int(d.get("creature_last_day", 0))

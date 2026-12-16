@@ -21,6 +21,8 @@ var gears: Array[Dictionary] = []
 var world_data: RefCounted = null
 var _terrain_mi: MeshInstance3D
 var _terrain_body: StaticBody3D
+var _tree_spots: Array[Vector3] = []
+var _tree_multimeshes: Array = []  # {mm, spots}
 var waypoints_a: Array[Vector3] = []
 var waypoints_b: Array[Vector3] = []
 ## Footprint bangunan dan prop besar {pos: Vector2, radius: float,
@@ -346,6 +348,7 @@ func _build_forest() -> void:
 		if too_close:
 			continue
 		spots.append(Vector3(x, h, z))
+	_tree_spots = spots.duplicate()
 	# Pohon adalah prop besar dan jadi record data dunia.
 	for i in spots.size():
 		_register_occupied(Vector2(spots[i].x, spots[i].z), 0.9,
@@ -366,14 +369,18 @@ func _build_forest() -> void:
 	cone_mesh.height = 2.6
 	cone_mesh.radial_segments = 9
 	cone_mesh.material = Geo.mat(Color(0.22, 0.52, 0.30))
-	_fill_multimesh(cone_mesh, pine, 2.2, 0.8, 1.3)
+	var pine_mm = _fill_multimesh(cone_mesh, pine, 2.2, 0.8, 1.3)
+	if pine_mm != null:
+		_tree_multimeshes.append({"mm": pine_mm, "spots": pine.duplicate()})
 	var ball_mesh := SphereMesh.new()
 	ball_mesh.radius = 1.05
 	ball_mesh.height = 2.1
 	ball_mesh.radial_segments = 10
 	ball_mesh.rings = 6
 	ball_mesh.material = Geo.mat(Color(0.38, 0.68, 0.32))
-	_fill_multimesh(ball_mesh, round_tree, 2.1, 0.8, 1.3)
+	var ball_mm = _fill_multimesh(ball_mesh, round_tree, 2.1, 0.8, 1.3)
+	if ball_mm != null:
+		_tree_multimeshes.append({"mm": ball_mm, "spots": round_tree.duplicate()})
 	# Semak, di luar footprint bangunan dan jalan.
 	var bush_spots: Array[Vector3] = []
 	var bush_tries := 0
@@ -395,19 +402,42 @@ func _build_forest() -> void:
 	_fill_multimesh(bush_mesh, bush_spots, 0.32, 0.7, 1.5)
 
 
+## Sembunyikan pohon record yang dihancurkan dari MultiMesh hutan.
+func hide_tree_at(pos: Vector2) -> void:
+	var best = -1
+	var best_d = 2.0
+	for i in _tree_spots.size():
+		var d = pos.distance_to(Vector2(_tree_spots[i].x, _tree_spots[i].z))
+		if d < best_d:
+			best_d = d
+			best = i
+	if best < 0:
+		return
+	var target = _tree_spots[best]
+	for entry in _tree_multimeshes:
+		var spots: Array = entry["spots"]
+		for i in spots.size():
+			if (spots[i] as Vector3).distance_to(target) < 0.01:
+				(entry["mm"] as MultiMesh).set_instance_transform(i,
+					Transform3D(Basis().scaled(Vector3.ZERO),
+						Vector3(0, -50, 0)))
+
+
 func _multimesh(mesh: CylinderMesh, spots: Array[Vector3], _cfg: Callable) -> void:
 	mesh.top_radius = 0.13
 	mesh.bottom_radius = 0.19
 	mesh.height = 1.15
 	mesh.radial_segments = 7
 	mesh.material = Geo.mat(WOOD_DARK)
-	_fill_multimesh(mesh, spots, 0.55, 0.85, 1.45)
+	var trunk_mm = _fill_multimesh(mesh, spots, 0.55, 0.85, 1.45)
+	if trunk_mm != null:
+		_tree_multimeshes.append({"mm": trunk_mm, "spots": spots.duplicate()})
 
 
 func _fill_multimesh(mesh: Mesh, spots: Array[Vector3], y_off: float,
-		s_min: float, s_max: float) -> void:
+		s_min: float, s_max: float) -> MultiMesh:
 	if spots.is_empty():
-		return
+		return null
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
@@ -420,6 +450,7 @@ func _fill_multimesh(mesh: Mesh, spots: Array[Vector3], y_off: float,
 	mmi.multimesh = mm
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(mmi)
+	return mm
 
 
 # -------------------------------------------------------------------- desa
