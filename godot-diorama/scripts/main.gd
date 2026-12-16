@@ -287,7 +287,7 @@ func _tick_sim(delta: float) -> void:
 		_hud.set_message(e.message)
 	_sim.events.clear()
 	var near = _engine.nearest_person(me.pos, 4.2)
-	var bed = _sim.world.nearest(me.pos, ["rumah", "kuil"], 6.5)
+	var bed = _sim.world.nearest(me.pos, ["rumah", "kuil", "rumah-pemain"], 6.5)
 	_hud.set_status("%s  Lapar %.0f  Lelah %.0f  Badan %.0f  Makanan %d Kayu %d" % [
 		_sim.clock_text(), me.hunger, me.fatigue, me.health, me.food, me.wood])
 	_hud.set_context("Dekat: %s (%s, %s)%s  Kuil percaya %.0f  Batu bara A %.0f%s B %.0f%s" % [
@@ -301,9 +301,13 @@ func _tick_sim(delta: float) -> void:
 		float(_sim.coal_by_village["B"]),
 		"" if bool(_sim.workshop_by_village["B"]) else " (berhenti)"])
 	_hud.set_fps(Engine.get_frames_per_second())
+	var chronicle_lines: Array[String] = []
+	for entry in _sim.chronicle.slice(maxi(0, _sim.chronicle.size() - 6)):
+		chronicle_lines.append("Hari %d: %s" % [entry["day"], entry["text"]])
 	_hud.set_debug_text(_sim.reputation_text(me.person_id) +
-		"\nPangan ladang %.0f  Ketegangan %s" % [
-		_sim.field_food, "ya" if _sim.tension_food else "tidak"])
+		"\nPangan ladang %.0f  Ketegangan %s\nKronik:\n%s" % [
+		_sim.field_food, "ya" if _sim.tension_food else "tidak",
+		"\n".join(chronicle_lines)])
 	_sync_sun_to_sim()
 
 

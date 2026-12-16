@@ -52,6 +52,9 @@ var rumors: Array = []
 ## Pompa uap per desa, kata kerja sandbox irisan pertama.
 var pump_by_village: Dictionary = {"A": false, "B": false}
 var next_building_id: int = 10000
+## Gelar dari ambang reputasi faksi dan kronik pulau.
+var titles: Array = []
+var chronicle: Array = []
 
 
 static func create(occupied: Array, seed_v: int = 16122026,
@@ -138,7 +141,7 @@ func _create_people() -> void:
 			else:
 				houses_b.append(b)
 	_add_villagers(NAMES_A, "A", Geo.VILLAGE_A, houses_a, false, 100)
-	_add_villagers(NAMES_B, "B", Geo.VILLAGE_B, houses_b, true, 200)
+	_add_villagers(NAMES_B, "B", Geo.VILLAGE_B, houses_b, false, 200)
 	for faction in ["kuil", "bengkel", "keluarga-kepala-desa", "warga"]:
 		reputation[faction + ":" + str(player_person_id)] = [0.0, 0.0, 0.0, 0.0]
 
@@ -245,6 +248,48 @@ func witness(pos: Vector2, kind: String, actor_id: int,
 	return count
 
 
+func add_chronicle(kind: String, text: String) -> void:
+	chronicle.append({"day": day, "minute": minute_of_day,
+		"kind": kind, "text": text})
+	# Ringkas per bab: simpan 80 entri terakhir, yang lama jadi
+	# satu baris ringkasan supaya save tidak membengkak.
+	if chronicle.size() > 80:
+		var dropped = chronicle.size() - 79
+		chronicle = chronicle.slice(dropped)
+		chronicle.push_front({"day": day, "minute": minute_of_day,
+			"kind": "ringkasan",
+			"text": "Bab lama diringkas, %d peristiwa lewat." % dropped})
+
+
+func has_title(faction: String, title: String) -> bool:
+	for t in titles:
+		if String(t.get("faction", "")) == faction \
+				and String(t.get("title", "")) == title:
+			return true
+	return false
+
+
+func _check_titles(faction: String, pid: int, v: Array) -> void:
+	var candidates: Array = []
+	if faction == "kuil" and float(v[1]) >= 15.0:
+		candidates.append("Tangan Berkah")
+	if faction == "bengkel" and float(v[0]) >= 15.0:
+		candidates.append("Pembakar Pompa")
+	if faction == "keluarga-kepala-desa" and float(v[1]) >= 15.0:
+		candidates.append("Penolong Lumbung")
+	if faction == "warga" and float(v[2]) >= 15.0:
+		candidates.append("Tetangga Baik")
+	if faction == "warga" and float(v[0]) >= 20.0:
+		candidates.append("Teror Desa")
+	for title in candidates:
+		if not has_title(faction, title):
+			titles.append({"faction": faction, "title": title,
+				"person_id": pid, "day": day})
+			add_chronicle("gelar",
+				"%s memanggil pendatang %s." % [faction, title])
+			emit("title", "Gelar baru dari %s: %s" % [faction, title], pid)
+
+
 func add_reputation(faction: String, pid: int, fear: float, respect: float,
 		love: float, debt: float) -> void:
 	var key = faction + ":" + str(pid)
@@ -254,6 +299,7 @@ func add_reputation(faction: String, pid: int, fear: float, respect: float,
 	v[2] = clampf(float(v[2]) + love, -100.0, 100.0)
 	v[3] = clampf(float(v[3]) + debt, -100.0, 100.0)
 	reputation[key] = v
+	_check_titles(faction, pid, v)
 
 
 func reputation_text(pid: int) -> String:
@@ -262,6 +308,9 @@ func reputation_text(pid: int) -> String:
 		var v: Array = reputation.get(faction + ":" + str(pid), [0, 0, 0, 0])
 		lines.append("%s takut %.0f hormat %.0f sayang %.0f utang %.0f" % [
 			faction, v[0], v[1], v[2], v[3]])
+	for t in titles:
+		if int(t.get("person_id", -1)) == pid:
+			lines.append("Gelar %s: %s" % [t["faction"], t["title"]])
 	return "\n".join(lines)
 
 
@@ -290,7 +339,8 @@ func to_dict(saved_unix: int) -> Dictionary:
 		"height_deltas": world.height_deltas(),
 		"action_cooldowns": action_cooldowns, "rumors": rumors,
 		"pump_by_village": pump_by_village,
-		"next_building_id": next_building_id,
+		"next_building_id": next_building_id, "titles": titles,
+		"chronicle": chronicle,
 		"field_food": field_food, "tension_food": tension_food,
 		"creature_last_day": creature_last_day,
 		"reputation": reputation, "relations": relations,
@@ -324,6 +374,8 @@ static func from_dict(d: Dictionary,
 				d["workshop_by_village"].get(v, true))
 	s.action_cooldowns = d.get("action_cooldowns", {})
 	s.rumors = d.get("rumors", [])
+	s.titles = d.get("titles", [])
+	s.chronicle = d.get("chronicle", [])
 	s.next_building_id = int(d.get("next_building_id", 10000))
 	if d.has("pump_by_village"):
 		for v in ["A", "B"]:

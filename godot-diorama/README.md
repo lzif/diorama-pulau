@@ -202,3 +202,20 @@ hidup kasar. Total 25 person termasuk pemain.
   dimatikan dengan akibat batu bara dan pangan. Struktur adalah
   record data, node view digambar dari record, awet di save.
 - Uji simulasi 30 hari fase 1b bersih, semua hidup.
+
+## Fase 2, reputasi faksi, gelar, kronik
+
+- Reputasi per aktor dan faksi kuil, bengkel, keluarga kepala
+  desa, warga, vektor takut hormat sayang utang. Hanya perbuatan
+  bersaksi atau berbukti mengubah reputasi, kuasa tanpa saksi
+  tidak mengubah nama pemain.
+- Rumor menyebar dengan distorsi, bisa membesar dan menempel ke
+  orang keliru, bisa diluruskan ke pemegangnya.
+- Gelar lahir dari ambang reputasi faksi dan bisa bertentangan
+  dalam satu desa, misalnya Tangan Berkah dari kuil dan Pembakar
+  Pompa dari bengkel. Gelar masuk kronik.
+- Kronik mencatat gelar, rumah pemain, dan peristiwa besar lain,
+  diringkas per bab, tampil di debug panel.
+- Rumah pemain dan alat bisa dibangun, rumah jadi tempat tidur,
+  alat menaikkan hasil bantu kerja. Desa B penuh, bukan latar.
+- Uji simulasi 30 hari fase 2 bersih, semua hidup.

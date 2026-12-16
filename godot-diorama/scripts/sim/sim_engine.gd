@@ -54,9 +54,23 @@ func _new_day() -> void:
 				continue
 			if state.memory_score(person, int(rumor["subject"])) == 0.0 \
 					and state.rng.randf() < 0.35:
-				state.remember(person, "rumor", int(rumor["subject"]),
-					float(rumor["strength"]) * 0.5,
-					"Kata orang, " + String(rumor["text"]).to_lower())
+				# Rumor terdistorsi: membesar, mengecil, kadang
+				# menempel ke orang yang keliru.
+				var distorted = float(rumor["strength"]) \
+					* state.rng.randf_range(0.35, 0.85)
+				var subject = int(rumor["subject"])
+				var text = "Kata orang, " + String(rumor["text"]).to_lower()
+				if state.rng.randf() < 0.15:
+					var others: Array = []
+					for q in state.persons:
+						if q.person_id != subject \
+								and q.person_id != state.player_person_id:
+							others.append(q.person_id)
+					if not others.is_empty():
+						subject = int(others[state.rng.randi_range(
+							0, others.size() - 1)])
+						text += " (belum tentu orangnya benar)"
+				state.remember(person, "rumor", subject, distorted, text)
 	# Pohon tanam tumbuh, yang matang menyumbang pangan kecil.
 	for b in state.world.buildings:
 		if b.kind == "pohon-tanam" and b.condition > 0.0:
@@ -267,6 +281,7 @@ const ACTION_MINUTES = {
 	"beri-kayu": 3, "ambil-kayu": 3, "bantu": 45, "makan": 10,
 	"pukul": 2, "kuasa": 15, "bangun-pagar": 30, "bangun-peti": 30,
 	"bangun-pohon": 20, "hancurkan": 15, "pompa": 5,
+	"bangun-rumah": 120, "bangun-alat": 60, "luruskan": 10,
 }
 
 
@@ -348,7 +363,7 @@ func do_action(action: String) -> String:
 			state.emit("hit", "Kamu memukul %s di depan warga." % near.display_name,
 				near.person_id, near.pos)
 			msg = "Kamu memukul %s. Warga yang melihat mengingat wajahmu." % near.display_name
-		"bangun-pagar", "bangun-peti", "bangun-pohon":
+		"bangun-pagar", "bangun-peti", "bangun-pohon", "bangun-rumah", "bangun-alat":
 			msg = _build_structure(action, me)
 			if msg.begins_with("Butuh") or msg.begins_with("Terlalu") \
 					or msg.begins_with("Tanah"):
@@ -356,6 +371,10 @@ func do_action(action: String) -> String:
 		"hancurkan":
 			msg = _destroy_structure(me)
 			if msg.begins_with("Tidak ada"):
+				return msg
+		"luruskan":
+			msg = _clarify_rumor(me, near)
+			if msg.begins_with("Dekati") or msg.begins_with("Tidak ada rumor"):
 				return msg
 		"pompa":
 			msg = _toggle_pump(me)
@@ -436,7 +455,9 @@ func _help_work(me, near) -> String:
 		return "Kamu bantu di bengkel, dapat kayu hasil olahan."
 	if b != null and b.kind == "kuil":
 		state.temple_trust = clampf(state.temple_trust + 2.0, 0.0, 100.0)
-		state.add_reputation("kuil", me.person_id, 0, 1.5, 1.0, 0)
+		if state.witness(b.pos, "bantu-kuil", me.person_id, 1.2,
+				"Pendatang membantu kuil.") > 0:
+			state.add_reputation("kuil", me.person_id, 0, 1.5, 1.0, 0)
 		# Makanan dari kuil hanya kalau lumbung surplus, dan tidak
 		# selalu. Bantu kuil bukan mesin makanan.
 		if state.field_food > 40.0 and state.rng.randf() < 0.5:
@@ -448,10 +469,17 @@ func _help_work(me, near) -> String:
 	# kebutuhan desa: lumbung penuh tidak butuh panen tambahan, dan
 	# upah makanan hanya dari surplus.
 	var gained = 0.0
+	var has_tool = false
+	for rec_b in state.world.buildings:
+		if rec_b.kind == "alat" and rec_b.condition > 0.0 \
+				and rec_b.owner_person_id == me.person_id:
+			has_tool = true
 	if state.field_food < 90.0:
-		gained = minf(2.5, 90.0 - state.field_food)
+		gained = minf(4.0 if has_tool else 2.5, 90.0 - state.field_food)
 		state.field_food += gained
 	if near != null:
+		state.remember(near, "bantu", me.person_id, 1.5,
+			"Pendatang membantu kerja.")
 		state.add_reputation(near.faction, me.person_id, 0, 1.0, 1.0, -0.5)
 	if state.field_food > 25.0:
 		state.field_food -= 1.0
@@ -461,7 +489,7 @@ func _help_work(me, near) -> String:
 
 
 func _sleep(me) -> String:
-	var bed = state.world.nearest(me.pos, ["rumah", "kuil"], 6.5)
+	var bed = state.world.nearest(me.pos, ["rumah", "kuil", "rumah-pemain"], 6.5)
 	if bed == null:
 		return "Cari rumah atau kuil untuk tidur aman malam ini."
 	var minute = state.minute_of_day
@@ -490,8 +518,10 @@ func _sleep(me) -> String:
 ## pohon tanam tumbuh dan menyumbang pangan.
 func _build_structure(action: String, me) -> String:
 	var kind = action.trim_prefix("bangun-")
-	var record_kind = "pohon-tanam" if kind == "pohon" else kind
-	var cost = 1 if kind == "pohon" else 2
+	var record_kind = "pohon-tanam" if kind == "pohon" else \
+		"rumah-pemain" if kind == "rumah" else kind
+	var cost = 1 if kind == "pohon" else 12 if kind == "rumah" \
+		else 6 if kind == "alat" else 2
 	if me.wood < cost:
 		return "Butuh %d kayu untuk bangun %s." % [cost, kind]
 	if me.fatigue >= 92.0:
@@ -511,7 +541,7 @@ func _build_structure(action: String, me) -> String:
 	rec.village = "A" if spot.distance_to(Geo.VILLAGE_A) \
 		< spot.distance_to(Geo.VILLAGE_B) else "B"
 	rec.pos = spot
-	rec.radius = 0.9
+	rec.radius = 2.2 if kind == "rumah" else 0.9
 	rec.owner_person_id = me.person_id
 	rec.condition = 25.0 if kind == "pohon" else 100.0
 	state.world.buildings.append(rec)
@@ -519,6 +549,8 @@ func _build_structure(action: String, me) -> String:
 	state.witness(spot, "bangun", me.person_id, 1.8,
 		"Pendatang membangun %s." % kind)
 	state.emit("build", "Kamu membangun %s." % kind, me.person_id, spot)
+	if kind == "rumah":
+		state.add_chronicle("rumah", "Pendatang membangun rumah sendiri.")
 	return "Kamu membangun %s. Warga yang melihat mengingatnya." % kind
 
 
@@ -567,6 +599,25 @@ func _toggle_pump(me) -> String:
 		else "Batu bara hemat, ladang kering pelan."]
 
 
+func _clarify_rumor(me, near) -> String:
+	if near == null:
+		return "Dekati warga yang memegang rumor tentangmu."
+	var found: Dictionary = {}
+	for m in near.memories:
+		if String(m.get("kind", "")) == "rumor" \
+				and int(m.get("actor", -1)) == me.person_id:
+			found = m
+			break
+	if found.is_empty():
+		return "Tidak ada rumor tentangmu di kepala %s." % near.display_name
+	if _cooldown_blocked("luruskan", str(near.person_id), 240):
+		return "%s sudah mendengar penjelasanmu hari ini." % near.display_name
+	var before = float(found["strength"])
+	found["strength"] = before * 0.35
+	state.add_reputation(near.faction, me.person_id, 0, 0.8, 0.4, 0)
+	return "Kamu meluruskan rumor ke %s, ceritanya mengecil." % near.display_name
+
+
 func _weather_power(me) -> String:
 	# Kuasa cuaca kecil, tidak presisi, berbahaya bagi badan sendiri.
 	var offset = Vector2(state.rng.randf_range(-7, 7),
@@ -586,13 +637,19 @@ func _weather_power(me) -> String:
 	if state.rng.randf() < 0.55:
 		state.field_food = clampf(state.field_food + 4.0, 0.0, 120.0)
 		state.temple_trust = clampf(state.temple_trust + 3.0, 0.0, 100.0)
-		state.add_reputation("kuil", me.person_id, 2.0, 3.0, 1.0, 0)
+		if witnesses > 0:
+			state.add_reputation("kuil", me.person_id, 2.0, 3.0, 1.0, 0)
+			state.witness(me.pos, "kuasa", me.person_id, 2.5,
+				"Pendatang memanggil hujan.")
 		state.emit("weather", "Hujan singkat turun tidak merata.", me.person_id, strike)
 		return "Langit menjawab miring, hujan turun di ladang. %d warga melihat.%s" % [
 			witnesses, hurt]
 	state.field_food = maxf(0.0, state.field_food - 3.0)
 	state.temple_trust = clampf(state.temple_trust - 3.0, 0.0, 100.0)
-	state.add_reputation("kuil", me.person_id, 5.0, -2.0, -2.0, 0)
+	if witnesses > 0:
+		state.add_reputation("kuil", me.person_id, 5.0, -2.0, -2.0, 0)
+		state.witness(me.pos, "kuasa", me.person_id, -3.0,
+			"Pendatang memanggil petir merusak ladang.")
 	state.emit("weather", "Petir menyambar dekat desa.", me.person_id, strike)
 	return "Petir menyambar meleset dan merusak tepi ladang. %d warga melihat.%s" % [
 		witnesses, hurt]

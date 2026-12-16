@@ -460,5 +460,64 @@ func _init() -> void:
 		s1b30.day, s1b30.field_food, alive1b, s1b30.rumors.size()])
 	check(alive1b == s1b30.persons.size(), "30 hari fase 1b desa tidak kolaps")
 
+	# --- Fase 2: reputasi faksi, gelar, kronik, rumah, alat ---
+	var f2 = SimState.create(occupied(), 20262)
+	var e2 = SimEngine.new(f2)
+	check(not f2.persons[17].coarse, "desa B penuh, bukan latar kasar")
+	f2.add_reputation("kuil", 1, 0, 16, 0, 0)
+	f2.add_reputation("bengkel", 1, 16, 0, 0, 0)
+	check(f2.has_title("kuil", "Tangan Berkah")
+		and f2.has_title("bengkel", "Pembakar Pompa"),
+		"gelar bertentangan dalam satu desa")
+	check(f2.chronicle.size() >= 2, "gelar masuk kronik")
+	var me2 = f2.player()
+	me2.wood = 30
+	me2.fatigue = 0.0
+	me2.pos = Geo.VILLAGE_A + Vector2(0.0, 16.0)
+	e2.do_action("bangun-rumah")
+	me2.pos = Geo.VILLAGE_A + Vector2(5.0, 16.0)
+	e2.do_action("bangun-alat")
+	var kinds2: Array = []
+	for rec_b in f2.world.buildings:
+		kinds2.append(rec_b.kind)
+	check(kinds2.has("rumah-pemain") and kinds2.has("alat"),
+		"rumah dan alat jadi progresi record")
+	# Rumor bisa diluruskan.
+	var holder = f2.persons[1]
+	holder.pos = me2.pos + Vector2(1.0, 0)
+	f2.remember(holder, "rumor", me2.person_id, -4.0,
+		"Kata orang, pendatang membakar ladang.")
+	var rumor_before = absf(f2.memory_score(holder, me2.person_id))
+	e2.do_action("luruskan")
+	check(absf(f2.memory_score(holder, me2.person_id)) < rumor_before,
+		"rumor bisa diluruskan ke pemegangnya")
+	# Reputasi hanya dari saksi: kuasa tanpa saksi tidak mengubah nama.
+	var lonely = SimState.create(occupied(), 20263)
+	var lonely_engine = SimEngine.new(lonely)
+	lonely.player().pos = Vector2(0, -45)
+	lonely.player().fatigue = 0.0
+	var rep_before = lonely.reputation.duplicate(true)
+	lonely_engine.do_action("kuasa")
+	check(lonely.reputation == rep_before,
+		"perbuatan tanpa saksi tidak mengubah reputasi")
+	# Kronik dan gelar awet di save.
+	var path2 = "user://test-fase2-save.json"
+	SaveManager.save(f2, path2)
+	var restored2 = SimState.restore(SaveManager.load_dict(path2), occupied())
+	check(restored2.titles.size() == f2.titles.size()
+		and restored2.chronicle.size() == f2.chronicle.size(),
+		"gelar dan kronik awet di save")
+	var s2_30 = SimState.create(occupied(), 20264)
+	var e2_30 = SimEngine.new(s2_30)
+	for i in 30 * 1440:
+		e2_30.tick()
+	var alive2 = 0
+	for person in s2_30.persons:
+		if person.alive:
+			alive2 += 1
+	print("SIM30-2 day=%d alive=%d chronicle=%d" % [
+		s2_30.day, alive2, s2_30.chronicle.size()])
+	check(alive2 == s2_30.persons.size(), "30 hari fase 2 desa tidak kolaps")
+
 	print("RESULT: %d PASS, %d FAIL" % [passes, failures])
 	quit(1 if failures > 0 else 0)
