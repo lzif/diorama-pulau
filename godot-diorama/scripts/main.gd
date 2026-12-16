@@ -41,6 +41,7 @@ var _world_data: RefCounted
 var _creature: Node3D
 var _builder: Node3D
 var _dynamic_nodes: Dictionary = {}
+var _known_player_id: int = -1
 
 const TIME_PRESETS := {
 	"pagi": {
@@ -226,6 +227,15 @@ func _process(delta: float) -> void:
 		if fall_msg != "":
 			_hud.set_message(fall_msg)
 		_player.fall_impact = 0.0
+	if _sim != null and _player != null \
+			and _sim.player_person_id != _known_player_id:
+		# Wajah baru: badan view pindah ke person sim yang baru.
+		var fresh = _sim.player()
+		_player.global_position = Vector3(fresh.pos.x,
+			_world_data.height_at(fresh.pos.x, fresh.pos.y) + 0.2,
+			fresh.pos.y)
+		_known_player_id = _sim.player_person_id
+		SaveManager.save(_sim)
 	_tick_sim(delta)
 	# Kristal melayang berputar, roda gigi bengkel berputar.
 	for crystal in _world.get("crystals", []):

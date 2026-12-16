@@ -24,6 +24,7 @@ var alive: bool = true
 var coarse: bool = false
 ## Ingatan terbatas: maksimal 8 peristiwa terkuat, decay harian.
 var memories: Array = []
+var death_day: int = 0
 
 
 func to_dict() -> Dictionary:
@@ -34,7 +35,7 @@ func to_dict() -> Dictionary:
 		"hunger": hunger, "fatigue": fatigue, "health": health,
 		"ambition": ambition, "loyalty": loyalty, "fear": fearfulness,
 		"food": food, "wood": wood, "alive": alive, "coarse": coarse,
-		"memories": memories,
+		"memories": memories, "death_day": death_day,
 	}
 
 
@@ -60,4 +61,5 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	p.alive = bool(d.get("alive", true))
 	p.coarse = bool(d.get("coarse", false))
 	p.memories = d.get("memories", [])
+	p.death_day = int(d.get("death_day", 0))
 	return p

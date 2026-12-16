@@ -3,6 +3,7 @@ extends RefCounted
 
 const NavGrid = preload("res://scripts/sim/nav_grid.gd")
 const BuildingRecord = preload("res://scripts/sim/building_record.gd")
+const Person = preload("res://scripts/sim/person.gd")
 const Geo = preload("res://scripts/geo.gd")
 
 var state: RefCounted
@@ -35,6 +36,9 @@ func tick() -> void:
 		if (state.tick_count + i) % stride == 0:
 			_update_needs(p, float(stride))
 	_player_needs()
+	var me_now = state.player()
+	if me_now != null and me_now.alive and me_now.health <= 0.0:
+		die_and_respawn("badan tidak kuat lagi")
 	_hourly_rules()
 
 
@@ -61,6 +65,7 @@ func _new_day() -> void:
 	_trade_between_villages()
 	_tension_daily()
 	_ambition_daily()
+	_corpse_and_house_daily()
 
 
 ## Surplus dan defisit memaksa dagang atau iri antar desa.
@@ -179,6 +184,107 @@ func _ambition_daily() -> void:
 		state.emit("ambition", "%s sekarang %s desa %s." % [
 			person.display_name, role, v], person.person_id, person.pos)
 		return
+
+
+## Mayat dijarah warga, rumah tokoh mati jadi rebutan.
+func _corpse_and_house_daily() -> void:
+	# Mayat lama yang barangnya habis dikubur, person dibersihkan
+	# supaya daftar tidak tumbuh tanpa batas.
+	var kept: Array = []
+	for person in state.persons:
+		if not person.alive and person.food <= 0 and person.wood <= 0 \
+				and state.day - person.death_day >= 2:
+			continue
+		kept.append(person)
+	state.persons = kept
+	for corpse in state.persons:
+		if corpse.alive or (corpse.food <= 0 and corpse.wood <= 0):
+			continue
+		for person in state.persons:
+			if person.alive and person.person_id != state.player_person_id \
+					and person.pos.distance_to(corpse.pos) < 12.0 \
+					and state.rng.randf() < 0.4:
+				if corpse.food > 0:
+					corpse.food -= 1
+					person.food += 1
+				elif corpse.wood > 0:
+					corpse.wood -= 1
+					person.wood += 1
+				state.emit("loot", "%s mengambil barang dari mayat %s." % [
+					person.display_name, corpse.display_name])
+				break
+	for b in state.world.buildings:
+		if b.kind != "rumah-pemain" or b.owner_person_id < 0:
+			continue
+		var owner = state.person_by_id(b.owner_person_id)
+		if owner != null and not owner.alive and state.rng.randf() < 0.3:
+			for person in state.persons:
+				if person.job == "kepala desa" and person.village == b.village:
+					b.owner_person_id = person.person_id
+					state.add_chronicle("rumah",
+						"Rumah tokoh mati diambil alih kepala desa %s." % b.village)
+					state.emit("house",
+						"Kepala desa mengambil alih rumah tokoh mati.")
+					break
+
+
+## Mati dan bangkit wajah baru. Reputasi, relasi, gelar, rumah,
+## dan barang tertinggal di person lama. Jiwa pindah person baru
+## yang lemah, saksi kemunculannya curiga.
+func die_and_respawn(cause: String) -> String:
+	var old = state.player()
+	if old == null or not old.alive:
+		return ""
+	old.alive = false
+	old.health = 0.0
+	old.death_day = state.day
+	state.deaths += 1
+	var old_rep = state.reputation.get("warga:" + str(old.person_id),
+		[0, 0, 0, 0])
+	state.add_chronicle("kematian",
+		"%s mati, %s. Barang tertinggal di mayatnya." % [
+			old.display_name, cause])
+	# Reaksi sosial dasar dari reputasi tokoh lama.
+	if float(old_rep[2]) > 8.0:
+		state.trust_by_village[old.village] = clampf(
+			float(state.trust_by_village[old.village]) - 5.0, 0.0, 100.0)
+		state.emit("death", "Warga berduka atas kematian %s." % old.display_name)
+	elif float(old_rep[0]) > 8.0:
+		state.emit("death", "Sebagian warga lega %s mati." % old.display_name)
+	else:
+		state.emit("death", "%s mati. Desa membicarakannya." % old.display_name)
+	var fresh = Person.new()
+	fresh.person_id = state.next_person_id
+	state.next_person_id += 1
+	fresh.display_name = "Orang Asing"
+	fresh.village = old.village
+	fresh.job = "pendatang"
+	# Jarak aman minimum dari bahaya, ke arah pusat desa, tanpa
+	# jadi teleport kabur jauh.
+	var center = Geo.VILLAGE_A if old.village == "A" else Geo.VILLAGE_B
+	var dir = (center - old.pos)
+	dir = dir.normalized() if dir.length() > 0.01 else Vector2(1, 0)
+	fresh.pos = old.pos + dir * 6.0
+	# Cari tanah aman terdekat ke arah desa, maksimal 24 unit.
+	var step = 6.0
+	while state.world.height_at(fresh.pos.x, fresh.pos.y) < 0.35 \
+			and step < 24.0:
+		step += 2.0
+		fresh.pos = old.pos + dir * step
+	fresh.target = fresh.pos
+	fresh.health = 45.0
+	fresh.hunger = 60.0
+	fresh.fatigue = 70.0
+	fresh.food = 0
+	fresh.wood = 0
+	state.persons.append(fresh)
+	state.player_person_id = fresh.person_id
+	for faction in ["kuil", "bengkel", "keluarga-kepala-desa", "warga"]:
+		state.reputation[faction + ":" + str(fresh.person_id)] = \
+			[0.0, 0.0, 0.0, 0.0]
+	state.witness(fresh.pos, "curiga", fresh.person_id, -1.5,
+		"Orang asing muncul persis sesudah kematian %s." % old.display_name)
+	return "Kamu mati. Bangkit wajah baru, lemah, tidak dikenal siapa pun."
 
 
 func _hourly_rules() -> void:
@@ -348,10 +454,10 @@ func _player_needs() -> void:
 	p.hunger = clampf(p.hunger + 0.10, 0.0, 100.0)
 	p.fatigue = clampf(p.fatigue + 0.07, 0.0, 100.0)
 	if p.hunger > 96.0 or p.fatigue > 98.0:
-		p.health = clampf(p.health - 0.05, 20.0, 100.0)
+		p.health = clampf(p.health - 0.05, 0.0, 100.0)
 	# Bahaya dasar: air dalam menenggelamkan badan lemah.
 	if state.world.height_at(p.pos.x, p.pos.y) < -0.6:
-		p.health = clampf(p.health - 0.35, 5.0, 100.0)
+		p.health = clampf(p.health - 0.35, 0.0, 100.0)
 		if state.tick_count % 30 == 0:
 			state.emit("hazard", "Air dalam, badanmu tenggelam pelan.")
 
@@ -376,7 +482,7 @@ const ACTION_MINUTES = {
 	"beri-kayu": 3, "ambil-kayu": 3, "bantu": 45, "makan": 10,
 	"pukul": 2, "kuasa": 15, "bangun-pagar": 30, "bangun-peti": 30,
 	"bangun-pohon": 20, "hancurkan": 15, "pompa": 5,
-	"bangun-rumah": 120, "bangun-alat": 60, "luruskan": 10,
+	"bangun-rumah": 120, "bangun-alat": 60, "luruskan": 10, "mengaku": 15,
 }
 
 
@@ -466,6 +572,10 @@ func do_action(action: String) -> String:
 		"hancurkan":
 			msg = _destroy_structure(me)
 			if msg.begins_with("Tidak ada"):
+				return msg
+		"mengaku":
+			msg = _claim_identity(me, near)
+			if msg.begins_with("Dekati"):
 				return msg
 		"luruskan":
 			msg = _clarify_rumor(me, near)
@@ -609,6 +719,11 @@ func _sleep(me) -> String:
 		if advance <= 0:
 			advance += 1440
 		advance = mini(advance, 600)
+	if bed.kind == "rumah-pemain" and bed.owner_person_id != me.person_id:
+		# Utang menempel ke rumah, bukan wajah.
+		state.add_reputation("keluarga-kepala-desa", me.person_id,
+			0, 0, 0, 2.0)
+		state.emit("debt", "Menempati rumah tokoh mati, tagihannya ikut ke kamu.")
 	state.player_sleeping = true
 	_advance(advance)
 	state.player_sleeping = false
@@ -723,6 +838,44 @@ func _clarify_rumor(me, near) -> String:
 	return "Kamu meluruskan rumor ke %s, ceritanya mengecil." % near.display_name
 
 
+## Mengaku sebagai tokoh lama adalah klaim yang diuji warga,
+## bukan tombol. Bukti ingatan pribadi menentukan diterima atau tidak.
+func _claim_identity(me, near) -> String:
+	if near == null:
+		return "Dekati warga yang mengenal tokoh lamamu."
+	if _cooldown_blocked("mengaku", str(near.person_id), 720):
+		return "%s sudah mendengar pengakuanmu, buktikan dengan perbuatan." % near.display_name
+	var best_old = -1
+	var best_strength = 0.0
+	for m in near.memories:
+		var actor = int(m.get("actor", -1))
+		if actor != me.person_id and actor > 0:
+			var dead = state.person_by_id(actor)
+			if dead != null and not dead.alive \
+					and absf(float(m["strength"])) > best_strength:
+				best_strength = absf(float(m["strength"]))
+				best_old = actor
+	if best_old < 0:
+		state.witness(me.pos, "curiga", me.person_id, -1.0,
+			"Orang asing mengaku-ngaku tanpa bukti.")
+		return "%s tidak punya ingatan tokoh lama untuk mengujimu. Dia curiga." % near.display_name
+	if state.rng.randf() < clampf(0.25 + best_strength * 0.12, 0.0, 0.85):
+		for faction in ["kuil", "bengkel", "keluarga-kepala-desa", "warga"]:
+			var old_v: Array = state.reputation.get(
+				faction + ":" + str(best_old), [0, 0, 0, 0])
+			state.add_reputation(faction, me.person_id,
+				float(old_v[0]) * 0.4, float(old_v[1]) * 0.4,
+				float(old_v[2]) * 0.4, float(old_v[3]) * 0.7)
+		state.remember(near, "mengaku", me.person_id, 2.0,
+			"Orang asing terbukti tokoh lama yang kembali.")
+		state.add_chronicle("identitas",
+			"Wajah baru diakui sebagian sebagai tokoh lama.")
+		return "%s percaya, kamu tokoh lama yang kembali. Sebagian nama pulih, utang ikut pulih." % near.display_name
+	state.witness(me.pos, "curiga", me.person_id, -2.0,
+		"Orang asing gagal membuktikan pengakuannya.")
+	return "%s menolak pengakuanmu. Kecurigaan menyebar." % near.display_name
+
+
 func _weather_power(me) -> String:
 	# Kuasa cuaca kecil, tidak presisi, berbahaya bagi badan sendiri.
 	var offset = Vector2(state.rng.randf_range(-7, 7),
@@ -732,7 +885,7 @@ func _weather_power(me) -> String:
 	me.fatigue = clampf(me.fatigue + 16.0, 0.0, 100.0)
 	var hurt = ""
 	if dist < 3.0:
-		me.health = clampf(me.health - 18.0, 5.0, 100.0)
+		me.health = clampf(me.health - 18.0, 0.0, 100.0)
 		hurt = " Sambaran terlalu dekat, badanmu ikut kena."
 	var witnesses = 0
 	for p in state.persons:
@@ -766,25 +919,20 @@ func hazard_fall(speed: float) -> String:
 	if speed < 9.0 or me == null or not me.alive:
 		return ""
 	var damage = (speed - 9.0) * 2.2
-	me.health = clampf(me.health - damage, 5.0, 100.0)
+	me.health = clampf(me.health - damage, 0.0, 100.0)
 	return "Kamu jatuh keras, badan sakit."
 
 
 ## Debug saja. Kematian dan bangkit penuh itu Fase 4.
 func debug_kill_player() -> String:
-	var me = state.player()
-	me.alive = false
-	me.health = 0.0
-	state.emit("debug", "Debug: pemain tumbang.", me.person_id, me.pos)
-	return "Debug: badan pemain tumbang. Bangkit penuh itu Fase 4."
+	return "Debug: " + die_and_respawn("debug")
 
 
 func debug_revive_player() -> String:
 	var me = state.player()
-	me.alive = true
-	me.health = 60.0
+	me.health = maxf(me.health, 60.0)
 	me.hunger = clampf(me.hunger + 10.0, 0.0, 100.0)
-	return "Debug: pemain dibangunkan."
+	return "Debug: badan wajah baru dipulihkan."
 
 
 func debug_force_tension() -> String:

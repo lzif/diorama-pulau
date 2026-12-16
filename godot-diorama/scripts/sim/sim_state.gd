@@ -69,6 +69,8 @@ var next_building_id: int = 10000
 ## Gelar dari ambang reputasi faksi dan kronik pulau.
 var titles: Array = []
 var chronicle: Array = []
+var next_person_id: int = 1000
+var deaths: int = 0
 
 
 static func create(occupied: Array, seed_v: int = 16122026,
@@ -278,10 +280,11 @@ func add_chronicle(kind: String, text: String) -> void:
 			"text": "Bab lama diringkas, %d peristiwa lewat." % dropped})
 
 
-func has_title(faction: String, title: String) -> bool:
+func has_title(faction: String, title: String, pid: int = -1) -> bool:
 	for t in titles:
 		if String(t.get("faction", "")) == faction \
-				and String(t.get("title", "")) == title:
+				and String(t.get("title", "")) == title \
+				and (pid < 0 or int(t.get("person_id", -1)) == pid):
 			return true
 	return false
 
@@ -299,7 +302,7 @@ func _check_titles(faction: String, pid: int, v: Array) -> void:
 	if faction == "warga" and float(v[0]) >= 20.0:
 		candidates.append("Teror Desa")
 	for title in candidates:
-		if not has_title(faction, title):
+		if not has_title(faction, title, pid):
 			titles.append({"faction": faction, "title": title,
 				"person_id": pid, "day": day})
 			add_chronicle("gelar",
@@ -360,7 +363,8 @@ func to_dict(saved_unix: int) -> Dictionary:
 		"height_deltas": world.height_deltas(),
 		"action_cooldowns": action_cooldowns, "rumors": rumors,
 		"pump_by_village": pump_by_village,
-		"next_building_id": next_building_id, "titles": titles,
+		"next_building_id": next_building_id, "titles": titles, "next_person_id": next_person_id,
+		"deaths": deaths,
 		"chronicle": chronicle,
 				"field_food": field_food, "tension_food": tension_food,
 		"field_by_village": field_by_village,
@@ -404,6 +408,8 @@ static func from_dict(d: Dictionary,
 	s.action_cooldowns = d.get("action_cooldowns", {})
 	s.rumors = d.get("rumors", [])
 	s.titles = d.get("titles", [])
+	s.next_person_id = int(d.get("next_person_id", 1000))
+	s.deaths = int(d.get("deaths", 0))
 	s.chronicle = d.get("chronicle", [])
 	s.next_building_id = int(d.get("next_building_id", 10000))
 	if d.has("pump_by_village"):

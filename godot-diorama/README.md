@@ -235,3 +235,19 @@ hidup kasar. Total 25 person termasuk pemain.
 - Bahaya dasar: jatuh keras dari fisika view, air dalam
   menenggelamkan, lapar dan lelah menggerus badan.
 - Uji simulasi 30 hari fase 3 bersih, semua hidup.
+
+## Fase 4, mati dan bangkit wajah baru
+
+- Badan pemain bisa mati dari tenggelam, jatuh, lapar, lelah, dan
+  kuasa sendiri. Jiwa pindah ke person baru yang lemah dekat
+  tempat mati, mencari tanah aman, tanpa teleport kabur.
+- Reputasi, relasi, gelar, rumah, dan barang tertinggal di person
+  lama. Barang di mayat bisa dijarah warga, rumah tokoh mati
+  jadi rebutan kepala desa, utang menempel ke rumah.
+- Saksi kemunculan wajah baru curiga dan rumor lahir. Mengaku
+  sebagai tokoh lama diuji dari ingatan pribadi warga, diterima
+  memulihkan sebagian nama dan utang, ditolak menyebar curiga.
+- Reaksi kematian dari reputasi lama: duka, lega, atau dibicarakan.
+- Mayat lama dikubur dan person dibersihkan supaya daftar tidak
+  tumbuh tanpa batas.
+- Uji simulasi 30 hari fase 4 bersih.

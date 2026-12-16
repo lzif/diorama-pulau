@@ -306,6 +306,8 @@ func _build_game_ui() -> void:
 		func() -> void: game_action.emit("pompa"))
 	_add_button(actions3, "Luruskan",
 		func() -> void: game_action.emit("luruskan"))
+	_add_button(actions3, "Mengaku",
+		func() -> void: game_action.emit("mengaku"))
 	# Debug di kanan atas, jauh dari zona joystick kiri bawah.
 	_debug_btn = Button.new()
 	_debug_btn.text = "Debug"

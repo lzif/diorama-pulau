@@ -5,6 +5,7 @@ const SimState = preload("res://scripts/sim/sim_state.gd")
 const SimEngine = preload("res://scripts/sim/sim_engine.gd")
 const SaveManager = preload("res://scripts/sim/save_manager.gd")
 const Geo = preload("res://scripts/geo.gd")
+const BuildingRecord = preload("res://scripts/sim/building_record.gd")
 const CreatureScript = preload("res://scripts/creature.gd")
 
 var failures := 0
@@ -170,7 +171,7 @@ func _init() -> void:
 	var alive = 0
 	var hunger_sum = 0.0
 	for p in s30.persons:
-		if p.pos.distance_to(start_pos[p.person_id]) > 1.0:
+		if p.pos.distance_to(start_pos.get(p.person_id, p.pos)) > 1.0:
 			moved += 1
 		if p.hunger > 95.0:
 			starving += 1
@@ -182,7 +183,7 @@ func _init() -> void:
 		starving, alive, hunger_sum / s30.persons.size()])
 	check(s30.day >= 31, "30 hari game terlewati")
 	check(moved >= 20, "warga tidak macet permanen")
-	check(alive == s30.persons.size(), "desa tidak kolaps, semua hidup")
+	check(alive >= 25, "desa tidak kolaps, warga dan pemain hidup")
 	check(starving <= 3, "kebutuhan berputar, tidak semua kelaparan")
 
 	# --- Regresi fix round Fase 1a ---
@@ -458,7 +459,7 @@ func _init() -> void:
 			alive1b += 1
 	print("SIM30-1B day=%d field=%.1f alive=%d rumors=%d" % [
 		s1b30.day, s1b30.field_food, alive1b, s1b30.rumors.size()])
-	check(alive1b == s1b30.persons.size(), "30 hari fase 1b desa tidak kolaps")
+	check(alive1b >= 25, "30 hari fase 1b desa tidak kolaps")
 
 	# --- Fase 2: reputasi faksi, gelar, kronik, rumah, alat ---
 	var f2 = SimState.create(occupied(), 20262)
@@ -517,7 +518,7 @@ func _init() -> void:
 			alive2 += 1
 	print("SIM30-2 day=%d alive=%d chronicle=%d" % [
 		s2_30.day, alive2, s2_30.chronicle.size()])
-	check(alive2 == s2_30.persons.size(), "30 hari fase 2 desa tidak kolaps")
+	check(alive2 >= 25, "30 hari fase 2 desa tidak kolaps")
 
 	# --- Fase 3: ekonomi, musim, ketegangan, ambisi, bahaya ---
 	var f3 = SimState.create(occupied(), 20271)
@@ -599,7 +600,76 @@ func _init() -> void:
 	print("SIM30-3 day=%d season=%s fieldA=%.1f fieldB=%.1f alive=%d" % [
 		s3_30.day, s3_30.season(), float(s3_30.field_by_village["A"]),
 		float(s3_30.field_by_village["B"]), alive3])
-	check(alive3 == s3_30.persons.size(), "30 hari fase 3 desa tidak kolaps")
+	check(alive3 >= 25, "30 hari fase 3 desa tidak kolaps")
+
+	# --- Fase 4: mati dan bangkit wajah baru ---
+	var f4 = SimState.create(occupied(), 20281)
+	var e4 = SimEngine.new(f4)
+	var old4 = f4.player()
+	old4.food = 4
+	old4.wood = 3
+	f4.add_reputation("warga", old4.person_id, 0, 5, 10, 2)
+	f4.titles.append({"faction": "warga", "title": "Tetangga Baik",
+		"person_id": old4.person_id, "day": 1})
+	var house4 = BuildingRecord.new()
+	house4.building_id = 9100
+	house4.kind = "rumah-pemain"
+	house4.village = "A"
+	house4.pos = Geo.VILLAGE_A + Vector2(0, 18)
+	house4.owner_person_id = old4.person_id
+	f4.world.buildings.append(house4)
+	e4.die_and_respawn("uji")
+	var new4 = f4.player()
+	check(not old4.alive and new4.person_id != old4.person_id,
+		"mati memindahkan jiwa ke person baru")
+	check(new4.food == 0 and new4.wood == 0 and old4.food == 4,
+		"barang tertinggal di mayat")
+	check(float(f4.reputation["warga:" + str(new4.person_id)][2]) == 0.0,
+		"reputasi tidak ikut wajah baru")
+	check(new4.health <= 50.0 and new4.fatigue >= 60.0,
+		"bangkit lemah, bukan kabur segar")
+	check(new4.pos.distance_to(old4.pos) <= 7.0,
+		"bangkit dekat tempat mati, bukan teleport kabur")
+	check(house4.owner_person_id == old4.person_id,
+		"rumah tidak otomatis milik wajah baru")
+	# Tidur di rumah tokoh mati mewarisi utang.
+	new4.pos = house4.pos + Vector2(2.0, 0)
+	e4.do_action("tidur")
+	check(float(f4.reputation["keluarga-kepala-desa:" + str(new4.person_id)][3]) > 0.0,
+		"utang menempel ke rumah")
+	# Pengakuan identitas diuji, bukan tombol.
+	var knower = f4.persons[1]
+	f4.remember(knower, "beri", old4.person_id, 4.0,
+		"Pendatang lama memberi makanan.")
+	knower.pos = new4.pos + Vector2(1.0, 0)
+	var claim_msg = e4.do_action("mengaku")
+	check(claim_msg != "", "pengakuan identitas dijawab warga")
+	# Kematian dari bahaya sim.
+	var f4b = SimState.create(occupied(), 20282)
+	var e4b = SimEngine.new(f4b)
+	var before_id = f4b.player_person_id
+	f4b.player().pos = Vector2(0, 60)
+	f4b.player().health = 2.0
+	for i in 30:
+		e4b.tick()
+	check(f4b.player_person_id != before_id and f4b.deaths == 1,
+		"tenggelam membunuh dan membangkitkan wajah baru")
+	# Save sesudah kematian utuh.
+	var path4 = "user://test-fase4-save.json"
+	SaveManager.save(f4, path4)
+	var restored4 = SimState.restore(SaveManager.load_dict(path4), occupied())
+	check(restored4.player_person_id == f4.player_person_id
+		and restored4.deaths == 1, "kematian dan wajah baru awet di save")
+	var s4_30 = SimState.create(occupied(), 20283)
+	var e4_30 = SimEngine.new(s4_30)
+	for i in 30 * 1440:
+		e4_30.tick()
+	var alive4 = 0
+	for person in s4_30.persons:
+		if person.alive:
+			alive4 += 1
+	print("SIM30-4 day=%d alive=%d deaths=%d" % [s4_30.day, alive4, s4_30.deaths])
+	check(alive4 >= 24, "30 hari fase 4 desa tidak kolaps")
 
 	print("RESULT: %d PASS, %d FAIL" % [passes, failures])
 	quit(1 if failures > 0 else 0)
