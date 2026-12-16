@@ -75,6 +75,10 @@ var deaths: int = 0
 var belief_by_village: Dictionary = {"A": 40.0, "B": 35.0}
 var dependence: float = 0.0
 var last_ritual_day: int = -10
+## Fase 6c: makhluk kuno sebagai cuaca hidup.
+var creature_health: float = 300.0
+var creature_mood: float = 0.0
+var creature_alive: bool = true
 
 
 static func create(occupied: Array, seed_v: int = 16122026,
@@ -370,6 +374,9 @@ func to_dict(saved_unix: int) -> Dictionary:
 		"next_building_id": next_building_id, "titles": titles, "next_person_id": next_person_id,
 		"deaths": deaths, "belief_by_village": belief_by_village,
 		"dependence": dependence, "last_ritual_day": last_ritual_day,
+		"creature_health": creature_health,
+		"creature_mood": creature_mood,
+		"creature_alive": creature_alive,
 		"chronicle": chronicle,
 				"field_food": field_food, "tension_food": tension_food,
 		"field_by_village": field_by_village,
@@ -420,6 +427,9 @@ static func from_dict(d: Dictionary,
 			s.belief_by_village[v] = float(d["belief_by_village"].get(v, 40.0))
 	s.dependence = float(d.get("dependence", 0.0))
 	s.last_ritual_day = int(d.get("last_ritual_day", -10))
+	s.creature_health = float(d.get("creature_health", 300.0))
+	s.creature_mood = float(d.get("creature_mood", 0.0))
+	s.creature_alive = bool(d.get("creature_alive", true))
 	s.chronicle = d.get("chronicle", [])
 	s.next_building_id = int(d.get("next_building_id", 10000))
 	if d.has("pump_by_village"):

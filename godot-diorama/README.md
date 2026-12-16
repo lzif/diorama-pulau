@@ -288,3 +288,30 @@ hidup kasar. Total 25 person termasuk pemain.
 - Senjata uap menyembur sasaran dengan biaya batu bara desa,
   bengkel terkesan, warga takut.
 - Uji simulasi 30 hari fase 6b bersih.
+
+## Fase 6c, makhluk kuno
+
+- Makhluk kuno cuaca hidup: orbit sehari, arah ladang jam 09.00,
+  radius migrasi per musim, suasana hati mengubah dampak ladang.
+- Beri makan menenangkan, sembah menaikkan kepercayaan, buru
+  berbahaya bagi badan lemah dan bisa membunuh pemain. Makhluk
+  mati jadi pangan dan ladang aman, kuil berduka, masuk kronik.
+- Uji simulasi 30 hari fase 6c bersih.
+
+## Named limit akhir semua fase
+
+- Spawn bebas dan kuasa dewa penuh. Pemicu: pemilik membuka
+  lagi. Dampak: kebebasan lewat badan, struktur, terrain kecil.
+- Bumbu NSFW di luar. Pemicu: keputusan konten terpisah pemilik.
+  Dampak: tidak dibangun.
+- Kesetaraan NPC penuh. Pemicu: sesudah uji HP final. Dampak:
+  warga punya sifat, ambisi posisi, ingatan terbatas, belum
+  belajar magic dan mesin sendiri.
+- Festival, perseteruan keluarga, politik faksi penuh. Pemicu:
+  ketegangan pangan terbukti seru di HP. Dampak: satu ketegangan
+  dalam, tiga resolusi.
+- Animasi prosedural dan dialog satu baris. Pemicu: uji HP.
+  Dampak: kosmetik dan kedalaman bicara.
+- Save satu slot autosave tanpa muat mundur, catch-up maksimal
+  satu hari game. Pemicu: keputusan pemilik. Dampak: pilihan
+  permanen.

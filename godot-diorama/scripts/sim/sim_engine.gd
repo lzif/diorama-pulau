@@ -328,6 +328,10 @@ func _hourly_rules() -> void:
 				fences += 1
 		if fences >= 2:
 			damage *= 0.5
+		if state.creature_mood > 30.0:
+			damage *= 0.4
+		elif state.creature_mood < -30.0:
+			damage *= 1.6
 		state.field_food = maxf(0.0, state.field_food - damage)
 		state.temple_trust = clampf(state.temple_trust - 2.0, 0.0, 100.0)
 		for p in state.persons:
@@ -490,7 +494,7 @@ const ACTION_MINUTES = {
 	"bangun-pohon": 20, "hancurkan": 15, "pompa": 5,
 	"bangun-rumah": 120, "bangun-alat": 60, "luruskan": 10, "mengaku": 15, "tanah-naik": 45, "tanah-turun": 45,
 	"bangun-gudang": 90, "ritual": 60, "bangun-mesin": 120, "bangun-tambang": 120,
-	"uap": 5, "sembuh": 30, "ramal": 20, "bangun-menara": 90, "bangun-tembok": 45,
+	"uap": 5, "buru": 45, "sembah": 30, "beri-makhluk": 15, "sembuh": 30, "ramal": 20, "bangun-menara": 90, "bangun-tembok": 45,
 }
 
 
@@ -580,6 +584,12 @@ func do_action(action: String) -> String:
 		"hancurkan":
 			msg = _destroy_structure(me)
 			if msg.begins_with("Tidak ada"):
+				return msg
+		"buru", "sembah", "beri-makhluk":
+			msg = _creature_action(action, me)
+			if msg.begins_with("Makhluk terlalu jauh") \
+					or msg.begins_with("Butuh") \
+					or msg.begins_with("Makhluk kuno sudah mati"):
 				return msg
 		"uap":
 			msg = _steam_weapon(me, near)
@@ -1075,6 +1085,64 @@ func _steam_weapon(me, near) -> String:
 	state.add_reputation("bengkel", me.person_id, 4.0, 1.0, -2.0, 0)
 	state.add_reputation("warga", me.person_id, 4.0, -2.0, -3.0, 0)
 	return "Semburan uap menghantam %s. Bengkel terkesan, warga takut." % near.display_name
+
+
+## Posisi sim makhluk, sama dengan jadwal visual: orbit sehari,
+## arah ladang desa A jam 09.00, radius migrasi per musim.
+func creature_pos() -> Vector2:
+	var radius = 46.0
+	match state.season():
+		"dingin": radius = 38.0
+		"panas": radius = 52.0
+	var angle = 2.793 + TAU * (float(state.minute_of_day) - 540.0) / 1440.0
+	return Vector2(cos(angle), sin(angle)) * radius
+
+
+func _creature_action(action: String, me) -> String:
+	if not state.creature_alive:
+		return "Makhluk kuno sudah mati, bangkainya jadi cerita desa."
+	var pos = creature_pos()
+	if me.pos.distance_to(pos) > 16.0:
+		return "Makhluk terlalu jauh, dekati jalur lewatnya. Ramal memberi tahu jadwalnya."
+	if action == "beri-makhluk":
+		if me.food < 2:
+			return "Butuh 2 makanan untuk memberi makhluk kuno."
+		me.food -= 2
+		state.creature_mood = clampf(state.creature_mood + 18.0, -100.0, 100.0)
+		state.witness(me.pos, "makhluk", me.person_id, 2.0,
+			"Pendatang memberi makan makhluk kuno.")
+		return "Makhluk kuno makan pelan, jalurnya menjauhi ladang."
+	if action == "sembah":
+		state.belief_by_village["A"] = clampf(
+			float(state.belief_by_village["A"]) + 5.0, 0.0, 100.0)
+		state.creature_mood = clampf(state.creature_mood + 6.0, -100.0, 100.0)
+		state.witness(me.pos, "sembah", me.person_id, 1.5,
+			"Pendatang menyembah makhluk kuno.")
+		state.add_reputation("kuil", me.person_id, 0, 2.0, 1.0, 0)
+		return "Kamu menyembah makhluk kuno, warga kuil mengangguk."
+	# Buru: berbahaya, badan lemah bisa mati oleh ekornya.
+	state.creature_health -= 35.0
+	state.creature_mood = clampf(state.creature_mood - 25.0, -100.0, 100.0)
+	me.health = clampf(me.health - 22.0, 0.0, 100.0)
+	me.fatigue = clampf(me.fatigue + 15.0, 0.0, 100.0)
+	state.witness(me.pos, "buru", me.person_id, -2.0,
+		"Pendatang memburu makhluk kuno.")
+	state.add_reputation("warga", me.person_id, 3.0, 2.0, -2.0, 0)
+	if state.creature_health <= 0.0:
+		state.creature_alive = false
+		me.food += 12
+		state.field_by_village["A"] = clampf(
+			float(state.field_by_village["A"]) + 10.0, 0.0, 120.0)
+		state.trust_by_village["A"] = clampf(
+			float(state.trust_by_village["A"]) - 18.0, 0.0, 100.0)
+		state.add_chronicle("makhluk",
+			"Makhluk kuno dibunuh pendatang, ladang aman, kuil berduka.")
+		if me.health <= 0.0:
+			return die_and_respawn("ekor makhluk kuno")
+		return "Makhluk kuno tumbang. Daging melimpah, kuil berduka, ladang aman."
+	if me.health <= 0.0:
+		return die_and_respawn("ekor makhluk kuno")
+	return "Kamu melukai makhluk kuno, ekornya menghantam badanmu."
 
 
 func _weather_power(me) -> String:

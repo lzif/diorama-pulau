@@ -801,5 +801,38 @@ func _init() -> void:
 		s6b30.day, alive6b, float(s6b30.coal_by_village["A"])])
 	check(alive6b >= 25, "30 hari fase 6b desa tidak kolaps")
 
+	# --- Fase 6c: makhluk kuno ---
+	var f6c = SimState.create(occupied(), 20321)
+	var e6c = SimEngine.new(f6c)
+	f6c.minute_of_day = 540.0
+	var cpos = e6c.creature_pos()
+	check(cpos.distance_to(Vector2(-33, 12)) < 22.0,
+		"posisi sim makhluk searah ladang jam 09.00")
+	var me6c = f6c.player()
+	me6c.pos = cpos
+	me6c.food = 4
+	e6c.do_action("beri-makhluk")
+	check(f6c.creature_mood > 0.0, "memberi makan menenangkan makhluk")
+	e6c.do_action("sembah")
+	check(float(f6c.belief_by_village["A"]) > 40.0,
+		"menyembah menaikkan kepercayaan")
+	f6c.creature_health = 30.0
+	me6c.health = 100.0
+	me6c.pos = e6c.creature_pos()
+	e6c.do_action("buru")
+	check(not f6c.creature_alive, "makhluk bisa diburu sampai mati")
+	check(me6c.food > 2, "bangkai makhluk jadi pangan")
+	var s6c30 = SimState.create(occupied(), 20322)
+	var e6c30 = SimEngine.new(s6c30)
+	for i in 30 * 1440:
+		e6c30.tick()
+	var alive6c = 0
+	for person in s6c30.persons:
+		if person.alive:
+			alive6c += 1
+	print("SIM30-6C day=%d alive=%d creature=%.0f" % [
+		s6c30.day, alive6c, s6c30.creature_health])
+	check(alive6c >= 25, "30 hari fase 6c desa tidak kolaps")
+
 	print("RESULT: %d PASS, %d FAIL" % [passes, failures])
 	quit(1 if failures > 0 else 0)
