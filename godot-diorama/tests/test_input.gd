@@ -30,6 +30,7 @@ func _run() -> void:
 	_test_movement_directions()
 	_test_anim_sync_and_tick_rate()
 	await _test_floating_origin()
+	await _test_contextual_ui()
 	_test_layout()
 	if _failures == 0:
 		print("ALL TESTS PASS")
@@ -82,7 +83,7 @@ func _test_floating_origin() -> void:
 	_check("basis pindah ke tap pertama", hud._joy_origin == tap,
 		str(hud._joy_origin))
 	_check("basis visual di tap pertama",
-		(hud._joy_base.position + Vector2(75, 75)).is_equal_approx(tap),
+		(hud._joy_base.position + Vector2(100, 100)).is_equal_approx(tap),
 		str(hud._joy_base.position))
 	hud.drag_joystick(0, tap + Vector2(0, 62))
 	_check("seret ke bawah dari tap = mundur",
@@ -112,7 +113,7 @@ func _test_floating_origin() -> void:
 		not HudScript.is_joystick_zone(Vector2(100, 520), size, excluded))
 	_check("tombol debug di kanan atas",
 		hud._debug_btn.get_global_rect().position.x > size.x * 0.7
-		and hud._debug_btn.get_global_rect().position.y < 80.0,
+		and hud._debug_btn.get_global_rect().position.y < 220.0,
 		str(hud._debug_btn.get_global_rect()))
 	# Tombol waktu hanya di dalam debug panel, bukan build main.
 	var time_buttons := 0
@@ -209,3 +210,58 @@ func _test_layout() -> void:
 			and shapes_disabled,
 		str(hidden_count) + " struktur, " + str(shape_count) + " shape, 0 enabled")
 	builder.queue_free()
+
+
+func _test_contextual_ui() -> void:
+	# Semua kata kerja lama terjangkau lewat konteks atau kategori.
+	var engine_verbs = ["bicara", "beri-makanan", "ambil-makanan",
+		"beri-kayu", "ambil-kayu", "bantu", "makan", "tidur", "pukul",
+		"kuasa", "bangun-pagar", "bangun-peti", "bangun-pohon",
+		"bangun-rumah", "bangun-alat", "bangun-gudang", "bangun-menara",
+		"bangun-tembok", "bangun-mesin", "bangun-tambang", "hancurkan",
+		"pompa", "luruskan", "mengaku", "tanah-naik", "tanah-turun",
+		"ritual", "sembuh", "ramal", "uap", "buru", "sembah",
+		"beri-makhluk"]
+	var reachable = HudScript.all_reachable_actions()
+	var missing: Array = []
+	for v in engine_verbs:
+		if not reachable.has(v):
+			missing.append(v)
+	_check("semua kata kerja terjangkau UI kontekstual", missing.is_empty(),
+		"hilang: " + str(missing))
+	# Aksi utama per konteks sesuai demo.
+	_check("aksi utama konteks demo",
+		HudScript.CONTEXTS["warga"][0] == "bicara"
+		and HudScript.CONTEXTS["kuil"][0] == "ritual"
+		and HudScript.CONTEXTS["bengkel"][1] == "Kerja Uap"
+		and HudScript.CONTEXTS["makhluk"][0] == "beri-makhluk"
+		and HudScript.CONTEXTS["lahan"][0] == "bangun-pohon")
+	# Tidak ada grid tombol permanen: tombol terlihat saat HUD baru
+	# hanya kluster kontekstual, bukan 25 tombol.
+	var hud = HudScript.new()
+	root.add_child(hud)
+	await process_frame
+	var grids := 0
+	var visible_buttons := 0
+	var stack: Array = [hud]
+	while not stack.is_empty():
+		var node = stack.pop_back()
+		if node is GridContainer:
+			grids += 1
+		if node is Button and (node as Button).is_visible_in_tree():
+			visible_buttons += 1
+		for child in node.get_children():
+			stack.append(child)
+	_check("tidak ada grid tombol permanen", grids == 0, str(grids) + " grid")
+	_check("tombol permanen sedikit", visible_buttons <= 12,
+		str(visible_buttons) + " tombol terlihat")
+	# Sheet kategori membuka kata kerja, debug di luar zona joystick.
+	hud._toggle_sheet("Bangun")
+	_check("sheet Bangun terbuka", hud._sheet.visible
+		and hud._sheet_list.get_child_count() >= 10,
+		str(hud._sheet_list.get_child_count()) + " baris")
+	hud._close_sheet()
+	var vp := Vector2(1280, 720)
+	_check("debug di luar zona joystick",
+		not HudScript.is_joystick_zone(Vector2(1150, 170), vp))
+	hud.queue_free()

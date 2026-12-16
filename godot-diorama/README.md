@@ -1,4 +1,6 @@
-# Diorama Pulau — prototipe Godot 4 Android
+# Diorama Pulau — Godot 4 Android
+
+v2.3: UI kontekstual port demo yang disetujui pemilik. Layar bersih tanpa grid tombol, satu aksi utama berubah per konteks terdekat, sheet Lainnya dan kategori Bangun/Kuasa/Dunia menampung semua kata kerja, panel Kronik/Gelar/Faksi geser dari kanan.
 
 Prototipe uji tampilan, kamera, dan performa Android native untuk konsep
 game sandbox pulau: 3D diorama low-poly cozy, dua desa campur medieval +

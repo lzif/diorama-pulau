@@ -31,6 +31,7 @@ var _elapsed := 0.0
 var _shot_mode := ""
 var _shot_out := ""
 var _shot_frames := 0
+var _shot_ctx := false
 var _sim: RefCounted
 var _engine: RefCounted
 var _tick_acc := 0.0
@@ -130,6 +131,19 @@ func _setup_screenshot_mode() -> void:
 			_shot_mode = arg.trim_prefix("--shot=")
 		elif arg.begins_with("--out="):
 			_shot_out = arg.trim_prefix("--out=")
+		elif arg.begins_with("--ctx="):
+			var ctx := arg.trim_prefix("--ctx=")
+			var labels := {"warga": "Sari · Petani", "kuil": "Kuil Kepercayaan",
+				"bengkel": "Bengkel Uap", "makhluk": "Makhluk Kuno",
+				"lahan": "Lahan Kosong", "panel": "Lahan Kosong"}
+			if labels.has(ctx):
+				_shot_ctx = true
+				_hud.set_context_kind(ctx if ctx != "panel" else "lahan",
+					labels[ctx])
+				if ctx == "panel":
+					_hud._open_panel("Kronik")
+				elif ctx == "kuil":
+					_hud._toggle_sheet("Lainnya")
 		elif arg.begins_with("--time="):
 			var preset := arg.trim_prefix("--time=")
 			if TIME_PRESETS.has(preset):
@@ -302,27 +316,68 @@ func _tick_sim(delta: float) -> void:
 		_hud.set_message(e.message)
 	_sim.events.clear()
 	var near = _engine.nearest_person(me.pos, 4.2)
-	var bed = _sim.world.nearest(me.pos, ["rumah", "kuil", "rumah-pemain"], 6.5)
-	_hud.set_status("%s  Lapar %.0f  Lelah %.0f  Badan %.0f  Makanan %d Kayu %d" % [
-		_sim.clock_text(), me.hunger, me.fatigue, me.health, me.food, me.wood])
-	_hud.set_context("Dekat: %s (%s, %s)%s  Kuil percaya %.0f  Batu bara A %.0f%s B %.0f%s" % [
-		near.display_name if near != null else "-",
-		near.job if near != null else "-",
-		near.activity if near != null else "-",
-		"  Bisa tidur di sini" if bed != null else "",
-		_sim.temple_trust,
+	if not _shot_ctx:
+		_update_hud_context(me, near)
+	var my_titles: Array[String] = []
+	for t in _sim.titles:
+		if int(t.get("person_id", -1)) == me.person_id:
+			my_titles.append(String(t["title"]))
+	_hud.set_player(me.display_name,
+		", ".join(my_titles) if not my_titles.is_empty() else "pendatang",
+		me.hunger, me.fatigue, me.health, me.wood, me.food,
+		float(_sim.coal_by_village["A"]) + float(_sim.coal_by_village["B"]),
+		_sim.temple_trust)
+	var phase := "Pagi" if _sim.minute_of_day < 660 else \
+		"Siang" if _sim.minute_of_day < 990 else \
+		"Sore" if _sim.minute_of_day < 1170 else "Malam"
+	var cm = int(_sim.minute_of_day) % 1440
+	_hud.set_clock("Hari %d · %02d:%02d · %s · %s" % [_sim.day,
+		cm / 60, cm % 60, phase, _sim.season()])
+	_hud.set_fps(Engine.get_frames_per_second())
+	var chronicle_lines: Array[String] = []
+	for entry in _sim.chronicle:
+		chronicle_lines.append("Hari %d    %s" % [entry["day"], entry["text"]])
+	chronicle_lines.reverse()
+	var gelar_text := "Belum ada gelar. Warga mengingat perbuatanmu, gelar datang dari reputasi faksi."
+	if not my_titles.is_empty():
+		gelar_text = "\n".join(my_titles.map(
+			func(t: String) -> String: return "★  " + t))
+	_hud.set_panel_texts("\n\n".join(chronicle_lines), gelar_text,
+		_sim.reputation_text(me.person_id))
+	_hud.set_debug_text("Pangan ladang %.0f  Ketegangan %s\nBara A %.0f%s B %.0f%s" % [
+		_sim.field_food, "ya" if _sim.tension_food else "tidak",
 		float(_sim.coal_by_village["A"]),
 		"" if bool(_sim.workshop_by_village["A"]) else " (berhenti)",
 		float(_sim.coal_by_village["B"]),
 		"" if bool(_sim.workshop_by_village["B"]) else " (berhenti)"])
-	_hud.set_fps(Engine.get_frames_per_second())
-	var chronicle_lines: Array[String] = []
-	for entry in _sim.chronicle.slice(maxi(0, _sim.chronicle.size() - 6)):
-		chronicle_lines.append("Hari %d: %s" % [entry["day"], entry["text"]])
-	_hud.set_debug_text(_sim.reputation_text(me.person_id) +
-		"\nPangan ladang %.0f  Ketegangan %s\nKronik:\n%s" % [
-		_sim.field_food, "ya" if _sim.tension_food else "tidak",
-		"\n".join(chronicle_lines)])
+
+
+## Konteks UI dari entitas terdekat, fallback lahan kosong.
+func _update_hud_context(me, near) -> void:
+	if near != null:
+		_hud.set_context_kind("warga", "%s · %s" % [near.display_name, near.job])
+		return
+	var creature_dist: float = me.pos.distance_to(_engine.creature_pos())
+	var building = _sim.world.nearest(me.pos,
+		["kuil", "bengkel", "rumah", "rumah-pemain", "ladang", "pasar", "sumur"],
+		7.5)
+	var building_dist := 999.0
+	if building != null:
+		building_dist = me.pos.distance_to(building.pos)
+	if creature_dist <= 9.0 and creature_dist <= building_dist:
+		_hud.set_context_kind("makhluk", "Makhluk Kuno")
+	elif building != null:
+		match building.kind:
+			"kuil":
+				_hud.set_context_kind("kuil", "Kuil Kepercayaan")
+			"bengkel":
+				_hud.set_context_kind("bengkel", "Bengkel Uap")
+			"rumah", "rumah-pemain":
+				_hud.set_context_kind("rumah", "Rumah")
+			_:
+				_hud.set_context_kind("kerja", building.kind.capitalize())
+	else:
+		_hud.set_context_kind("lahan", "Lahan Kosong")
 	_sync_sun_to_sim()
 
 
