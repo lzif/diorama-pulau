@@ -4,9 +4,9 @@ extends RefCounted
 const Geo = preload("res://scripts/geo.gd")
 const BuildingRecord = preload("res://scripts/sim/building_record.gd")
 
-const EXTENT = 56.0
+const EXTENT = 76.0
 const STEP = 2.0
-const GRID = 57
+const GRID = 77
 
 var heights: PackedFloat32Array = PackedFloat32Array()
 var buildings: Array = []
@@ -41,6 +41,33 @@ func mutate_height(x: float, z: float, delta: float) -> void:
 	heights[iz * GRID + ix] += delta
 
 
+## Selisih heightfield terhadap terrain dasar analitik, sparse.
+## Ini yang disimpan di save supaya mutasi terrain awet tanpa
+## menyimpan seluruh grid.
+func height_deltas() -> Dictionary:
+	var out: Dictionary = {}
+	for iz in GRID:
+		for ix in GRID:
+			var x = -EXTENT + float(ix) * STEP
+			var z = -EXTENT + float(iz) * STEP
+			var d = heights[iz * GRID + ix] - Geo.height_at(x, z)
+			if absf(d) > 0.001:
+				out[str(iz * GRID + ix)] = snappedf(d, 0.001)
+	return out
+
+
+func apply_height_deltas(deltas: Dictionary) -> void:
+	for key in deltas.keys():
+		var idx = int(key)
+		if idx < 0 or idx >= heights.size():
+			continue
+		var ix = idx % GRID
+		var iz = idx / GRID
+		var x = -EXTENT + float(ix) * STEP
+		var z = -EXTENT + float(iz) * STEP
+		heights[idx] = Geo.height_at(x, z) + float(deltas[key])
+
+
 ## Bangun record dari footprint view yang sudah terdaftar, supaya data
 ## dan gambar selalu satu sumber kebenaran posisi.
 func load_footprints(occupied: Array) -> void:
@@ -54,9 +81,10 @@ func load_footprints(occupied: Array) -> void:
 		b.pos = entry["pos"]
 		b.radius = float(entry["radius"])
 		b.village = "B" if label.ends_with("B") or label.contains("B1") \
-			or label.contains("B2") else "A"
+			or label.contains("B2") or label.contains("ladangB") \
+			else "A"
 		for kind in ["rumah", "kuil", "bengkel", "pasar", "sumur",
-				"ladang", "dermaga", "perahu", "lampu"]:
+				"ladang", "dermaga", "perahu", "lampu", "pohon", "batu"]:
 			if label.begins_with(kind):
 				b.kind = kind
 				break

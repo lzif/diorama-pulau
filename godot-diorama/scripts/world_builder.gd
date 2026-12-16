@@ -4,6 +4,7 @@ extends Node3D
 
 const Geo = preload("res://scripts/geo.gd")
 const WorldNature = preload("res://scripts/world_nature.gd")
+const WorldData = preload("res://scripts/sim/world_data.gd")
 
 var rng := RandomNumberGenerator.new()
 var lamp_lights: Array[OmniLight3D] = []
@@ -12,7 +13,14 @@ var rune_mats: Array[StandardMaterial3D] = []
 var window_mats: Array[StandardMaterial3D] = []
 var roofs: Array[Dictionary] = []  # {node, center, half} untuk fade kamera
 var crystals: Array[Node3D] = []
-var gears: Array[Node3D] = []
+## Roda gigi per desa: {node, village}, berhenti sesuai bengkel desanya.
+var gears: Array[Dictionary] = []
+## Heightfield data dunia, sumber kebenaran tinggi terrain untuk
+## view, sim, kamera, dan spawn. Diisi main sebelum build supaya
+## mutasi dari save ikut tergambar.
+var world_data: RefCounted = null
+var _terrain_mi: MeshInstance3D
+var _terrain_body: StaticBody3D
 var waypoints_a: Array[Vector3] = []
 var waypoints_b: Array[Vector3] = []
 ## Footprint bangunan dan prop besar {pos: Vector2, radius: float,
@@ -39,6 +47,8 @@ const STONE := Color(0.66, 0.65, 0.62)
 
 func build() -> Dictionary:
 	rng.seed = 20261216
+	if world_data == null:
+		world_data = WorldData.new()
 	_build_terrain()
 	_build_sea()
 	# Bangunan dulu supaya footprint-nya terdaftar sebelum scatter.
@@ -46,8 +56,8 @@ func build() -> Dictionary:
 	_build_village(Geo.VILLAGE_B, false)
 	var nature = WorldNature.new()
 	nature.b = self
-	nature.build_fields(Vector2(-33, 12), 0.4)
-	nature.build_fields(Vector2(21, 31.5), -0.5)
+	nature.build_fields(Vector2(-33, 12), 0.4, "A")
+	nature.build_fields(Vector2(21, 31.5), -0.5, "B")
 	nature.build_dock()
 	_build_paths()
 	_build_forest()
@@ -69,7 +79,20 @@ func build() -> Dictionary:
 
 
 func _ground_y(x: float, z: float) -> float:
+	if world_data != null:
+		return world_data.height_at(x, z)
 	return Geo.height_at(x, z)
+
+
+## Gambar ulang terrain dari heightfield sesudah mutasi data.
+func refresh_terrain() -> void:
+	if _terrain_mi != null:
+		_terrain_mi.queue_free()
+		_terrain_mi = null
+	if _terrain_body != null:
+		_terrain_body.queue_free()
+		_terrain_body = null
+	_build_terrain()
 
 
 func _register_occupied(pos: Vector2, radius: float, label: String) -> void:
@@ -141,7 +164,7 @@ func _build_terrain() -> void:
 		for ix in steps + 1:
 			var x := -size * 0.5 + ix * step
 			var z := -size * 0.5 + iz * step
-			heights.append(Geo.height_at(x, z))
+			heights.append(_ground_y(x, z))
 	var idx := func(ix: int, iz: int) -> int: return iz * (steps + 1) + ix
 	for iz in steps:
 		for ix in steps:
@@ -178,6 +201,7 @@ func _build_terrain() -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	add_child(mi)
+	_terrain_mi = mi
 
 	# Collider terrain untuk pemain dan raycast kamera.
 	var body := StaticBody3D.new()
@@ -196,6 +220,7 @@ func _build_terrain() -> void:
 	shape.scale = Vector3(step, 1.0, step)
 	body.add_child(shape)
 	add_child(body)
+	_terrain_body = body
 
 
 func _terrain_color(p: Vector3, n: Vector3) -> Color:
@@ -321,6 +346,10 @@ func _build_forest() -> void:
 		if too_close:
 			continue
 		spots.append(Vector3(x, h, z))
+	# Pohon adalah prop besar dan jadi record data dunia.
+	for i in spots.size():
+		_register_occupied(Vector2(spots[i].x, spots[i].z), 0.9,
+			"pohon" + str(i))
 	# Batang, daun kerucut, daun bola: tiga MultiMesh.
 	_multimesh(CylinderMesh.new(), spots, func() -> Dictionary:
 		return {"r": 0.16, "h": 1.1, "y": 0.55, "color": WOOD_DARK})
@@ -432,7 +461,7 @@ func _build_village(center: Vector2, temple_heavy: bool) -> void:
 	var shop_s := 0.82 if temple_heavy else 1.05
 	var shop_rot := atan2(center.x - sp.x, center.y - sp.y)
 	_build_workshop(village, Vector3(sp.x, _ground_y(sp.x, sp.y), sp.y),
-		shop_rot, shop_s)
+		shop_rot, shop_s, tag)
 	_register_occupied(sp, 4.7 * shop_s, "bengkel" + tag)
 	var shop_front := sp + Vector2(sin(shop_rot), cos(shop_rot)) * 5.6
 	waypoints.append(Vector3(shop_front.x,
@@ -605,7 +634,7 @@ func _build_temple(parent: Node3D, pos: Vector3, s: float) -> void:
 		Vector3(4.1, 3.0, 3.5) * s)
 
 
-func _build_workshop(parent: Node3D, pos: Vector3, rot_y: float, s: float) -> void:
+func _build_workshop(parent: Node3D, pos: Vector3, rot_y: float, s: float, village_tag: String = "A") -> void:
 	var shop := Node3D.new()
 	shop.position = pos + Vector3(0, -0.08, 0)
 	shop.rotation.y = rot_y
@@ -664,7 +693,7 @@ func _build_workshop(parent: Node3D, pos: Vector3, rot_y: float, s: float) -> vo
 		var ang := float(i) / 6.0 * TAU
 		Geo.box(gear, Vector3(cos(ang) * 0.82, sin(ang) * 0.82, 0),
 			Vector3(0.26, 0.26, 0.2), BRASS, Vector3(0, 0, ang))
-	gears.append(gear)
+	gears.append({"node": gear, "village": village_tag})
 	Geo.collider_box(parent, pos + Vector3(0, 2.4 * s, 0),
 		Vector3(7.6, 5.8, 5.0) * s, rot_y)
 	_register_fadeable(shop, pos + Vector3(0, 2.6 * s, 0),

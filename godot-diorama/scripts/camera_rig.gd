@@ -8,6 +8,13 @@ const Geo = preload("res://scripts/geo.gd")
 
 var target_node: Node3D
 var roofs: Array = []
+## Heightfield data dunia untuk lantai minimum kamera.
+var world_data: RefCounted = null
+
+
+func _ground_y(x: float, z: float) -> float:
+	return world_data.height_at(x, z) if world_data != null \
+		else Geo.height_at(x, z)
 var yaw := 0.75
 var pitch_extra := 0.0
 var zoom_t := 0.0  # 0 = dewa, 1 = karakter
@@ -126,12 +133,12 @@ func _lift_above_terrain(from: Vector3, cam_pos: Vector3) -> Vector3:
 		for i in range(2, steps + 1):
 			var t := float(i) / float(steps)
 			var p := from.lerp(pos, t)
-			var floor_y := maxf(Geo.height_at(p.x, p.z), 0.0) + 0.55
+			var floor_y := maxf(_ground_y(p.x, p.z), 0.0) + 0.55
 			worst = maxf(worst, floor_y - p.y)
 		if worst <= 0.0:
 			break
 		pos.y += worst + 0.08
-	var floor_y := maxf(Geo.height_at(pos.x, pos.z), 0.0) + 1.15
+	var floor_y := maxf(_ground_y(pos.x, pos.z), 0.0) + 1.15
 	pos.y = maxf(pos.y, floor_y)
 	return pos
 

@@ -15,6 +15,22 @@ var _carry: Node3D
 var _obstacles: Array = []
 var person: RefCounted = null
 var _last_pos = Vector3.ZERO
+## Heightfield data dunia, sumber tinggi tanah view warga.
+var world_data: RefCounted = null
+
+
+func _ground_y(x: float, z: float) -> float:
+	return world_data.height_at(x, z) if world_data != null \
+		else Geo.height_at(x, z)
+
+
+## Laju fase animasi kaki sebanding kecepatan gerak nyata.
+static func walk_phase_rate(speed: float) -> float:
+	return speed * 4.6
+
+
+static func walk_amplitude(speed: float) -> float:
+	return clampf(speed / 2.4, 0.0, 0.85)
 
 
 func setup(waypoints: Array, seed_value: int, obstacles: Array = []) -> void:
@@ -57,7 +73,7 @@ func bind_person(p: RefCounted, seed_value: int) -> void:
 	add_child(_parts["root"])
 	var s = _rng.randf_range(0.88, 1.05)
 	scale = Vector3.ONE * s
-	global_position = Vector3(p.pos.x, Geo.height_at(p.pos.x, p.pos.y), p.pos.y)
+	global_position = Vector3(p.pos.x, _ground_y(p.pos.x, p.pos.y), p.pos.y)
 	_last_pos = global_position
 	if _rng.randf() < 0.45:
 		_carry = Node3D.new()
@@ -69,17 +85,20 @@ func bind_person(p: RefCounted, seed_value: int) -> void:
 func _process(delta: float) -> void:
 	if person != null:
 		var target = Vector3(person.pos.x,
-			Geo.height_at(person.pos.x, person.pos.y), person.pos.y)
-		var moved = target - global_position
-		moved.y = 0.0
-		global_position = global_position.lerp(target, clampf(delta * 6.0, 0, 1))
-		var moving = moved.length() > 0.02 and person.activity != "tidur"
+			_ground_y(person.pos.x, person.pos.y), person.pos.y)
+		var before = global_position
+		global_position = global_position.lerp(target, clampf(delta * 10.0, 0, 1))
+		var step = global_position - before
+		step.y = 0.0
+		var speed = step.length() / maxf(delta, 0.001)
+		var moving = speed > 0.15 and person.activity != "tidur"
 		if moving:
-			_phase += delta * 9.0
+			_phase += delta * walk_phase_rate(speed)
 			var root = _parts["root"] as Node3D
 			root.rotation.y = lerp_angle(root.rotation.y,
-				atan2(moved.x, moved.z), clampf(delta * 8.0, 0, 1))
-		Factory.animate_walk(_parts, _phase, 0.75 if moving else 0.0)
+				atan2(step.x, step.z), clampf(delta * 8.0, 0, 1))
+		Factory.animate_walk(_parts, _phase,
+			walk_amplitude(speed) if moving else 0.0)
 		return
 	if _pause > 0.0:
 		_pause -= delta
@@ -106,7 +125,7 @@ func _process(delta: float) -> void:
 			var push = away.normalized() * (1.0 - (dist - radius) / 1.1)
 			dir = (dir + Vector3(push.x, 0, push.y) * 1.6).normalized()
 	global_position += dir * _speed * delta
-	global_position.y = Geo.height_at(global_position.x, global_position.z)
+	global_position.y = _ground_y(global_position.x, global_position.z)
 	_phase += delta * 9.0
 	Factory.animate_walk(_parts, _phase, 0.75)
 	var target_facing = atan2(dir.x, dir.z)

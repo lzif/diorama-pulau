@@ -10,12 +10,12 @@ const WOOD_DARK = Color(0.40, 0.29, 0.19)
 var b
 
 
-func build_fields(center: Vector2, rot_y: float) -> void:
+func build_fields(center: Vector2, rot_y: float, village_tag: String = "A") -> void:
 	var field = Node3D.new()
 	field.position = Vector3(center.x, 0, center.y)
 	field.rotation.y = rot_y
 	b.add_child(field)
-	b._register_occupied(center, 6.6, "ladang")
+	b._register_occupied(center, 6.6, "ladang" + village_tag)
 	var strip_colors: Array[Color] = [
 		Color(0.88, 0.74, 0.34), Color(0.55, 0.76, 0.36),
 		Color(0.80, 0.64, 0.38), Color(0.62, 0.80, 0.40),
@@ -132,7 +132,17 @@ func build_rocks_and_flowers() -> void:
 		var z = sin(ang) * rad
 		var h = b._ground_y(x, z)
 		if h > 0.35 and b._is_clear(Vector2(x, z), 2.1):
-			spots.append(Vector3(x, h - 0.25, z))
+			var too_close = false
+			for other in spots:
+				if Vector2(x, z).distance_to(Vector2(other.x, other.z)) < 2.2:
+					too_close = true
+					break
+			if not too_close:
+				spots.append(Vector3(x, h - 0.25, z))
+	# Batu besar jadi record data dunia seperti pohon.
+	for i in spots.size():
+		b._register_occupied(Vector2(spots[i].x, spots[i].z), 0.9,
+			"batu" + str(i))
 	b._fill_multimesh(rock_mesh, spots, 0.1, 0.45, 1.45)
 	# Bunga warna-warni dekat desa dan jalan.
 	var flower_mesh = SphereMesh.new()

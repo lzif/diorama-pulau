@@ -23,8 +23,16 @@ var rng = RandomNumberGenerator.new()
 var day: int = 1
 var minute_of_day: float = 420.0
 var temple_trust: float = 55.0
-var coal: float = 18.0
-var workshop_running: bool = true
+## Batu bara dan status bengkel per desa. coal dan workshop_running
+## di bawah adalah alias desa A untuk HUD dan uji lama.
+var coal_by_village: Dictionary = {"A": 18.0, "B": 12.0}
+var workshop_by_village: Dictionary = {"A": true, "B": true}
+var coal: float:
+	get: return float(coal_by_village.get("A", 0.0))
+	set(v): coal_by_village["A"] = v
+var workshop_running: bool:
+	get: return bool(workshop_by_village.get("A", false))
+	set(v): workshop_by_village["A"] = v
 var field_food: float = 60.0
 var tension_food: bool = false
 var creature_last_day: int = 0
@@ -32,14 +40,67 @@ var reputation: Dictionary = {}
 var relations: Dictionary = {}
 var events: Array = []
 var tick_count: int = 0
+## Cooldown kata kerja per target: kunci aksi:target ke tick_count
+## saat aksi boleh diulang. Mencegah spam menghasilkan sumber daya.
+var action_cooldowns: Dictionary = {}
+## Selama catch-up badan pemain tidak dihukum kebutuhan.
+var catchup_mode: bool = false
+## Selama tidur pemain, lapar naik lebih lambat dan lelah turun.
+var player_sleeping: bool = false
 
 
-static func create(occupied: Array, seed_v: int = 16122026) -> RefCounted:
+static func create(occupied: Array, seed_v: int = 16122026,
+		world_v: RefCounted = null) -> RefCounted:
 	var s = load("res://scripts/sim/sim_state.gd").new()
 	s.seed_value = seed_v
 	s.rng.seed = seed_v
+	if world_v != null:
+		s.world = world_v
 	s.world.load_footprints(occupied)
 	s._create_people()
+	return s
+
+
+## Pulihkan keadaan dari save. Record bangunan dicocokkan ke footprint
+## view berdasarkan id DAN jenis, bukan jumlah. Save v1 yang belum
+## punya person dibuatkan person dari footprint, lalu seed, hari,
+## menit, posisi pemain, dan kuasa lama ditimpakan.
+static func restore(saved: Dictionary, occupied: Array,
+		world_v: RefCounted = null) -> RefCounted:
+	if saved.is_empty() or saved.get("persons", []).is_empty():
+		var seed_v = int(saved.get("seed", 16122026))
+		var s = create(occupied, seed_v, world_v)
+		if not saved.is_empty():
+			s.day = int(saved.get("day", 1))
+			s.minute_of_day = float(saved.get("minute", 420.0))
+			s.temple_trust = float(saved.get("temple_trust", 55.0))
+			s.coal = float(saved.get("coal", 18.0))
+			s.reputation = saved.get("reputation", s.reputation)
+			s.relations = saved.get("relations", {})
+			s.tick_count = int(saved.get("tick_count", 0))
+			if saved.has("player_x") and saved.has("player_z"):
+				var me = s.player()
+				me.pos = Vector2(float(saved["player_x"]),
+					float(saved["player_z"]))
+				me.target = me.pos
+			s.world.apply_height_deltas(
+				saved.get("height_deltas", {}))
+		return s
+	var s = from_dict(saved, world_v)
+	# Footprint view adalah sumber posisi dan jenis. Pemilik dan
+	# kondisi dari save hanya diterima kalau id dan jenis cocok.
+	var fresh_world = world_v if world_v != null else WorldData.new()
+	fresh_world.load_footprints(occupied)
+	var saved_by_id: Dictionary = {}
+	for b in s.world.buildings:
+		saved_by_id[b.building_id] = b
+	for fb in fresh_world.buildings:
+		var sb = saved_by_id.get(fb.building_id, null)
+		if sb != null and sb.kind == fb.kind:
+			fb.owner_person_id = sb.owner_person_id
+			fb.condition = sb.condition
+	s.world.buildings = fresh_world.buildings
+	s.world.apply_height_deltas(saved.get("height_deltas", {}))
 	return s
 
 
@@ -157,10 +218,16 @@ func to_dict(saved_unix: int) -> Dictionary:
 		buildings.append(b.to_dict())
 	return {
 		"schema_version": SCHEMA_VERSION, "seed": seed_value,
-		"rng_state": rng.state, "day": day, "minute": minute_of_day,
+		# RNG state 64 bit disimpan sebagai string, JSON number adalah
+		# double dan merusak bit bawah state.
+		"rng_state": str(rng.state), "day": day, "minute": minute_of_day,
 		"player_person_id": player_person_id, "persons": people,
 		"buildings": buildings, "temple_trust": temple_trust,
 		"coal": coal, "workshop_running": workshop_running,
+		"coal_by_village": coal_by_village,
+		"workshop_by_village": workshop_by_village,
+		"height_deltas": world.height_deltas(),
+		"action_cooldowns": action_cooldowns,
 		"field_food": field_food, "tension_food": tension_food,
 		"creature_last_day": creature_last_day,
 		"reputation": reputation, "relations": relations,
@@ -168,18 +235,31 @@ func to_dict(saved_unix: int) -> Dictionary:
 	}
 
 
-static func from_dict(d: Dictionary) -> RefCounted:
+static func from_dict(d: Dictionary,
+		world_v: RefCounted = null) -> RefCounted:
 	var s = load("res://scripts/sim/sim_state.gd").new()
+	if world_v != null:
+		s.world = world_v
 	s.seed_value = int(d.get("seed", 16122026))
 	s.rng.seed = s.seed_value
 	if d.has("rng_state"):
-		s.rng.state = int(d["rng_state"])
+		# String sejak v1.3, angka untuk save lama.
+		s.rng.state = int(str(d["rng_state"]))
 	s.day = int(d.get("day", 1))
 	s.minute_of_day = float(d.get("minute", 420.0))
 	s.player_person_id = int(d.get("player_person_id", 1))
 	s.temple_trust = float(d.get("temple_trust", 55.0))
 	s.coal = float(d.get("coal", 18.0))
 	s.workshop_running = bool(d.get("workshop_running", true))
+	if d.has("coal_by_village"):
+		for v in ["A", "B"]:
+			s.coal_by_village[v] = float(
+				d["coal_by_village"].get(v, s.coal_by_village[v]))
+	if d.has("workshop_by_village"):
+		for v in ["A", "B"]:
+			s.workshop_by_village[v] = bool(
+				d["workshop_by_village"].get(v, true))
+	s.action_cooldowns = d.get("action_cooldowns", {})
 	s.field_food = float(d.get("field_food", 60.0))
 	s.tension_food = bool(d.get("tension_food", false))
 	s.creature_last_day = int(d.get("creature_last_day", 0))
@@ -191,4 +271,5 @@ static func from_dict(d: Dictionary) -> RefCounted:
 		s.world.buildings.append(BuildingRecord.from_dict(bd))
 	for pd in d.get("persons", []):
 		s.persons.append(Person.from_dict(pd))
+	s.world.apply_height_deltas(d.get("height_deltas", {}))
 	return s

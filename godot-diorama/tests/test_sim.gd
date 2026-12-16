@@ -5,6 +5,7 @@ const SimState = preload("res://scripts/sim/sim_state.gd")
 const SimEngine = preload("res://scripts/sim/sim_engine.gd")
 const SaveManager = preload("res://scripts/sim/save_manager.gd")
 const Geo = preload("res://scripts/geo.gd")
+const CreatureScript = preload("res://scripts/creature.gd")
 
 var failures := 0
 var passes := 0
@@ -35,7 +36,9 @@ func occupied() -> Array:
 		out.append({"pos": center + Vector2(5, 5), "radius": 1.8,
 			"name": "pasar" + tag + "1"})
 	out.append({"pos": Vector2(-33, 12), "radius": 6.6, "name": "ladang"})
-	out.append({"pos": Vector2(21, 31.5), "radius": 6.6, "name": "ladang"})
+	out.append({"pos": Vector2(21, 31.5), "radius": 6.6, "name": "ladangB"})
+	out.append({"pos": Vector2(-5, -25), "radius": 0.9, "name": "pohon0"})
+	out.append({"pos": Vector2(8, -28), "radius": 0.9, "name": "batu0"})
 	return out
 
 
@@ -71,9 +74,11 @@ func _init() -> void:
 	var msg = engine.do_action("bicara")
 	check(talk_target != null and msg.contains(talk_target.display_name),
 		"bicara menyebut warga dan keadaan")
-	msg = engine.do_action("beri-ambil")
+	msg = engine.do_action("beri-makanan")
 	check(me.food == 0 and near.food >= 1, "beri makanan berpindah tangan")
-	msg = engine.do_action("beri-ambil")
+	# Warga bergerak selama biaya waktu aksi, dekati lagi target sama.
+	me.pos = near.pos + Vector2(1.0, 0)
+	msg = engine.do_action("ambil-makanan")
 	check(me.food == 1, "ambil makanan kembali")
 	var field = state.world.find_kind("ladang")
 	me.pos = field.pos + Vector2(field.radius + 1.0, 0)
@@ -136,7 +141,7 @@ func _init() -> void:
 		"save rusak jatuh ke backup")
 	var migrated = SaveManager.migrate({"schema_version": 1, "seed": 7})
 	check(int(migrated["schema_version"]) == 2, "migrasi schema v1 ke v2")
-	check(SaveManager.catchup_minutes(1000, 1000 + 86400 * 30) == 720,
+	check(SaveManager.catchup_minutes(1000, 1000 + 86400 * 30) == 1440,
 		"catch-up dibatasi satu hari game")
 
 	# Determinisme seed sama.
@@ -179,6 +184,203 @@ func _init() -> void:
 	check(moved >= 20, "warga tidak macet permanen")
 	check(alive == s30.persons.size(), "desa tidak kolaps, semua hidup")
 	check(starving <= 3, "kebutuhan berputar, tidak semua kelaparan")
+
+	# --- Regresi fix round Fase 1a ---
+	# 1. Migrasi v1 lewat load dari file asli, bukan migrate langsung.
+	var v1_path = "user://test-v1-save.json"
+	var vf = FileAccess.open(v1_path, FileAccess.WRITE)
+	vf.store_string(JSON.stringify({"schema_version": 1, "seed": 99,
+		"day": 7, "minute": 800.0, "player_x": -18.0, "player_z": -3.0,
+		"saved_unix": 12345}))
+	vf.close()
+	var v1_loaded = SaveManager.load_dict(v1_path)
+	check(int(v1_loaded.get("schema_version", 0)) == 2
+		and int(v1_loaded.get("seed", 0)) == 99,
+		"save v1 termigrasi lewat load file")
+	var v1_state = SimState.restore(v1_loaded, occupied())
+	check(v1_state.persons.size() == 25 and v1_state.day == 7
+		and absf(v1_state.minute_of_day - 800.0) < 0.1
+		and v1_state.player().pos.distance_to(Vector2(-18, -3)) < 0.1,
+		"restore v1 membuat person dan menimpa keadaan lama")
+	# 1b. File utama rusak tidak menimpa backup bagus saat save.
+	var bak_path = "user://test-backup-save.json"
+	SaveManager.save(state, bak_path)
+	SaveManager.save(state, bak_path)
+	var cf = FileAccess.open(bak_path, FileAccess.WRITE)
+	cf.store_string("{rusak total")
+	cf.close()
+	SaveManager.save(state, bak_path)
+	var cf2 = FileAccess.open(bak_path, FileAccess.WRITE)
+	cf2.store_string("{rusak lagi")
+	cf2.close()
+	var bak_loaded = SaveManager.load_dict(bak_path)
+	check(int(bak_loaded.get("seed", 0)) == 424242,
+		"backup bagus tidak tertimpa file utama rusak")
+	# 2. RNG state string, urutan acak sesudah muat identik.
+	var rng_state = SimState.create(occupied(), 31337)
+	for i in 50:
+		rng_state.rng.randi()
+	var rng_path = "user://test-rng-save.json"
+	SaveManager.save(rng_state, rng_path)
+	var expected: Array = []
+	for i in 20:
+		expected.append(rng_state.rng.randi())
+	var rng_restored = SimState.from_dict(SaveManager.load_dict(rng_path))
+	var got: Array = []
+	for i in 20:
+		got.append(rng_restored.rng.randi())
+	check(expected == got, "RNG state 64 bit utuh lewat JSON string")
+	# 3. Spam bantu kuil tidak jadi mesin makanan.
+	var spam = SimState.create(occupied(), 555)
+	var spam_engine = SimEngine.new(spam)
+	var temple = spam.world.find_kind("kuil", "A")
+	spam.player().pos = temple.pos + Vector2(temple.radius + 1.0, 0)
+	spam.player().food = 0
+	spam.player().fatigue = 0.0
+	var tick_before = spam.tick_count
+	for i in 50:
+		spam_engine.do_action("bantu")
+	check(spam.player().food <= 1,
+		"spam 50x bantu kuil makanan terbatas cooldown")
+	check(spam.tick_count > tick_before, "kata kerja memajukan waktu sim")
+	# 10. Beri dan ambil kayu, arah dipilih pemain.
+	var trader = spam.persons[1]
+	spam.player().pos = trader.pos + Vector2(1.0, 0)
+	spam.player().wood = 2
+	trader.wood = 0
+	spam_engine.do_action("beri-kayu")
+	check(spam.player().wood == 1 and trader.wood == 1, "beri kayu arah benar")
+	spam_engine.do_action("ambil-kayu")
+	check(spam.player().wood == 2 and trader.wood == 0, "ambil kayu arah benar")
+	# 6. Kecepatan warga masuk akal per tick.
+	var walker = SimState.create(occupied(), 606)
+	var walker_engine = SimEngine.new(walker)
+	walker.minute_of_day = 600.0
+	var w = walker.persons[1]
+	w.pos = Geo.VILLAGE_A
+	w.path.clear()
+	var w_start = w.pos
+	for i in 10:
+		walker_engine.tick()
+	check(w.pos.distance_to(w_start) > 2.0,
+		"warga bergerak lebih dari 2 unit per 10 tick")
+	# Minor: target kerja sepekerjaan tidak menumpuk, tidur dekat rumah.
+	var sched = SimState.create(occupied(), 707)
+	var sched_engine = SimEngine.new(sched)
+	sched.minute_of_day = 600.0
+	var farmers: Array = []
+	for person in sched.persons:
+		if person.job == "petani" and person.village == "A":
+			farmers.append(person)
+	var t1 = sched_engine._schedule_target(farmers[0])
+	var t2 = sched_engine._schedule_target(farmers[1])
+	check(t1.distance_to(t2) > 0.5, "petani tidak menumpuk satu titik")
+	sched.minute_of_day = 1380.0
+	var sleeper = sched.persons[1]
+	var sleep_target = sched_engine._schedule_target(sleeper)
+	var home = sched.building_by_id(sleeper.home_building_id)
+	check(home != null
+		and sleep_target.distance_to(home.pos) < home.radius + 3.5,
+		"warga tidur dekat rumahnya sendiri")
+	# Minor: pathfinding menghindari air, titik akhir tidak solid.
+	var nav_path = sched_engine.nav.find_path(Geo.VILLAGE_A,
+		Vector2(0, 54))
+	var path_dry = true
+	for point in nav_path:
+		if sched.world.height_at(point.x, point.y) < 0.35:
+			path_dry = false
+	check(path_dry and not sched_engine.nav.is_solid_at(nav_path[-1]),
+		"path menghindari air dan berhenti di sel bebas")
+	# 7. Mutasi heightfield tersimpan, record cocok id dan jenis.
+	var world_state = SimState.create(occupied(), 808)
+	world_state.world.mutate_height(0, 0, 2.25)
+	var kinds: Array = []
+	for rec_b in world_state.world.buildings:
+		kinds.append(rec_b.kind)
+	check(kinds.has("pohon") and kinds.has("batu"),
+		"pohon dan batu besar jadi record")
+	var world_path = "user://test-world-save.json"
+	SaveManager.save(world_state, world_path)
+	var world_loaded = SaveManager.load_dict(world_path)
+	check(absf(SimState.from_dict(world_loaded).world.height_at(0, 0)
+		- world_state.world.height_at(0, 0)) < 0.05,
+		"mutasi heightfield awet di save")
+	var tampered = world_loaded.duplicate(true)
+	var recs: Array = tampered["buildings"]
+	recs.reverse()
+	for rec in recs:
+		if String(rec["kind"]) == "rumah":
+			rec["owner"] = 12345
+			break
+	for rec in recs:
+		if String(rec["kind"]) == "kuil":
+			rec["kind"] = "bengkel"
+			rec["owner"] = 54321
+			break
+	var restored_world = SimState.restore(tampered, occupied())
+	var owner_ok = false
+	var tamper_rejected = true
+	for rec_b in restored_world.world.buildings:
+		if rec_b.owner_person_id == 12345:
+			owner_ok = true
+		if rec_b.owner_person_id == 54321:
+			tamper_rejected = false
+	check(owner_ok and tamper_rejected,
+		"record save cocok berdasarkan id dan jenis, bukan jumlah")
+	# 8. Catch-up tidak menghukum pemain, tersimpan, tidak berulang.
+	var cu = SimState.create(occupied(), 909)
+	var cu_engine = SimEngine.new(cu)
+	cu.player().hunger = 40.0
+	cu.player().fatigue = 30.0
+	var cu_path = "user://test-catchup-save.json"
+	var applied = SaveManager.apply_catchup(cu, cu_engine, 1000,
+		1000 + 86400, cu_path)
+	check(applied == 1440 and cu.player().hunger == 40.0
+		and cu.player().fatigue == 30.0,
+		"catch-up satu hari tanpa menghukum badan pemain")
+	var cu_saved = SaveManager.load_dict(cu_path)
+	check(SaveManager.catchup_minutes(int(cu_saved["saved_unix"]),
+		int(Time.get_unix_time_from_system())) == 0,
+		"catch-up tersimpan segera, tidak berulang")
+	# 9. Kepercayaan kuil berakibat, bengkel per desa, makhluk sinkron.
+	var powers = SimState.create(occupied(), 1111)
+	var powers_engine = SimEngine.new(powers)
+	powers.temple_trust = 90.0
+	powers.field_food = 0.0
+	var hungry = powers.persons[1]
+	hungry.hunger = 90.0
+	hungry.food = 0
+	powers.minute_of_day = 600.0
+	powers_engine._update_needs(hungry, 6.0)
+	check(hungry.hunger < 90.0 and powers.temple_trust < 90.0,
+		"dapur kuil memberi makan saat kepercayaan tinggi")
+	powers.coal_by_village["A"] = 0.0
+	powers.coal_by_village["B"] = 5.0
+	powers.minute_of_day = 659.0
+	powers_engine.tick()
+	check(not bool(powers.workshop_by_village["A"])
+		and bool(powers.workshop_by_village["B"]),
+		"status bengkel per desa terpisah")
+	var coal_b_before = float(powers.coal_by_village["B"])
+	powers_engine._new_day()
+	check(float(powers.coal_by_village["B"]) > coal_b_before,
+		"aliran batu bara masuk tiap pagi")
+	check(absf(CreatureScript.angle_at_minute(540.0)
+		- CreatureScript.FIELD_ANGLE) < 0.001,
+		"makhluk visual di arah ladang jam 09.00 sama dengan sim")
+	# Minor: tidur siang tidak 23 jam, lapar lebih lambat saat tidur.
+	var nap_state = SimState.create(occupied(), 1212)
+	var nap_engine = SimEngine.new(nap_state)
+	var nap_house = nap_state.world.find_kind("rumah", "A")
+	nap_state.player().pos = nap_house.pos + Vector2(nap_house.radius + 1.0, 0)
+	nap_state.minute_of_day = 420.0
+	nap_state.player().hunger = 20.0
+	var nap_tick = nap_state.tick_count
+	nap_engine.do_action("tidur")
+	check(nap_state.tick_count - nap_tick <= 180,
+		"tidur siang dibatasi, tidak 23 jam")
+	check(nap_state.player().hunger < 20.0 + 120.0 * 0.05,
+		"lapar naik lebih lambat saat tidur")
 
 	print("RESULT: %d PASS, %d FAIL" % [passes, failures])
 	quit(1 if failures > 0 else 0)

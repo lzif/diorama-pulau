@@ -12,6 +12,11 @@ const HudScript = preload("res://scripts/hud.gd")
 const SimState = preload("res://scripts/sim/sim_state.gd")
 const SimEngine = preload("res://scripts/sim/sim_engine.gd")
 const SaveManager = preload("res://scripts/sim/save_manager.gd")
+const WorldData = preload("res://scripts/sim/world_data.gd")
+
+## Satu tick sim = 1 menit game, dipanggil tiap 0,5 detik nyata.
+## Hari game 1440 menit = 720 detik = 12 menit nyata, sesuai plan.
+const SIM_TICK_SECONDS := 0.5
 
 var _player: CharacterBody3D
 var _camera_rig: Node3D
@@ -31,6 +36,9 @@ var _engine: RefCounted
 var _tick_acc := 0.0
 var _save_acc := 0.0
 var _message_until := 0.0
+var _saved: Dictionary = {}
+var _world_data: RefCounted
+var _creature: Node3D
 
 const TIME_PRESETS := {
 	"pagi": {
@@ -65,7 +73,13 @@ const TIME_PRESETS := {
 
 func _ready() -> void:
 	_build_environment()
+	# Save dimuat sebelum dunia digambar supaya mutasi heightfield
+	# dari save adalah yang tergambar, bukan terrain dasar.
+	_saved = SaveManager.load_dict()
+	_world_data = WorldData.new()
+	_world_data.apply_height_deltas(_saved.get("height_deltas", {}))
 	var builder := WorldBuilder.new()
+	builder.world_data = _world_data
 	add_child(builder)
 	_world = builder.build()
 	_init_sim()
@@ -73,17 +87,20 @@ func _ready() -> void:
 	_player = PlayerScript.new()
 	var me = _sim.player()
 	var spawn = Vector3(me.pos.x, 0, me.pos.y)
-	spawn.y = Geo.height_at(spawn.x, spawn.z) + 0.4
+	spawn.y = _world_data.height_at(spawn.x, spawn.z) + 0.4
 	_player.position = spawn
 	add_child(_player)
 
 	_spawn_npcs()
-	var creature := CreatureScript.new()
-	add_child(creature)
+	_creature = CreatureScript.new()
+	_creature.world_data = _world_data
+	_creature.sim_minute = _sim.minute_of_day
+	add_child(_creature)
 
 	_camera_rig = CameraRigScript.new()
 	_camera_rig.target_node = _player
 	_camera_rig.roofs = _world["roofs"]
+	_camera_rig.world_data = _world_data
 	add_child(_camera_rig)
 
 	_hud = HudScript.new()
@@ -117,7 +134,7 @@ func _setup_screenshot_mode() -> void:
 				_apply_time()
 	if _shot_mode == "karakter":
 		_player.position = Vector3(Geo.VILLAGE_A.x + 1.5,
-			Geo.height_at(Geo.VILLAGE_A.x + 1.5, Geo.VILLAGE_A.y + 6.5) + 0.4,
+			_world_data.height_at(Geo.VILLAGE_A.x + 1.5, Geo.VILLAGE_A.y + 6.5) + 0.4,
 			Geo.VILLAGE_A.y + 6.5)
 		_camera_rig.yaw = 2.65
 		_camera_rig.zoom_t = 1.0
@@ -161,22 +178,15 @@ func _build_environment() -> void:
 
 
 func _init_sim() -> void:
-	var saved := SaveManager.load_dict()
-	if saved.is_empty() or saved.get("persons", []).is_empty():
-		_sim = SimState.create(_world["occupied"])
-	else:
-		_sim = SimState.from_dict(saved)
-		# Bangunan view tetap sumber posisi, record save membawa pemilik.
-		var fresh = SimState.create(_world["occupied"], _sim.seed_value)
-		if _sim.world.buildings.size() != fresh.world.buildings.size():
-			_sim.world.buildings = fresh.world.buildings
+	# Restore mencocokkan record save ke footprint berdasarkan id dan
+	# jenis, dan menangani save v1 tanpa person.
+	_sim = SimState.restore(_saved, _world["occupied"], _world_data)
 	_engine = SimEngine.new(_sim)
-	var catchup := SaveManager.catchup_minutes(
-		int(saved.get("saved_unix", 0)), int(Time.get_unix_time_from_system()))
-	for i in catchup:
-		_engine.tick()
-	if catchup > 0:
-		_sim.emit("catchup", "Desa jalan %d menit selama kamu pergi." % catchup)
+	# Catch-up maksimal satu hari game, badan pemain tidak dihukum,
+	# dan disimpan segera supaya tidak berulang saat dibuka lagi.
+	SaveManager.apply_catchup(_sim, _engine,
+		int(_saved.get("saved_unix", 0)),
+		int(Time.get_unix_time_from_system()))
 
 
 func _spawn_npcs() -> void:
@@ -184,6 +194,7 @@ func _spawn_npcs() -> void:
 		if p.person_id == _sim.player_person_id:
 			continue
 		var npc := NpcScript.new()
+		npc.world_data = _world_data
 		add_child(npc)
 		npc.bind_person(p, 1000 + p.person_id * 37)
 
@@ -213,9 +224,11 @@ func _process(delta: float) -> void:
 		var c := crystal as Node3D
 		c.rotation.y += delta * 0.9
 		c.position.y = 3.1 + sin(_elapsed * 1.7 + c.global_position.x) * 0.16
-	for gear in _world.get("gears", []):
-		if _sim.workshop_running:
-			(gear as Node3D).rotation.z += delta * 0.85
+	for entry in _world.get("gears", []):
+		if bool(_sim.workshop_by_village.get(entry["village"], false)):
+			(entry["node"] as Node3D).rotation.z += delta * 0.85
+	if _creature != null:
+		_creature.sim_minute = _sim.minute_of_day
 	# Transisi waktu halus.
 	var w := clampf(delta * 2.4, 0.0, 1.0)
 	for key in _time_target.keys():
@@ -260,8 +273,8 @@ func _tick_sim(delta: float) -> void:
 	var me = _sim.player()
 	me.pos = Vector2(_player.global_position.x, _player.global_position.z)
 	_tick_acc += delta
-	while _tick_acc >= 1.0:
-		_tick_acc -= 1.0
+	while _tick_acc >= SIM_TICK_SECONDS:
+		_tick_acc -= SIM_TICK_SECONDS
 		_engine.tick()
 	_save_acc += delta
 	if _save_acc >= 30.0:
@@ -274,13 +287,16 @@ func _tick_sim(delta: float) -> void:
 	var bed = _sim.world.nearest(me.pos, ["rumah", "kuil"], 6.5)
 	_hud.set_status("%s  Lapar %.0f  Lelah %.0f  Badan %.0f  Makanan %d Kayu %d" % [
 		_sim.clock_text(), me.hunger, me.fatigue, me.health, me.food, me.wood])
-	_hud.set_context("Dekat: %s (%s, %s)%s  Kuil percaya %.0f  Batu bara %.0f%s" % [
+	_hud.set_context("Dekat: %s (%s, %s)%s  Kuil percaya %.0f  Batu bara A %.0f%s B %.0f%s" % [
 		near.display_name if near != null else "-",
 		near.job if near != null else "-",
 		near.activity if near != null else "-",
 		"  Bisa tidur di sini" if bed != null else "",
-		_sim.temple_trust, _sim.coal,
-		"" if _sim.workshop_running else "  Bengkel berhenti"])
+		_sim.temple_trust,
+		float(_sim.coal_by_village["A"]),
+		"" if bool(_sim.workshop_by_village["A"]) else " (berhenti)",
+		float(_sim.coal_by_village["B"]),
+		"" if bool(_sim.workshop_by_village["B"]) else " (berhenti)"])
 	_hud.set_fps(Engine.get_frames_per_second())
 	_hud.set_debug_text(_sim.reputation_text(me.person_id) +
 		"\nPangan ladang %.0f  Ketegangan %s" % [

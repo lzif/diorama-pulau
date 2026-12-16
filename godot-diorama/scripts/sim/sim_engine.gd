@@ -39,7 +39,11 @@ func tick() -> void:
 
 func _new_day() -> void:
 	state.field_food = clampf(state.field_food + 20.0, 0.0, 120.0)
-	state.coal = clampf(state.coal + 3.0, 0.0, 40.0)
+	# Gerobak batu bara dari tambang tepi pulau datang tiap pagi ke
+	# kedua desa. Ini aliran masuknya, konsumsi per jam di bawah.
+	for v in ["A", "B"]:
+		state.coal_by_village[v] = clampf(
+			float(state.coal_by_village[v]) + 3.0, 0.0, 40.0)
 	state.temple_trust = clampf(state.temple_trust +
 		(2.0 if state.field_food > 35.0 else -4.0), 0.0, 100.0)
 	if state.field_food < 22.0 and not state.tension_food:
@@ -53,14 +57,18 @@ func _hourly_rules() -> void:
 	var m = int(state.minute_of_day)
 	if m % 60 != 0:
 		return
-	if state.coal > 0.0:
-		state.coal = maxf(0.0, state.coal - 0.35)
-		if not state.workshop_running:
-			state.workshop_running = true
-			state.emit("workshop", "Bengkel jalan lagi, batu bara tersedia.")
-	elif state.workshop_running:
-		state.workshop_running = false
-		state.emit("workshop", "Bengkel berhenti, batu bara habis.")
+	for v in ["A", "B"]:
+		var stock = float(state.coal_by_village[v])
+		if stock > 0.0:
+			state.coal_by_village[v] = maxf(0.0, stock - 0.35)
+			if not bool(state.workshop_by_village[v]):
+				state.workshop_by_village[v] = true
+				state.emit("workshop",
+					"Bengkel desa %s jalan lagi, batu bara tersedia." % v)
+		elif bool(state.workshop_by_village[v]):
+			state.workshop_by_village[v] = false
+			state.emit("workshop",
+				"Bengkel desa %s berhenti, batu bara habis." % v)
 	# Makhluk kuno lewat terjadwal pagi hari, dampak nyata ke ladang.
 	if m == 540 and state.creature_last_day != state.day:
 		state.creature_last_day = state.day
@@ -93,6 +101,12 @@ func _update_needs(p, minutes: float) -> void:
 			state.field_food -= 0.3
 			p.hunger = clampf(p.hunger - 42.0, 0.0, 100.0)
 			p.activity = "makan"
+		elif state.temple_trust >= 60.0:
+			# Kepercayaan kuil tinggi berakibat perilaku: dapur kuil
+			# memberi makan warga lapar, kepercayaan terkikis pelan.
+			state.temple_trust = clampf(state.temple_trust - 0.5, 0.0, 100.0)
+			p.hunger = clampf(p.hunger - 38.0, 0.0, 100.0)
+			p.activity = "makan di kuil"
 	if p.hunger > 96.0:
 		p.health = clampf(p.health - minutes * 0.05, 35.0, 100.0)
 	elif p.health < 100.0 and p.hunger < 70.0:
@@ -101,10 +115,17 @@ func _update_needs(p, minutes: float) -> void:
 	if p.activity == "kerja" and state.rng.randf() < 0.06:
 		if p.job == "petani":
 			state.field_food = clampf(state.field_food + 1.6, 0.0, 120.0)
-		elif p.job == "tukang bengkel" and state.workshop_running:
+		elif p.job == "tukang bengkel" and bool(state.workshop_by_village.get(p.village, false)):
 			p.wood += 1
 		elif p.job == "tukang kayu":
 			p.wood += 1
+
+
+## Offset deterministik per person supaya warga sepekerjaan dan
+## serumah tidak menumpuk di satu titik persis.
+func _person_offset(p, dist: float) -> Vector2:
+	var ang = float(p.person_id) * 2.39996
+	return Vector2(cos(ang), sin(ang)) * (dist + float(p.person_id % 3) * 0.7)
 
 
 func _schedule_target(p) -> Vector2:
@@ -113,10 +134,12 @@ func _schedule_target(p) -> Vector2:
 	if hour >= 21.5 or hour < 5.5:
 		p.activity = "tidur"
 		var home = state.building_by_id(p.home_building_id)
-		return home.pos + Vector2(3.6, 0.0) if home != null else center
+		# Tidur di dekat rumahnya sendiri, sisi berbeda per orang.
+		return home.pos + _person_offset(p, home.radius + 0.9) \
+			if home != null else center + _person_offset(p, 3.0)
 	if hour < 7.0:
 		p.activity = "sarapan"
-		return center + Vector2(3.0, 1.0)
+		return center + Vector2(3.0, 1.0) + _person_offset(p, 1.2)
 	if hour < 12.0 or (hour >= 13.0 and hour < 17.0):
 		p.activity = "kerja"
 		var kind = "ladang" if p.job == "petani" or p.job == "penggembala" else \
@@ -125,14 +148,20 @@ func _schedule_target(p) -> Vector2:
 			"pasar" if p.job == "pedagang" else "sumur"
 		var b = state.world.nearest(center, [kind], 80.0)
 		if b != null:
-			return b.pos + Vector2(b.radius + 1.6, 0.0)
-		return center
+			return b.pos + _person_offset(p, b.radius + 1.6)
+		return center + _person_offset(p, 3.0)
 	if hour < 13.0:
 		p.activity = "makan siang"
-		return center + Vector2(-3.0, -1.0)
+		return center + Vector2(-3.0, -1.0) + _person_offset(p, 1.2)
 	p.activity = "kumpul"
-	return center + Vector2(state.rng.randf_range(-4, 4),
-		state.rng.randf_range(-3, 3))
+	# Kepercayaan kuil tinggi menarik warga loyal berkumpul di kuil
+	# sore hari, bukan cuma angka di HUD.
+	if state.temple_trust >= 70.0 and p.loyalty > 0.55:
+		var temple = state.world.nearest(center, ["kuil"], 80.0)
+		if temple != null:
+			p.activity = "kumpul di kuil"
+			return temple.pos + _person_offset(p, temple.radius + 1.8)
+	return center + _person_offset(p, 3.2)
 
 
 func _move_person(p) -> void:
@@ -146,7 +175,8 @@ func _move_person(p) -> void:
 		return
 	var next: Vector2 = p.path[0]
 	var to = next - p.pos
-	var speed = 0.055 if not p.coarse else 0.04
+	var speed = (0.78 + float(p.person_id % 5) * 0.055) \
+		if not p.coarse else 0.62
 	if to.length() < 0.25:
 		p.path.pop_front()
 	else:
@@ -155,7 +185,11 @@ func _move_person(p) -> void:
 
 func _player_needs() -> void:
 	var p = state.player()
-	if p == null or not p.alive:
+	if p == null or not p.alive or state.catchup_mode:
+		return
+	if state.player_sleeping:
+		p.hunger = clampf(p.hunger + 0.03, 0.0, 100.0)
+		p.fatigue = clampf(p.fatigue - 0.22, 0.0, 100.0)
 		return
 	p.hunger = clampf(p.hunger + 0.10, 0.0, 100.0)
 	p.fatigue = clampf(p.fatigue + 0.07, 0.0, 100.0)
@@ -176,6 +210,32 @@ func nearest_person(pos: Vector2, max_dist: float) -> RefCounted:
 	return best
 
 
+## Biaya waktu kata kerja dalam menit game. Aksi memajukan waktu,
+## jadi spam klik tidak gratis dan dunia ikut bergerak.
+const ACTION_MINUTES = {
+	"bicara": 5, "beri-makanan": 3, "ambil-makanan": 3,
+	"beri-kayu": 3, "ambil-kayu": 3, "bantu": 45, "makan": 10,
+	"pukul": 2, "kuasa": 15,
+}
+
+
+func _advance(minutes: int) -> void:
+	for i in minutes:
+		tick()
+
+
+## True kalau aksi ke target ini masih cooldown. Sekalian memasang
+## cooldown baru kalau boleh jalan.
+func _cooldown_blocked(action: String, target_key: String,
+		cooldown_minutes: int) -> bool:
+	var key = action + ":" + target_key
+	var ready_at = int(state.action_cooldowns.get(key, -1))
+	if state.tick_count < ready_at:
+		return true
+	state.action_cooldowns[key] = state.tick_count + cooldown_minutes
+	return false
+
+
 ## Kata kerja pemain. Mengembalikan pesan hasil untuk HUD.
 func do_action(action: String) -> String:
 	var me = state.player()
@@ -184,6 +244,7 @@ func do_action(action: String) -> String:
 	if not me.alive:
 		return "Badanmu tumbang. Pakai debug untuk bangunkan."
 	var near = nearest_person(me.pos, 4.2)
+	var msg = ""
 	match action:
 		"bicara":
 			if near == null:
@@ -193,72 +254,35 @@ func do_action(action: String) -> String:
 			var extra = ""
 			if state.tension_food:
 				extra = " Lumbung lagi tipis, orang mulai cemas."
-			elif not state.workshop_running:
-				extra = " Bengkel berhenti, batu bara habis."
-			state.add_reputation(near.faction, me.person_id, 0, 0.4, 0.6, 0)
-			return "%s (%s) lagi %s, sekarang %s.%s" % [
+			elif not bool(state.workshop_by_village.get(near.village, false)):
+				extra = " Bengkel desa ini berhenti, batu bara habis."
+			if not _cooldown_blocked(action, str(near.person_id), 30):
+				state.add_reputation(near.faction, me.person_id, 0, 0.4, 0.6, 0)
+			msg = "%s (%s) lagi %s, sekarang %s.%s" % [
 				near.display_name, near.job, near.activity, mood, extra]
-		"beri-ambil":
-			if near == null:
-				return "Dekati warga dulu untuk beri atau ambil barang."
-			if me.food > 0:
-				me.food -= 1
-				near.food += 1
-				near.hunger = clampf(near.hunger - 18.0, 0.0, 100.0)
-				state.add_reputation(near.faction, me.person_id, 0, 1.0, 2.0, -1.0)
-				return "Kamu memberi makanan ke %s." % near.display_name
-			if near.food > 0:
-				near.food -= 1
-				me.food += 1
-				state.add_reputation(near.faction, me.person_id, 1.5, -1.0, -1.5, 2.0)
-				return "Kamu mengambil makanan dari %s. Dia melihatnya." % near.display_name
-			return "%s tidak membawa makanan, kamu juga kosong." % near.display_name
+		"beri-makanan", "ambil-makanan", "beri-kayu", "ambil-kayu":
+			msg = _give_take(action, me, near)
+			if msg.begins_with("Dekati") or msg.contains("tidak membawa") \
+					or msg.contains("kamu kosong") or msg.contains("baru saja"):
+				return msg
 		"bantu":
-			var b = state.world.nearest(me.pos,
-				["ladang", "bengkel", "kuil", "pasar", "sumur"], 7.0)
-			if b == null and near == null:
-				return "Dekati ladang, bengkel, kuil, pasar, atau warga untuk bantu kerja."
-			me.fatigue = clampf(me.fatigue + 9.0, 0.0, 100.0)
-			me.hunger = clampf(me.hunger + 5.0, 0.0, 100.0)
-			if b != null and b.kind == "bengkel":
-				if not state.workshop_running:
-					state.coal += 2.0
-					return "Kamu mengangkut batu bara, bengkel bisa jalan lagi."
-				me.wood += 1
-				return "Kamu bantu di bengkel, dapat kayu dan upah terima kasih."
-			if b != null and b.kind == "kuil":
-				state.temple_trust = clampf(state.temple_trust + 2.0, 0.0, 100.0)
-				state.add_reputation("kuil", me.person_id, 0, 1.5, 1.0, 0)
-				me.food += 1
-				return "Kamu bantu bersih-bersih kuil, diberi makanan."
-			state.field_food = clampf(state.field_food + 2.5, 0.0, 120.0)
-			me.food += 1
-			if near != null:
-				state.add_reputation(near.faction, me.person_id, 0, 1.0, 1.0, -0.5)
-			return "Kamu bantu kerja, desa dapat pangan, kamu dapat makanan."
+			msg = _help_work(me, near)
+			if msg.begins_with("Dekati") or msg.contains("terlalu lelah") \
+					or msg.contains("sudah cukup dibantu"):
+				return msg
 		"makan":
 			if me.food <= 0:
 				return "Tidak ada makanan. Bantu kerja atau minta ke warga."
 			me.food -= 1
 			me.hunger = clampf(me.hunger - 55.0, 0.0, 100.0)
-			return "Kamu makan. Perut jauh lebih tenang."
+			msg = "Kamu makan. Perut jauh lebih tenang."
 		"tidur":
-			var bed = state.world.nearest(me.pos, ["rumah", "kuil"], 6.5)
-			if bed == null:
-				return "Cari rumah atau kuil untuk tidur aman malam ini."
-			var before = state.minute_of_day
-			var target_minute = 360.0
-			var advance = int(target_minute - before)
-			if advance <= 0:
-				advance += 1440
-			for i in advance:
-				tick()
-			me.fatigue = clampf(me.fatigue - 75.0, 0.0, 100.0)
-			me.health = clampf(me.health + 18.0, 0.0, 100.0)
-			return "Kamu tidur sampai pagi. Desa sudah bergerak tanpamu."
+			return _sleep(me)
 		"pukul":
 			if near == null:
 				return "Tidak ada orang cukup dekat."
+			if _cooldown_blocked(action, str(near.person_id), 10):
+				return "%s baru saja kena pukul, warga menahanmu." % near.display_name
 			near.health = clampf(near.health - 12.0, 20.0, 100.0)
 			near.fatigue = clampf(near.fatigue + 8.0, 0.0, 100.0)
 			near.pos += (near.pos - me.pos).normalized() * 1.2
@@ -267,10 +291,125 @@ func do_action(action: String) -> String:
 				4.0 + near.fearfulness * 3.0, -3.0, -4.0, 0)
 			state.emit("hit", "Kamu memukul %s di depan warga." % near.display_name,
 				near.person_id, near.pos)
-			return "Kamu memukul %s. Warga yang melihat mengingat wajahmu." % near.display_name
+			msg = "Kamu memukul %s. Warga yang melihat mengingat wajahmu." % near.display_name
 		"kuasa":
-			return _weather_power(me)
-	return ""
+			if me.fatigue >= 95.0:
+				return "Badanmu terlalu lelah untuk memanggil kuasa."
+			if _cooldown_blocked(action, "langit", 180):
+				return "Langit baru saja menjawab, tunggu beberapa jam."
+			msg = _weather_power(me)
+		_:
+			return ""
+	_advance(int(ACTION_MINUTES.get(action, 0)))
+	return msg
+
+
+func _give_take(action: String, me, near) -> String:
+	if near == null:
+		return "Dekati warga dulu untuk beri atau ambil barang."
+	var item = "makanan" if action.ends_with("makanan") else "kayu"
+	var giving = action.begins_with("beri")
+	if giving and ((item == "makanan" and me.food <= 0)
+			or (item == "kayu" and me.wood <= 0)):
+		return "Kamu kosong, tidak ada %s untuk diberi." % item
+	if not giving and ((item == "makanan" and near.food <= 0)
+			or (item == "kayu" and near.wood <= 0)):
+		return "%s tidak membawa %s." % [near.display_name, item]
+	if _cooldown_blocked(action, str(near.person_id), 60):
+		return "%s baru saja bertukar barang denganmu, tunggu sejam." % near.display_name
+	if item == "makanan":
+		if giving:
+			me.food -= 1
+			near.food += 1
+			near.hunger = clampf(near.hunger - 18.0, 0.0, 100.0)
+		else:
+			near.food -= 1
+			me.food += 1
+	else:
+		if giving:
+			me.wood -= 1
+			near.wood += 1
+		else:
+			near.wood -= 1
+			me.wood += 1
+	if giving:
+		state.add_reputation(near.faction, me.person_id, 0, 1.0, 2.0, -1.0)
+		return "Kamu memberi %s ke %s." % [item, near.display_name]
+	state.add_reputation(near.faction, me.person_id, 1.5, -1.0, -1.5, 2.0)
+	return "Kamu mengambil %s dari %s. Dia melihatnya." % [item, near.display_name]
+
+
+func _help_work(me, near) -> String:
+	var b = state.world.nearest(me.pos,
+		["ladang", "bengkel", "kuil", "pasar", "sumur"], 7.0)
+	if b == null and near == null:
+		return "Dekati ladang, bengkel, kuil, pasar, atau warga untuk bantu kerja."
+	if me.fatigue >= 92.0:
+		return "Badanmu terlalu lelah untuk kerja, tidur dulu."
+	var target_key = str(b.building_id) if b != null else "warga" + str(near.person_id)
+	if _cooldown_blocked("bantu", target_key, 240):
+		return "Tempat ini sudah cukup dibantu untuk sekarang, kembali nanti."
+	me.fatigue = clampf(me.fatigue + 9.0, 0.0, 100.0)
+	me.hunger = clampf(me.hunger + 5.0, 0.0, 100.0)
+	if b != null and b.kind == "bengkel":
+		if not bool(state.workshop_by_village.get(b.village, false)):
+			state.coal_by_village[b.village] = clampf(
+				float(state.coal_by_village[b.village]) + 2.0, 0.0, 40.0)
+			return "Kamu mengangkut batu bara, bengkel desa %s bisa jalan lagi." % b.village
+		if float(state.coal_by_village[b.village]) < 0.5:
+			return "Bengkel kehabisan batu bara, kerja tidak menghasilkan apa-apa."
+		state.coal_by_village[b.village] = float(state.coal_by_village[b.village]) - 0.5
+		me.wood += 1
+		return "Kamu bantu di bengkel, dapat kayu hasil olahan."
+	if b != null and b.kind == "kuil":
+		state.temple_trust = clampf(state.temple_trust + 2.0, 0.0, 100.0)
+		state.add_reputation("kuil", me.person_id, 0, 1.5, 1.0, 0)
+		# Makanan dari kuil hanya kalau lumbung surplus, dan tidak
+		# selalu. Bantu kuil bukan mesin makanan.
+		if state.field_food > 40.0 and state.rng.randf() < 0.5:
+			state.field_food -= 1.0
+			me.food += 1
+			return "Kamu bantu bersih-bersih kuil, diberi makanan dari surplus."
+		return "Kamu bantu bersih-bersih kuil. Kepercayaan warga naik, perut tetap urusanmu."
+	# Ladang, pasar, sumur, atau bantu warga langsung. Hasil dibatasi
+	# kebutuhan desa: lumbung penuh tidak butuh panen tambahan, dan
+	# upah makanan hanya dari surplus.
+	var gained = 0.0
+	if state.field_food < 90.0:
+		gained = minf(2.5, 90.0 - state.field_food)
+		state.field_food += gained
+	if near != null:
+		state.add_reputation(near.faction, me.person_id, 0, 1.0, 1.0, -0.5)
+	if state.field_food > 25.0:
+		state.field_food -= 1.0
+		me.food += 1
+		return "Kamu bantu kerja, desa dapat pangan, kamu dapat makanan."
+	return "Kamu bantu kerja, desa dapat pangan. Lumbung tipis, tidak ada upah makanan."
+
+
+func _sleep(me) -> String:
+	var bed = state.world.nearest(me.pos, ["rumah", "kuil"], 6.5)
+	if bed == null:
+		return "Cari rumah atau kuil untuk tidur aman malam ini."
+	var minute = state.minute_of_day
+	var advance: int
+	var nap = false
+	if minute >= 360.0 and minute < 1020.0:
+		# Siang hari hanya tidur siang singkat, tidak bisa 23 jam.
+		advance = 120
+		nap = true
+	else:
+		advance = int(360.0 - minute)
+		if advance <= 0:
+			advance += 1440
+		advance = mini(advance, 600)
+	state.player_sleeping = true
+	_advance(advance)
+	state.player_sleeping = false
+	me.fatigue = clampf(me.fatigue - (35.0 if nap else 75.0), 0.0, 100.0)
+	me.health = clampf(me.health + (6.0 if nap else 18.0), 0.0, 100.0)
+	return "Kamu tidur siang dua jam." if nap \
+		else "Kamu tidur sampai pagi. Desa sudah bergerak tanpamu."
 
 
 func _weather_power(me) -> String:

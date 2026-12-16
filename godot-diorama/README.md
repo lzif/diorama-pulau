@@ -144,3 +144,47 @@ hidup kasar. Total 25 person termasuk pemain.
   tetap lulus, joystick floating dan layout 0 overlap tidak regresi.
 - Belum terbukti di HP fisik: FPS, sentuhan kata kerja, rasa hidup
   desa. Itu uji pemilik sesi 10 menit.
+
+## Fix round Fase 1a (post-implement review)
+
+- Save: migrasi v1 benar-benar jalan lewat load file, file utama
+  rusak tidak menimpa backup bagus, RNG state 64 bit disimpan
+  sebagai string supaya utuh lewat JSON.
+- Kata kerja punya biaya waktu dan cooldown per target, hasil kerja
+  dibatasi kebutuhan dan surplus desa, bantu kuil tidak selalu
+  memberi makanan. Beri dan ambil terpisah, barang makanan atau
+  kayu dipilih pemain.
+- Debug panel pindah kanan atas dan areanya dikecualikan dari zona
+  joystick. Tombol Pagi Senja Malam hanya di debug panel. Tick sim
+  0,5 detik nyata, hari game 12 menit nyata sesuai plan.
+- Warga bergerak 1,6 sampai 2,0 unit per detik nyata, animasi kaki
+  sebanding kecepatan gerak.
+- Heightfield data dunia jadi sumber kebenaran view, sim, kamera,
+  spawn, dan navigasi. Mutasi tersimpan sebagai delta sparse di
+  save. Pohon dan batu besar jadi record, record save dicocokkan
+  berdasarkan id dan jenis. Layout sekarang 204 footprint 0 overlap.
+- Catch-up maksimal satu hari game, badan pemain tidak dihukum
+  selama catch-up, dan hasil catch-up disimpan segera.
+- Tiga kuasa kecil menyentuh warga: dapur kuil memberi makan saat
+  kepercayaan tinggi dan warga loyal berkumpul di kuil, makhluk
+  visual melewati arah ladang jam 09.00 sama dengan dampak sim,
+  batu bara dan status bengkel per desa dengan aliran masuk pagi.
+- Tidur siang dibatasi dua jam, lapar lebih lambat saat tidur,
+  warga tidur dekat rumahnya sendiri, target kerja tidak menumpuk,
+  pathfinding menghindari air dan berhenti di sel bebas.
+- Uji: test_sim 54 PASS termasuk simulasi 30 hari, test_input semua
+  lulus, headless run nol error, screenshot v1.3 dilihat sendiri.
+  APK per fase tidak lagi diexport atas perintah pemilik, satu APK
+  final di akhir semua fase.
+
+### Named limit saat ini
+
+- Animasi prosedural sederhana. Pemicu: uji HP terasa kaku.
+  Dampak: kosmetik saja.
+- Dialog konteks satu baris, belum ada pilihan bicara. Pemicu:
+  Fase 2 reputasi dan rumor. Dampak: bicara masih informatif.
+- Desa B hidup kasar. Pemicu: Fase 2. Dampak: interaksi dalam
+  difokuskan desa A dulu.
+- Mutasi terrain belum punya kata kerja pemain. Pemicu: Fase 5.
+  Dampak: heightfield dan simpan delta sudah siap, view bisa
+  digambar ulang lewat refresh_terrain.

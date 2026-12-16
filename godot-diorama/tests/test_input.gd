@@ -6,6 +6,8 @@ extends SceneTree
 const HudScript = preload("res://scripts/hud.gd")
 const PlayerScript = preload("res://scripts/player.gd")
 const WorldBuilder = preload("res://scripts/world_builder.gd")
+const NpcScript = preload("res://scripts/npc.gd")
+const MainScript = preload("res://scripts/main.gd")
 
 var _failures := 0
 
@@ -26,6 +28,7 @@ func _run() -> void:
 	await process_frame
 	_test_joystick_vectors()
 	_test_movement_directions()
+	_test_anim_sync_and_tick_rate()
 	await _test_floating_origin()
 	_test_layout()
 	if _failures == 0:
@@ -103,7 +106,44 @@ func _test_floating_origin() -> void:
 		not HudScript.is_joystick_zone(Vector2(1100, 660), size))
 	_check("zona orbit kanan bukan joystick",
 		not HudScript.is_joystick_zone(Vector2(1000, 300), size))
+	# Debug di kanan atas dan areanya dikecualikan dari joystick.
+	var excluded = [Rect2(20, 420, 340, 280)]
+	_check("area panel dikecualikan dari zona joystick",
+		not HudScript.is_joystick_zone(Vector2(100, 520), size, excluded))
+	_check("tombol debug di kanan atas",
+		hud._debug_btn.get_global_rect().position.x > size.x * 0.7
+		and hud._debug_btn.get_global_rect().position.y < 80.0,
+		str(hud._debug_btn.get_global_rect()))
+	# Tombol waktu hanya di dalam debug panel, bukan build main.
+	var time_buttons := 0
+	var time_in_debug := 0
+	var stack: Array = [hud]
+	while not stack.is_empty():
+		var node = stack.pop_back()
+		if node is Button and String(node.text).begins_with("Pagi"):
+			time_buttons += 1
+			var anc = node.get_parent()
+			while anc != null:
+				if anc == hud._debug_panel:
+					time_in_debug += 1
+					break
+				anc = anc.get_parent()
+		for child in node.get_children():
+			stack.append(child)
+	_check("tombol Pagi hanya di debug panel",
+		time_buttons == 1 and time_in_debug == 1,
+		str(time_buttons) + "/" + str(time_in_debug))
 	hud.queue_free()
+
+
+func _test_anim_sync_and_tick_rate() -> void:
+	_check("animasi kaki sebanding kecepatan",
+		NpcScript.walk_phase_rate(2.0) > NpcScript.walk_phase_rate(1.0)
+		and NpcScript.walk_amplitude(2.0) > NpcScript.walk_amplitude(0.5)
+		and NpcScript.walk_amplitude(0.0) == 0.0)
+	_check("hari game 12 menit nyata",
+		absf(1440.0 * MainScript.SIM_TICK_SECONDS - 720.0) < 0.001,
+		str(MainScript.SIM_TICK_SECONDS))
 
 
 func _test_layout() -> void:
@@ -122,4 +162,18 @@ func _test_layout() -> void:
 					" jarak ", snappedf(d, 0.1))
 	_check("layout footprint tanpa overlap", overlaps == 0,
 		str(builder.occupied.size()) + " footprint, " + str(overlaps) + " overlap")
+	var labels := ""
+	for entry in builder.occupied:
+		labels += String(entry["name"]) + " "
+	_check("pohon dan batu terdaftar footprint",
+		labels.contains("pohon") and labels.contains("batu"),
+		str(builder.occupied.size()) + " footprint")
+	var ground_before = builder._ground_y(0.0, 0.0)
+	builder.world_data.mutate_height(0.0, 0.0, 1.75)
+	_check("view membaca heightfield data dunia",
+		builder._ground_y(0.0, 0.0) > ground_before + 1.0,
+		str(builder._ground_y(0.0, 0.0)))
+	builder.refresh_terrain()
+	_check("terrain digambar ulang dari heightfield",
+		builder._terrain_mi != null)
 	builder.queue_free()

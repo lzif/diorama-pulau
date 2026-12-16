@@ -6,12 +6,22 @@ const Geo = preload("res://scripts/geo.gd")
 
 var _angle := 2.4
 var _legs: Array[Node3D] = []
+## Heightfield data dunia dan menit sim, jadwal visual disamakan
+## dengan dampak sim: makhluk melewati arah ladang desa A jam 09.00.
+var world_data: RefCounted = null
+var sim_minute := 420.0
+const FIELD_ANGLE := 2.793  # arah ladang A (-33, 12) dari pusat
 var _head: Node3D
 var _body: Node3D
 var _phase := 0.0
 
 const RADIUS := 47.0
-const ANGULAR_SPEED := 0.016
+
+
+## Sudut makhluk pada menit sim tertentu. Satu putaran per hari
+## game, jam 09.00 tepat di arah ladang saat sim menginjak ladang.
+static func angle_at_minute(minute: float) -> float:
+	return FIELD_ANGLE + (minute - 540.0) / 1440.0 * TAU
 
 
 func _ready() -> void:
@@ -67,7 +77,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	_angle += ANGULAR_SPEED * delta
+	_angle = angle_at_minute(sim_minute)
 	_phase += delta * 1.55
 	_update_transform(delta)
 	var swings := [0.0, PI, PI, 0.0]
@@ -90,7 +100,7 @@ func _update_transform(_delta: float) -> void:
 	var radius := _radius_at(_angle)
 	var x := cos(_angle) * radius
 	var z := sin(_angle) * radius
-	var ground := Geo.height_at(x, z)
+	var ground: float = world_data.height_at(x, z) if world_data != null else Geo.height_at(x, z)
 	global_position = Vector3(x, maxf(ground, -0.4), z)
 	# Menghadap arah jalan mengelilingi pulau.
 	var dir := Vector3(-sin(_angle), 0, cos(_angle))

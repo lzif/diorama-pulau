@@ -230,3 +230,5 @@ Saat lock 16 Des 2026, rekomendasi plan ini diambil sebagai default terkunci, ke
 ## 12. Langkah berikutnya
 
 Plan ini LOCKED 16 Des 2026 23:16 WIB. Uji HP v1.1 tetap bukti keluar Fase 0. Implementasi menunggu kata "implement" terpisah dari Luki, dan mulai dari Fase 1a dengan fondasi teknis bagian 6, bukan dari fitur yang paling seru duluan.
+
+Amandemen pelaksanaan 16 Des 2026 23:33 WIB atas kata Luki: semua fase diimplementasikan sekalian dalam satu rangkaian, tanpa download dan uji HP berulang tiap fase, karena kuota dan waktu. Uji headless dan simulasi 30 hari tiap fase tetap wajib, commit per fase tetap jalan, APK hanya satu di akhir, dan checklist uji HP dikumpulkan jadi satu sesi akhir. Kata kerja sandbox diambil dari rekomendasi plan: bangun dan hancurkan skala kecil yang menyentuh kebutuhan warga, diperluas di Fase 5, spawn bebas dan kuasa dewa penuh jadi named limit. Bumbu NSFW tetap di luar.

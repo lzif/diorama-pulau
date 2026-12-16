@@ -21,6 +21,9 @@ var _context: Label
 var _fps: Label
 var _debug_panel: PanelContainer
 var _debug_text: Label
+var _debug_btn: Button
+var _item := "makanan"
+var _item_btn: Button
 
 const JOY_RADIUS := 62.0
 const JOY_DEADZONE := 0.12
@@ -43,7 +46,11 @@ static func joystick_vector_from(origin: Vector2, pos: Vector2) -> Vector2:
 
 ## Area layar yang memulai joystick: kiri bawah. Di luar itu sentuhan
 ## milik kamera (orbit/cubit) dan tombol HUD di kanan bawah.
-static func is_joystick_zone(pos: Vector2, viewport_size: Vector2) -> bool:
+static func is_joystick_zone(pos: Vector2, viewport_size: Vector2,
+		excluded: Array = []) -> bool:
+	for rect in excluded:
+		if (rect as Rect2).has_point(pos):
+			return false
 	return pos.x < viewport_size.x * 0.42 and pos.y > viewport_size.y * 0.35
 
 
@@ -81,9 +88,8 @@ func _ready() -> void:
 	add_child(row)
 	_add_button(row, "Dewa", func() -> void: camera_preset.emit("dewa"))
 	_add_button(row, "Karakter", func() -> void: camera_preset.emit("karakter"))
-	_add_button(row, "Pagi", func() -> void: time_preset.emit("pagi"))
-	_add_button(row, "Senja", func() -> void: time_preset.emit("senja"))
-	_add_button(row, "Malam", func() -> void: time_preset.emit("malam"))
+	# Tombol Pagi Senja Malam bukan mesin waktu gratis di build main.
+	# Mereka hanya ada di debug panel.
 
 	_build_game_ui()
 	_build_joystick()
@@ -91,7 +97,7 @@ func _ready() -> void:
 	_on_viewport_resized()
 
 
-func _add_button(parent: Container, text: String, action: Callable) -> void:
+func _add_button(parent: Container, text: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.custom_minimum_size = Vector2(96, 52)
@@ -112,6 +118,7 @@ func _add_button(parent: Container, text: String, action: Callable) -> void:
 	button.add_theme_color_override("font_color", Color.WHITE)
 	button.pressed.connect(action)
 	parent.add_child(button)
+	return button
 
 
 func _build_joystick() -> void:
@@ -194,7 +201,7 @@ func _input(event: InputEvent) -> void:
 		var st := event as InputEventScreenTouch
 		if st.pressed:
 			var size := get_viewport().get_visible_rect().size
-			if is_joystick_zone(st.position, size) \
+			if is_joystick_zone(st.position, size, _excluded_rects()) \
 					and begin_joystick(st.index, st.position):
 				get_viewport().set_input_as_handled()
 		elif end_joystick(st.index):
@@ -208,7 +215,7 @@ func _input(event: InputEvent) -> void:
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				var size := get_viewport().get_visible_rect().size
-				if is_joystick_zone(mb.position, size) \
+				if is_joystick_zone(mb.position, size, _excluded_rects()) \
 						and begin_joystick(MOUSE_TOUCH_ID, mb.position):
 					get_viewport().set_input_as_handled()
 			elif end_joystick(MOUSE_TOUCH_ID):
@@ -217,6 +224,17 @@ func _input(event: InputEvent) -> void:
 		var mm := event as InputEventMouseMotion
 		if drag_joystick(MOUSE_TOUCH_ID, mm.position):
 			get_viewport().set_input_as_handled()
+
+
+## Area tombol dan panel debug dikecualikan dari zona joystick,
+## supaya sentuhan di sana tidak dicuri analog.
+func _excluded_rects() -> Array:
+	var out: Array = []
+	if _debug_btn != null:
+		out.append(_debug_btn.get_global_rect())
+	if _debug_panel != null and _debug_panel.visible:
+		out.append(_debug_panel.get_global_rect())
+	return out
 
 
 func _make_label(text: String, size: int, pos: Vector2) -> Label:
@@ -240,29 +258,53 @@ func _build_game_ui() -> void:
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_message.size = Vector2(620, 64)
 	_fps = _make_label("", 16, Vector2(28, 208))
+	var actions_box := VBoxContainer.new()
+	actions_box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	actions_box.offset_left = -640
+	actions_box.offset_top = -196
+	actions_box.offset_right = -18
+	actions_box.offset_bottom = -86
+	actions_box.add_theme_constant_override("separation", 8)
+	add_child(actions_box)
 	var actions := HBoxContainer.new()
-	actions.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	actions.offset_left = -760
-	actions.offset_top = -140
-	actions.offset_right = -18
-	actions.offset_bottom = -86
 	actions.alignment = BoxContainer.ALIGNMENT_END
 	actions.add_theme_constant_override("separation", 8)
-	add_child(actions)
-	for pair in [["Bicara", "bicara"], ["Beri/Ambil", "beri-ambil"],
-			["Bantu", "bantu"], ["Makan", "makan"], ["Tidur", "tidur"],
+	actions_box.add_child(actions)
+	var actions2 := HBoxContainer.new()
+	actions2.alignment = BoxContainer.ALIGNMENT_END
+	actions2.add_theme_constant_override("separation", 8)
+	actions_box.add_child(actions2)
+	_add_button(actions, "Bicara",
+		func() -> void: game_action.emit("bicara"))
+	# Arah dan barang dipilih pemain, bukan ditebak sistem.
+	_item_btn = _add_button(actions, "Barang: Makanan", func() -> void:
+		_item = "kayu" if _item == "makanan" else "makanan"
+		_item_btn.text = "Barang: " + _item.capitalize())
+	_add_button(actions, "Beri",
+		func() -> void: game_action.emit("beri-" + _item))
+	_add_button(actions, "Ambil",
+		func() -> void: game_action.emit("ambil-" + _item))
+	for pair in [["Bantu", "bantu"], ["Makan", "makan"], ["Tidur", "tidur"],
 			["Pukul", "pukul"], ["Kuasa", "kuasa"]]:
-		_add_button(actions, pair[0],
+		_add_button(actions2, pair[0],
 			func(a := String(pair[1])) -> void: game_action.emit(a))
-	var debug_btn := Button.new()
-	debug_btn.text = "Debug"
-	debug_btn.position = Vector2(28, 238)
-	debug_btn.custom_minimum_size = Vector2(92, 44)
-	debug_btn.pressed.connect(func() -> void:
+	# Debug di kanan atas, jauh dari zona joystick kiri bawah.
+	_debug_btn = Button.new()
+	_debug_btn.text = "Debug"
+	_debug_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_debug_btn.offset_left = -118
+	_debug_btn.offset_top = 14
+	_debug_btn.offset_right = -18
+	_debug_btn.offset_bottom = 58
+	_debug_btn.pressed.connect(func() -> void:
 		_debug_panel.visible = not _debug_panel.visible)
-	add_child(debug_btn)
+	add_child(_debug_btn)
 	_debug_panel = PanelContainer.new()
-	_debug_panel.position = Vector2(28, 290)
+	_debug_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_debug_panel.offset_left = -358
+	_debug_panel.offset_top = 66
+	_debug_panel.offset_right = -18
+	_debug_panel.offset_bottom = 430
 	_debug_panel.visible = false
 	add_child(_debug_panel)
 	var box := VBoxContainer.new()
@@ -270,6 +312,13 @@ func _build_game_ui() -> void:
 	_debug_text = Label.new()
 	_debug_text.add_theme_font_size_override("font_size", 15)
 	box.add_child(_debug_text)
+	for pair in [["Pagi (debug)", "pagi"], ["Senja (debug)", "senja"],
+			["Malam (debug)", "malam"]]:
+		var tb := Button.new()
+		tb.text = pair[0]
+		tb.pressed.connect(func(a := String(pair[1])) -> void:
+			time_preset.emit(a))
+		box.add_child(tb)
 	for pair in [["Loncat 1 jam", "loncat"], ["Paksa ketegangan", "tension"],
 			["Bunuh pemain", "kill"], ["Bangunkan", "revive"],
 			["Simpan sekarang", "save"]]:
