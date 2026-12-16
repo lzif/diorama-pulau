@@ -763,5 +763,43 @@ func _init() -> void:
 		s6a30.day, alive6a, float(s6a30.belief_by_village["A"])])
 	check(alive6a >= 25, "30 hari fase 6a desa tidak kolaps")
 
+	# --- Fase 6b: steampunk ---
+	var f6b = SimState.create(occupied(), 20311)
+	var e6b = SimEngine.new(f6b)
+	var me6b = f6b.player()
+	me6b.wood = 40
+	me6b.fatigue = 0.0
+	me6b.pos = Geo.VILLAGE_A + Vector2(0.0, 16.0)
+	e6b.do_action("bangun-mesin")
+	me6b.pos = Geo.VILLAGE_A + Vector2(7.0, 16.0)
+	me6b.fatigue = 0.0
+	e6b.do_action("bangun-tambang")
+	var kinds6b: Array = []
+	for rec_b in f6b.world.buildings:
+		kinds6b.append(rec_b.kind)
+	check(kinds6b.has("mesin") and kinds6b.has("tambang"),
+		"mesin dan tambang jadi record")
+	var coal6_before = float(f6b.coal_by_village["A"])
+	e6b._steam_daily()
+	check(float(f6b.coal_by_village["A"]) != coal6_before
+		or float(f6b.wood_by_village["A"]) > 24.0,
+		"rantai batu bara dan mesin berproduksi")
+	var target6 = f6b.persons[1]
+	target6.pos = me6b.pos + Vector2(1.5, 0)
+	var health6_before = target6.health
+	e6b.do_action("uap")
+	check(target6.health < health6_before, "senjata uap melukai dan mendorong")
+	var s6b30 = SimState.create(occupied(), 20312)
+	var e6b30 = SimEngine.new(s6b30)
+	for i in 30 * 1440:
+		e6b30.tick()
+	var alive6b = 0
+	for person in s6b30.persons:
+		if person.alive:
+			alive6b += 1
+	print("SIM30-6B day=%d alive=%d coalA=%.1f" % [
+		s6b30.day, alive6b, float(s6b30.coal_by_village["A"])])
+	check(alive6b >= 25, "30 hari fase 6b desa tidak kolaps")
+
 	print("RESULT: %d PASS, %d FAIL" % [passes, failures])
 	quit(1 if failures > 0 else 0)

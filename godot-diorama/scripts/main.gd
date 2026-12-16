@@ -356,7 +356,7 @@ func _sync_dynamic_structures() -> void:
 			_builder.hide_structure_at(b.pos)
 			continue
 		if b.kind not in ["pagar", "peti", "pohon-tanam",
-				"rumah-pemain", "alat", "gudang", "menara", "tembok"]:
+				"rumah-pemain", "alat", "gudang", "menara", "tembok", "mesin", "tambang"]:
 			continue
 		seen[b.building_id] = true
 		if b.condition <= 0.0:
@@ -409,6 +409,22 @@ func _sync_dynamic_structures() -> void:
 		elif b.kind == "tembok":
 			Geo.box(node, Vector3(0, 0.8, 0), Vector3(2.6, 1.6, 0.5),
 				Color(0.66, 0.62, 0.56))
+		elif b.kind == "mesin":
+			Geo.box(node, Vector3(0, 0.9, 0), Vector3(2.6, 1.8, 2.0),
+				Color(0.34, 0.36, 0.40))
+			Geo.cyl(node, Vector3(0.8, 2.4, 0), 0.32, 1.6,
+				Color(0.55, 0.40, 0.26), Vector3.ZERO, 10)
+			Geo.cyl(node, Vector3(-0.7, 1.0, 1.05), 0.75, 0.25,
+				Color(0.78, 0.58, 0.28), Vector3(PI / 2, 0, 0), 14)
+		elif b.kind == "tambang":
+			Geo.box(node, Vector3(0, 0.8, 0), Vector3(2.8, 1.6, 0.4),
+				Color(0.30, 0.24, 0.20))
+			Geo.box(node, Vector3(-1.2, 0.9, 0), Vector3(0.3, 1.8, 0.5),
+				Color(0.48, 0.36, 0.24))
+			Geo.box(node, Vector3(1.2, 0.9, 0), Vector3(0.3, 1.8, 0.5),
+				Color(0.48, 0.36, 0.24))
+			Geo.box(node, Vector3(0, 0.35, 1.2), Vector3(1.2, 0.7, 0.9),
+				Color(0.18, 0.18, 0.20))
 		elif b.kind == "alat":
 			Geo.box(node, Vector3(0, 0.45, 0), Vector3(1.3, 0.9, 0.9),
 				Color(0.38, 0.40, 0.44))

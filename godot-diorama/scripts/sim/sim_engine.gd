@@ -62,6 +62,7 @@ func _new_day() -> void:
 	for v in ["A", "B"]:
 		state.coal_by_village[v] = clampf(
 			float(state.coal_by_village[v]) + 3.0, 0.0, 40.0)
+	_steam_daily()
 	_magic_daily()
 	_trade_between_villages()
 	_tension_daily()
@@ -488,7 +489,8 @@ const ACTION_MINUTES = {
 	"pukul": 2, "kuasa": 15, "bangun-pagar": 30, "bangun-peti": 30,
 	"bangun-pohon": 20, "hancurkan": 15, "pompa": 5,
 	"bangun-rumah": 120, "bangun-alat": 60, "luruskan": 10, "mengaku": 15, "tanah-naik": 45, "tanah-turun": 45,
-	"bangun-gudang": 90, "ritual": 60, "sembuh": 30, "ramal": 20, "bangun-menara": 90, "bangun-tembok": 45,
+	"bangun-gudang": 90, "ritual": 60, "bangun-mesin": 120, "bangun-tambang": 120,
+	"uap": 5, "sembuh": 30, "ramal": 20, "bangun-menara": 90, "bangun-tembok": 45,
 }
 
 
@@ -570,7 +572,7 @@ func do_action(action: String) -> String:
 			state.emit("hit", "Kamu memukul %s di depan warga." % near.display_name,
 				near.person_id, near.pos)
 			msg = "Kamu memukul %s. Warga yang melihat mengingat wajahmu." % near.display_name
-		"bangun-pagar", "bangun-peti", "bangun-pohon", "bangun-rumah", "bangun-alat", "bangun-gudang", "bangun-menara", "bangun-tembok":
+		"bangun-pagar", "bangun-peti", "bangun-pohon", "bangun-rumah", "bangun-alat", "bangun-gudang", "bangun-menara", "bangun-tembok", "bangun-mesin", "bangun-tambang":
 			msg = _build_structure(action, me)
 			if msg.begins_with("Butuh") or msg.begins_with("Terlalu") \
 					or msg.begins_with("Tanah"):
@@ -578,6 +580,10 @@ func do_action(action: String) -> String:
 		"hancurkan":
 			msg = _destroy_structure(me)
 			if msg.begins_with("Tidak ada"):
+				return msg
+		"uap":
+			msg = _steam_weapon(me, near)
+			if msg.begins_with("Dekati") or msg.begins_with("Batu bara"):
 				return msg
 		"ritual", "sembuh", "ramal":
 			msg = _magic_action(action, me, near)
@@ -756,7 +762,7 @@ func _build_structure(action: String, me) -> String:
 	var record_kind = "pohon-tanam" if kind == "pohon" else \
 		"rumah-pemain" if kind == "rumah" else kind
 	var cost = 1 if kind == "pohon" else 12 if kind == "rumah" \
-		else 10 if kind in ["gudang", "menara"] \
+		else 14 if kind in ["mesin", "tambang"] else 10 if kind in ["gudang", "menara"] \
 		else 6 if kind == "alat" else 2
 	if me.wood < cost:
 		return "Butuh %d kayu untuk bangun %s." % [cost, kind]
@@ -1021,6 +1027,54 @@ func _magic_action(action: String, me, near) -> String:
 			float(state.field_by_village[v]) + 6.0, 0.0, 120.0)
 		return "Ritual diterima, hujan tipis turun ke ladang desa %s." % v
 	return "Ritual selesai, langit diam. Kepercayaan tetap naik."
+
+
+## Fase 6b steampunk: mesin mengurangi risiko, menciptakan kelas.
+func _steam_daily() -> void:
+	for b in state.world.buildings:
+		if b.condition <= 0.0:
+			continue
+		if b.kind == "tambang":
+			state.coal_by_village[b.village] = clampf(
+				float(state.coal_by_village[b.village]) + 4.0, 0.0, 60.0)
+		if b.kind == "mesin":
+			if float(state.coal_by_village[b.village]) >= 2.0:
+				state.coal_by_village[b.village] = float(
+					state.coal_by_village[b.village]) - 2.0
+				state.wood_by_village[b.village] = clampf(
+					float(state.wood_by_village[b.village]) + 5.0, 0.0, 100.0)
+				state.field_by_village[b.village] = clampf(
+					float(state.field_by_village[b.village]) + 2.0, 0.0, 120.0)
+				# Upah pekerja dari lumbung, pemilik dapat nama.
+				state.field_by_village[b.village] = maxf(0.0,
+					float(state.field_by_village[b.village]) - 1.0)
+				if b.owner_person_id == state.player_person_id:
+					state.add_reputation("bengkel", b.owner_person_id,
+						0, 0.6, 0, 0)
+					state.add_reputation("warga", b.owner_person_id,
+						0.3, 0, -0.3, 0)
+			else:
+				state.emit("machine",
+					"Mesin desa %s diam, batu bara kurang." % b.village)
+
+
+func _steam_weapon(me, near) -> String:
+	if near == null:
+		return "Dekati sasaran untuk semburan uap."
+	var village = near.village
+	if float(state.coal_by_village[village]) < 1.0:
+		return "Batu bara desa %s habis, senjata uap dingin." % village
+	if _cooldown_blocked("uap", str(near.person_id), 30):
+		return "Ketel uap masih panas, tunggu sebentar."
+	state.coal_by_village[village] = float(state.coal_by_village[village]) - 1.0
+	near.health = clampf(near.health - 16.0, 0.0, 100.0)
+	near.pos += (near.pos - me.pos).normalized() * 2.2
+	near.path.clear()
+	state.witness(me.pos, "uap", me.person_id, -4.5,
+		"Pendatang menyembur %s dengan uap." % near.display_name)
+	state.add_reputation("bengkel", me.person_id, 4.0, 1.0, -2.0, 0)
+	state.add_reputation("warga", me.person_id, 4.0, -2.0, -3.0, 0)
+	return "Semburan uap menghantam %s. Bengkel terkesan, warga takut." % near.display_name
 
 
 func _weather_power(me) -> String:

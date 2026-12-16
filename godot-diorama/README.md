@@ -276,3 +276,15 @@ hidup kasar. Total 25 person termasuk pemain.
 - Mukjizat berulang menaikkan ketergantungan, desa menunggu dan
   kerja melambat bila ritual berhenti, gelar Nabi Lumbung lahir
   dari kultus. Uji simulasi 30 hari fase 6a bersih.
+
+## Fase 6b, steampunk
+
+- Rantai batu bara: gerobak pagi, tambang pemain menambah aliran,
+  bengkel dan pompa dan mesin membakar stok per desa.
+- Mesin uap bisa dibangun, berproduksi kayu dan pangan, membayar
+  upah pekerja dari lumbung, pemilik dapat nama dari bengkel dan
+  rasa iri dari warga. Kelas pemilik dan pekerja muncul dari
+  kepemilikan record, bukan label.
+- Senjata uap menyembur sasaran dengan biaya batu bara desa,
+  bengkel terkesan, warga takut.
+- Uji simulasi 30 hari fase 6b bersih.
