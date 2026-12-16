@@ -6,7 +6,7 @@ const WorldData = preload("res://scripts/sim/world_data.gd")
 const SimEvent = preload("res://scripts/sim/sim_event.gd")
 const Geo = preload("res://scripts/geo.gd")
 
-const SCHEMA_VERSION = 2
+const SCHEMA_VERSION = 3
 const NAMES_A = ["Sari", "Bimo", "Ratri", "Danu", "Wulan", "Agus",
 	"Intan", "Rudi", "Maya", "Eko", "Laras", "Joko", "Nia", "Bambang",
 	"Dewi", "Tono"]
@@ -71,6 +71,9 @@ var titles: Array = []
 var chronicle: Array = []
 var next_person_id: int = 1000
 var deaths: int = 0
+## Person lama yang klaim identitasnya sudah diterima sekali.
+## Penerimaan berikutnya hanya mengukuhkan, tanpa reputasi baru.
+var claimed_old_person_ids: Array = []
 ## Fase 6a: kepercayaan sebagai mata uang magic.
 var belief_by_village: Dictionary = {"A": 40.0, "B": 35.0}
 var dependence: float = 0.0
@@ -260,6 +263,14 @@ func strongest_memory(person, actor_id: int) -> Dictionary:
 ## Saksi di sekitar titik mengingat perbuatan, dan rumor lahir.
 func witness(pos: Vector2, kind: String, actor_id: int,
 		strength: float, text: String, radius: float = 14.0) -> int:
+	# Bangun dan hancurkan berulang tidak membanjiri ingatan saksi.
+	if kind in ["bangun", "hancurkan"]:
+		var key = "witness:" + kind + ":" + str(actor_id)
+		if tick_count < int(action_cooldowns.get(key, -1)):
+			return 0
+		action_cooldowns[key] = tick_count + 180
+	var village = "A" if pos.distance_to(Geo.VILLAGE_A) \
+		<= pos.distance_to(Geo.VILLAGE_B) else "B"
 	var count = 0
 	for person in persons:
 		if person.person_id == actor_id or not person.alive:
@@ -269,8 +280,8 @@ func witness(pos: Vector2, kind: String, actor_id: int,
 			count += 1
 	if count > 0 and absf(strength) >= 1.5:
 		rumors.append({"subject": actor_id, "text": text,
-			"strength": strength, "day": day, "village": "A"})
-		while rumors.size() > 12:
+			"strength": strength, "day": day, "village": village})
+		while rumors.size() > 24:
 			rumors.pop_front()
 	return count
 
@@ -313,8 +324,10 @@ func _check_titles(faction: String, pid: int, v: Array) -> void:
 		if not has_title(faction, title, pid):
 			titles.append({"faction": faction, "title": title,
 				"person_id": pid, "day": day})
-			add_chronicle("gelar",
-				"%s memanggil pendatang %s." % [faction, title])
+			var holder = person_by_id(pid)
+			add_chronicle("gelar", "%s memanggil %s %s." % [faction,
+				holder.display_name if holder != null else "pendatang",
+				title])
 			emit("title", "Gelar baru dari %s: %s" % [faction, title], pid)
 
 
@@ -372,7 +385,8 @@ func to_dict(saved_unix: int) -> Dictionary:
 		"action_cooldowns": action_cooldowns, "rumors": rumors,
 		"pump_by_village": pump_by_village,
 		"next_building_id": next_building_id, "titles": titles, "next_person_id": next_person_id,
-		"deaths": deaths, "belief_by_village": belief_by_village,
+		"deaths": deaths,
+		"claimed_old_person_ids": claimed_old_person_ids, "belief_by_village": belief_by_village,
 		"dependence": dependence, "last_ritual_day": last_ritual_day,
 		"creature_health": creature_health,
 		"creature_mood": creature_mood,
@@ -422,6 +436,7 @@ static func from_dict(d: Dictionary,
 	s.titles = d.get("titles", [])
 	s.next_person_id = int(d.get("next_person_id", 1000))
 	s.deaths = int(d.get("deaths", 0))
+	s.claimed_old_person_ids = d.get("claimed_old_person_ids", [])
 	if d.has("belief_by_village"):
 		for v in ["A", "B"]:
 			s.belief_by_village[v] = float(d["belief_by_village"].get(v, 40.0))

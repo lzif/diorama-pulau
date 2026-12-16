@@ -343,6 +343,24 @@ func _on_game_action(action: String) -> void:
 	SaveManager.save(_sim)
 
 
+## Collider struktur dinamis besar, pemain dan kamera tidak
+## menembusnya. Kosong berarti jenis itu tidak dikenal.
+static func dynamic_collider_spec(kind: String) -> Array:
+	var sizes = {
+		"pagar": [Vector3(0, 0.5, 0), Vector3(1.9, 1.0, 0.35)],
+		"peti": [Vector3(0, 0.4, 0), Vector3(1.0, 0.8, 0.8)],
+		"pohon-tanam": [Vector3(0, 0.8, 0), Vector3(0.5, 1.6, 0.5)],
+		"rumah-pemain": [Vector3(0, 1.4, 0), Vector3(3.4, 2.8, 3.0)],
+		"gudang": [Vector3(0, 1.2, 0), Vector3(3.6, 2.4, 3.0)],
+		"menara": [Vector3(0, 2.2, 0), Vector3(2.0, 4.4, 2.0)],
+		"tembok": [Vector3(0, 0.8, 0), Vector3(2.6, 1.6, 0.6)],
+		"mesin": [Vector3(0, 1.1, 0), Vector3(2.6, 2.2, 2.0)],
+		"tambang": [Vector3(0, 0.9, 0), Vector3(2.8, 1.8, 1.6)],
+		"alat": [Vector3(0, 0.6, 0), Vector3(1.3, 1.2, 0.9)],
+	}
+	return sizes.get(kind, [])
+
+
 ## Gambar struktur sandbox dinamis dari record data. Record adalah
 ## sumber kebenaran, node hanya view.
 func _sync_dynamic_structures() -> void:
@@ -430,6 +448,9 @@ func _sync_dynamic_structures() -> void:
 				Color(0.38, 0.40, 0.44))
 			Geo.cyl(node, Vector3(0, 1.25, 0), 0.42, 0.7,
 				Color(0.78, 0.58, 0.28), Vector3.ZERO, 12)
+		var spec = dynamic_collider_spec(b.kind)
+		if not spec.is_empty():
+			Geo.collider_box(node, spec[0], spec[1])
 		_dynamic_nodes[b.building_id] = node
 	for bid in _dynamic_nodes.keys():
 		if not seen.has(bid):

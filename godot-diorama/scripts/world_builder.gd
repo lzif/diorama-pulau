@@ -413,8 +413,19 @@ func hide_structure_at(pos: Vector2) -> void:
 		if d < best_d:
 			best_d = d
 			best = entry["root"]
-	if best != null:
+	if best != null and best.visible:
 		best.visible = false
+		# Bangunan hancur tidak menyisakan dinding tak terlihat.
+		var stack: Array = [best]
+		while not stack.is_empty():
+			var node = stack.pop_back()
+			if node is CollisionShape3D:
+				(node as CollisionShape3D).disabled = true
+			if node is StaticBody3D:
+				(node as StaticBody3D).collision_layer = 0
+				(node as StaticBody3D).collision_mask = 0
+			for child in node.get_children():
+				stack.append(child)
 
 
 func hide_tree_at(pos: Vector2) -> void:

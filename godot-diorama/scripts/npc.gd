@@ -84,6 +84,13 @@ func bind_person(p: RefCounted, seed_value: int) -> void:
 
 func _process(delta: float) -> void:
 	if person != null:
+		if not person.alive:
+			# Mayat terbaring, tidak berjalan atau beranimasi.
+			global_position = Vector3(person.pos.x,
+				_ground_y(person.pos.x, person.pos.y) + 0.25, person.pos.y)
+			(_parts["root"] as Node3D).rotation.x = -PI / 2.0
+			Factory.animate_walk(_parts, _phase, 0.0)
+			return
 		var target = Vector3(person.pos.x,
 			_ground_y(person.pos.x, person.pos.y), person.pos.y)
 		var before = global_position

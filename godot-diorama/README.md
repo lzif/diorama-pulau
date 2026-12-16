@@ -326,3 +326,38 @@ hidup kasar. Total 25 person termasuk pemain.
   karakter dan dewa dilihat sendiri, apksigner dan aapt2 cocok.
 - Bukti HP fisik belum ada, checklist uji akhir satu sesi ada di
   laporan pemilik.
+
+## v2.1 (code 11) fix round post-implement review v2.0
+
+- Mengaku identitas diterima maksimal sekali per person lama,
+  penanda claimed_old_person_ids di state dan save skema v3.
+  Penerimaan berikutnya hanya mengukuhkan tanpa reputasi baru,
+  reputasi wajah baru tidak melebihi reputasi lama.
+- Rumor menyebar harian dari saksi ke warga desa yang sama yang
+  belum tahu sebagai ingatan jenis rumor dengan distorsi, desa
+  rumor mengikuti posisi kejadian. Luruskan berhasil ke pemegang
+  rumor yang lahir alami. Ingatan decay harian, yang kecil hilang,
+  tetap maksimal 8 terkuat.
+- sim_engine.gd dipecah per tanggung jawab: sim_economy,
+  sim_death, sim_actions, sim_sandbox, sim_powers. Tidak ada file
+  produksi di atas 1000 baris.
+- Sembah, beri makhluk, Ramal, Ritual, Sembuh punya cooldown dan
+  biaya, spam mentok. Semua aliran pangan dan kepercayaan memakai
+  field_by_village dan trust_by_village desa yang bersangkutan,
+  alias desa A tidak lagi dipakai aturan sim.
+- Mesin dan tambang bisa dihancurkan, Hancurkan mengutamakan
+  struktur milik pemain lalu jarak tepi terdekat. Struktur dinamis
+  besar punya collider, bangunan statis hancur collision-nya mati,
+  tidak ada dinding tak terlihat.
+- NPC benar-benar mati saat health habis: mayat terbaring dan bisa
+  dijarah, rumah diwarisi keluarga atau kepala desa, kronik
+  mencatat. Pemain tanpa pengawasan menjaga diri makan dan
+  istirahat, simulasi 30 hari kematian pemain nol.
+- Minor: saksi bangun dan hancurkan berulang kena cooldown,
+  tidur di rumah warga membayar makanan atau jadi utang, skema
+  save naik ke v3 dengan migrasi v1 dan v2, gelar dan kronik
+  menyebut nama tokoh, bukan selalu pendatang.
+- Named limit tersisa: spawn bebas dan kuasa dewa penuh, NSFW,
+  kesetaraan NPC penuh, festival dan politik faksi penuh, animasi
+  prosedural, dialog satu baris. Pemicu dan dampak sama seperti
+  daftar named limit akhir semua fase di atas.

@@ -84,6 +84,7 @@ func _init() -> void:
 	var field = state.world.find_kind("ladang")
 	me.pos = field.pos + Vector2(field.radius + 1.0, 0)
 	var food_before = me.food
+	me.hunger = 30.0
 	msg = engine.do_action("bantu")
 	check(me.food == food_before + 1, "bantu kerja memberi makanan")
 	me.hunger = 80.0
@@ -141,7 +142,7 @@ func _init() -> void:
 	check(not fallback.is_empty() and int(fallback.get("seed", 0)) == 424242,
 		"save rusak jatuh ke backup")
 	var migrated = SaveManager.migrate({"schema_version": 1, "seed": 7})
-	check(int(migrated["schema_version"]) == 2, "migrasi schema v1 ke v2")
+	check(int(migrated["schema_version"]) == 3, "migrasi schema v1 ke v3")
 	check(SaveManager.catchup_minutes(1000, 1000 + 86400 * 30) == 1440,
 		"catch-up dibatasi satu hari game")
 
@@ -183,7 +184,7 @@ func _init() -> void:
 		starving, alive, hunger_sum / s30.persons.size()])
 	check(s30.day >= 31, "30 hari game terlewati")
 	check(moved >= 20, "warga tidak macet permanen")
-	check(alive >= 25, "desa tidak kolaps, warga dan pemain hidup")
+	check(alive >= 25 and s30.deaths == 0, "desa tidak kolaps, pemain tanpa pengawasan tidak mati")
 	check(starving <= 3, "kebutuhan berputar, tidak semua kelaparan")
 
 	# --- Regresi fix round Fase 1a ---
@@ -195,7 +196,7 @@ func _init() -> void:
 		"saved_unix": 12345}))
 	vf.close()
 	var v1_loaded = SaveManager.load_dict(v1_path)
-	check(int(v1_loaded.get("schema_version", 0)) == 2
+	check(int(v1_loaded.get("schema_version", 0)) == 3
 		and int(v1_loaded.get("seed", 0)) == 99,
 		"save v1 termigrasi lewat load file")
 	var v1_state = SimState.restore(v1_loaded, occupied())
@@ -833,6 +834,223 @@ func _init() -> void:
 	print("SIM30-6C day=%d alive=%d creature=%.0f" % [
 		s6c30.day, alive6c, s6c30.creature_health])
 	check(alive6c >= 25, "30 hari fase 6c desa tidak kolaps")
+
+	# --- Fix round v2.1 dari post-implement review v2.0 ---
+	# 1. Mengaku identitas diterima sekali, reputasi tidak melebihi lama.
+	var claim_state = SimState.create(occupied(), 21001)
+	var claim_engine = SimEngine.new(claim_state)
+	var claim_me = claim_state.player()
+	claim_me.food = 12
+	claim_me.hunger = 20.0
+	var claim_targets: Array = []
+	for i in range(1, 7):
+		var villager_c = claim_state.persons[i]
+		villager_c.pos = Geo.VILLAGE_A + Vector2(float(i) * 6.0, 18.0)
+		claim_targets.append(villager_c)
+		claim_me.pos = villager_c.pos + Vector2(1.0, 0)
+		claim_engine.do_action("beri-makanan")
+	var old_id = claim_me.person_id
+	var old_rep: Array = claim_state.reputation["warga:" + str(old_id)].duplicate()
+	claim_engine.debug_kill_player()
+	var fresh_me = claim_state.player()
+	var rep_after_first: Array = []
+	for i in claim_targets.size():
+		var villager_c = claim_targets[i]
+		fresh_me.pos = villager_c.pos + Vector2(1.0, 0)
+		claim_engine.do_action("mengaku")
+		if rep_after_first.is_empty() \
+				and claim_state.claimed_old_person_ids.size() == 1:
+			rep_after_first = claim_state.reputation[
+				"warga:" + str(fresh_me.person_id)].duplicate()
+	var new_rep: Array = claim_state.reputation["warga:" + str(fresh_me.person_id)]
+	check(claim_state.claimed_old_person_ids.size() == 1,
+		"klaim identitas diterima maksimal sekali per person lama")
+	check(new_rep == rep_after_first,
+		"mengaku ke warga berikutnya tidak menambah reputasi lagi")
+	check(float(new_rep[1]) <= float(old_rep[1])
+		and float(new_rep[2]) <= float(old_rep[2]),
+		"reputasi wajah baru tidak melebihi reputasi lama")
+	var claim_path = "user://test-claim-save.json"
+	SaveManager.save(claim_state, claim_path)
+	check(SimState.from_dict(SaveManager.load_dict(claim_path)
+		).claimed_old_person_ids.size() == 1,
+		"penanda klaim identitas awet di save")
+	# 2. Rumor menyebar alami dari saksi, lalu Luruskan berhasil.
+	var rumor_state = SimState.create(occupied(), 21002)
+	var rumor_engine = SimEngine.new(rumor_state)
+	rumor_state.minute_of_day = 600.0
+	var rumor_me = rumor_state.player()
+	var hit_victim = rumor_state.persons[1]
+	var first_witness = rumor_state.persons[2]
+	rumor_me.pos = Geo.VILLAGE_A + Vector2(0, 8)
+	hit_victim.pos = rumor_me.pos + Vector2(1.2, 0)
+	first_witness.pos = rumor_me.pos + Vector2(2.5, 0)
+	rumor_engine.do_action("pukul")
+	check(rumor_state.rumors.size() > 0
+		and String(rumor_state.rumors[-1]["village"]) == "A",
+		"rumor lahir dengan desa yang benar")
+	for i in 2 * 1440:
+		rumor_engine.tick()
+	var rumor_holder = null
+	for person in rumor_state.persons:
+		if person.person_id in [rumor_me.person_id, hit_victim.person_id,
+				first_witness.person_id] or not person.alive:
+			continue
+		for m in person.memories:
+			if String(m.get("kind", "")) == "rumor" \
+					and int(m.get("actor", -1)) == rumor_me.person_id:
+				rumor_holder = person
+	check(rumor_holder != null, "rumor menyebar ke warga yang belum tahu")
+	if rumor_holder != null:
+		var rumor_strength_before = absf(
+			rumor_state.memory_score(rumor_holder, rumor_me.person_id))
+		rumor_me.pos = rumor_holder.pos + Vector2(1.0, 0)
+		var clarify_msg = rumor_engine.do_action("luruskan")
+		check(clarify_msg.contains("meluruskan")
+			and absf(rumor_state.memory_score(rumor_holder,
+				rumor_me.person_id)) < rumor_strength_before,
+			"Luruskan berhasil ke pemegang rumor alami")
+	# 4. Sembah dan Ramal tidak bisa di-spam.
+	var spam2 = SimState.create(occupied(), 21003)
+	var spam2_engine = SimEngine.new(spam2)
+	spam2.minute_of_day = 540.0
+	spam2.player().pos = spam2_engine.creature_pos()
+	var belief_spam_before = float(spam2.belief_by_village["A"]) \
+		+ float(spam2.belief_by_village["B"])
+	for i in 10:
+		spam2.player().pos = spam2_engine.creature_pos()
+		spam2_engine.do_action("sembah")
+	check(float(spam2.belief_by_village["A"])
+		+ float(spam2.belief_by_village["B"]) - belief_spam_before <= 5.1,
+		"spam Sembah mentok cooldown")
+	var temple_spam = spam2.world.find_kind("kuil", "A")
+	spam2.player().pos = temple_spam.pos + Vector2(temple_spam.radius + 1.0, 0)
+	var trust_spam_before = float(spam2.trust_by_village["A"])
+	for i in 10:
+		spam2.player().pos = temple_spam.pos + Vector2(temple_spam.radius + 1.0, 0)
+		spam2_engine.do_action("ramal")
+	check(float(spam2.trust_by_village["A"]) - trust_spam_before <= 1.1,
+		"spam Ramal mentok cooldown harian")
+	# 5. Bantu kerja desa B mengkreditkan desa B, bukan A.
+	var village_b = SimState.create(occupied(), 21004)
+	var village_b_engine = SimEngine.new(village_b)
+	village_b.minute_of_day = 600.0
+	village_b.field_by_village["A"] = 50.0
+	village_b.field_by_village["B"] = 10.0
+	var field_b = village_b.world.find_kind("ladang", "B")
+	village_b.player().pos = field_b.pos + Vector2(field_b.radius + 1.0, 0)
+	village_b.player().hunger = 20.0
+	village_b_engine.actions._help_work(village_b.player(), null)
+	check(float(village_b.field_by_village["B"]) > 10.0
+		and float(village_b.field_by_village["A"]) == 50.0,
+		"bantu ladang desa B masuk lumbung B, A tidak berubah")
+	# 6. Mesin bisa dihancurkan, rumah terdekat tidak ikut rusak.
+	var machine_state = SimState.create(occupied(), 21005)
+	var machine_engine = SimEngine.new(machine_state)
+	var machine_me = machine_state.player()
+	machine_me.wood = 30
+	machine_me.fatigue = 0.0
+	machine_me.pos = Geo.VILLAGE_A + Vector2(0.0, 16.0)
+	machine_engine.do_action("bangun-mesin")
+	var machine_rec = machine_state.world.find_kind("mesin")
+	var nearest_house = machine_state.world.nearest(
+		machine_rec.pos, ["rumah"], 60.0)
+	machine_me.pos = machine_rec.pos + Vector2(1.0, 0)
+	machine_engine.do_action("hancurkan")
+	check(machine_rec.condition <= 0.0 and nearest_house.condition > 0.0,
+		"hancurkan mengenai mesin milik pemain, bukan rumah")
+	# 8. Ingatan kecil decay dan hilang seiring hari.
+	var decay_state = SimState.create(occupied(), 21006)
+	var decay_engine = SimEngine.new(decay_state)
+	var decay_me = decay_state.player()
+	decay_me.wood = 10
+	decay_me.pos = Geo.VILLAGE_A + Vector2(0.0, 15.0)
+	var decay_witness = decay_state.persons[1]
+	decay_witness.pos = decay_me.pos + Vector2(2.0, 0)
+	decay_engine.do_action("bangun-pagar")
+	var saw_build = false
+	for m in decay_witness.memories:
+		if String(m.get("kind", "")) == "bangun":
+			saw_build = true
+	check(saw_build, "saksi mengingat bangun sebelum decay")
+	for i in 10 * 1440:
+		decay_engine.tick()
+	var still_remembers = false
+	for m in decay_witness.memories:
+		if String(m.get("kind", "")) == "bangun":
+			still_remembers = true
+	check(not still_remembers and decay_witness.memories.size() <= 8,
+		"ingatan kecil decay hilang, tetap maksimal 8")
+	# 9. NPC bisa mati beneran lewat senjata uap berulang.
+	var npc_death = SimState.create(occupied(), 21007)
+	var npc_death_engine = SimEngine.new(npc_death)
+	npc_death.minute_of_day = 600.0
+	npc_death.coal_by_village["A"] = 30.0
+	npc_death.coal_by_village["B"] = 30.0
+	var doomed = npc_death.persons[1]
+	doomed.food = 2
+	var doomed_home = npc_death.building_by_id(doomed.home_building_id)
+	for i in 12:
+		if not doomed.alive:
+			break
+		npc_death.player().pos = doomed.pos + Vector2(1.2, 0)
+		npc_death_engine.do_action("uap")
+		for j in 31:
+			npc_death_engine.tick()
+	check(not doomed.alive and doomed.activity == "mati",
+		"NPC health habis benar-benar mati, bukan zombie")
+	var death_chronicled = false
+	for entry in npc_death.chronicle:
+		if String(entry.get("text", "")).contains(doomed.display_name) \
+				and String(entry.get("text", "")).contains("mati"):
+			death_chronicled = true
+	check(death_chronicled, "kematian NPC masuk kronik")
+	check(doomed_home == null
+		or doomed_home.owner_person_id != doomed.person_id,
+		"rumah NPC mati diwarisi, bukan milik mayat")
+	# Minor: tidur di rumah warga membayar makanan.
+	var sleep_pay = SimState.create(occupied(), 21008)
+	var sleep_pay_engine = SimEngine.new(sleep_pay)
+	var sleep_house = sleep_pay.world.find_kind("rumah", "A")
+	var sleep_owner = sleep_pay.person_by_id(sleep_house.owner_person_id)
+	sleep_pay.minute_of_day = 1200.0
+	sleep_pay.player().pos = sleep_house.pos + Vector2(sleep_house.radius + 1.0, 0)
+	sleep_pay.player().food = 2
+	sleep_pay.player().hunger = 20.0
+	var owner_food_before = sleep_owner.food if sleep_owner != null else 0
+	var sleep_msg = sleep_pay_engine.do_action("tidur")
+	check(sleep_msg.contains("membayar")
+		and sleep_pay.player().food == 1
+		and (sleep_owner == null or sleep_owner.food == owner_food_before + 1),
+		"tidur di rumah warga membayar makanan ke pemilik")
+	# Minor: saksi bangun berulang tidak banjir ingatan.
+	var flood = SimState.create(occupied(), 21009)
+	var flood_engine = SimEngine.new(flood)
+	flood.player().wood = 20
+	flood.player().pos = Geo.VILLAGE_A + Vector2(0.0, 15.0)
+	var flood_witness = flood.persons[1]
+	flood_witness.pos = flood.player().pos + Vector2(2.0, 0)
+	flood_engine.do_action("bangun-pagar")
+	flood.player().pos = Geo.VILLAGE_A + Vector2(3.0, 15.0)
+	flood_witness.pos = flood.player().pos + Vector2(2.0, 0)
+	flood_engine.do_action("bangun-peti")
+	var build_memories = 0
+	for m in flood_witness.memories:
+		if String(m.get("kind", "")) == "bangun":
+			build_memories += 1
+	check(build_memories == 1,
+		"bangun berulang dalam cooldown saksi tidak banjir ingatan")
+	# Minor: skema save v2 naik ke v3 dengan migrasi tercatat.
+	var v2_path = "user://test-v2-save.json"
+	var v2f = FileAccess.open(v2_path, FileAccess.WRITE)
+	v2f.store_string(JSON.stringify({"schema_version": 2, "seed": 55,
+		"persons": [], "saved_unix": 999}))
+	v2f.close()
+	var v2_loaded = SaveManager.load_dict(v2_path)
+	check(int(v2_loaded.get("schema_version", 0)) == 3
+		and v2_loaded.has("claimed_old_person_ids"),
+		"save v2 termigrasi ke v3")
+
 
 	print("RESULT: %d PASS, %d FAIL" % [passes, failures])
 	quit(1 if failures > 0 else 0)

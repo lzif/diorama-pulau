@@ -1,0 +1,240 @@
+extends RefCounted
+## Kata kerja pemain: beri ambil, bantu, tidur, luruskan, mengaku.
+## Modul aturan yang dipanggil SimEngine. State dibagi, bukan disalin.
+
+const Geo = preload("res://scripts/geo.gd")
+const BuildingRecord = preload("res://scripts/sim/building_record.gd")
+const Person = preload("res://scripts/sim/person.gd")
+
+var e: RefCounted
+var state: RefCounted
+
+
+func _init(engine: RefCounted) -> void:
+	e = engine
+	state = engine.state
+
+
+func _give_take(action: String, me, near) -> String:
+	if near == null:
+		return "Dekati warga dulu untuk beri atau ambil barang."
+	var item = "makanan" if action.ends_with("makanan") else "kayu"
+	var giving = action.begins_with("beri")
+	if giving and ((item == "makanan" and me.food <= 0)
+			or (item == "kayu" and me.wood <= 0)):
+		return "Kamu kosong, tidak ada %s untuk diberi." % item
+	if not giving and ((item == "makanan" and near.food <= 0)
+			or (item == "kayu" and near.wood <= 0)):
+		return "%s tidak membawa %s." % [near.display_name, item]
+	if e._cooldown_blocked(action, str(near.person_id), 60):
+		return "%s baru saja bertukar barang denganmu, tunggu sejam." % near.display_name
+	if item == "makanan":
+		if giving:
+			me.food -= 1
+			near.food += 1
+			near.hunger = clampf(near.hunger - 18.0, 0.0, 100.0)
+		else:
+			near.food -= 1
+			me.food += 1
+	else:
+		if giving:
+			me.wood -= 1
+			near.wood += 1
+		else:
+			near.wood -= 1
+			me.wood += 1
+	if giving:
+		state.add_reputation(near.faction, me.person_id, 0, 1.0, 2.0, -1.0)
+		state.remember(near, "beri", me.person_id, 2.0,
+			"Pendatang memberi %s." % item)
+		return "Kamu memberi %s ke %s." % [item, near.display_name]
+	state.add_reputation(near.faction, me.person_id, 1.5, -1.0, -1.5, 2.0)
+	if state.tension_food and item == "makanan" \
+			and near.village == state.tension_village:
+		state.tension_exploit += 1
+		if state.tension_exploit >= 3:
+			e._resolve_tension("manfaatkan")
+	state.witness(me.pos, "ambil", me.person_id, -2.5,
+		"Pendatang mengambil %s dari %s." % [item, near.display_name])
+	return "Kamu mengambil %s dari %s. Dia melihatnya." % [item, near.display_name]
+
+
+func _help_work(me, near) -> String:
+	var b = state.world.nearest(me.pos,
+		["ladang", "bengkel", "kuil", "pasar", "sumur"], 7.0)
+	if b == null and near == null:
+		return "Dekati ladang, bengkel, kuil, pasar, atau warga untuk bantu kerja."
+	if me.fatigue >= 92.0:
+		return "Badanmu terlalu lelah untuk kerja, tidur dulu."
+	var target_key = str(b.building_id) if b != null else "warga" + str(near.person_id)
+	if e._cooldown_blocked("bantu", target_key, 240):
+		return "Tempat ini sudah cukup dibantu untuk sekarang, kembali nanti."
+	me.fatigue = clampf(me.fatigue + 9.0, 0.0, 100.0)
+	me.hunger = clampf(me.hunger + 5.0, 0.0, 100.0)
+	if b != null and b.kind == "bengkel":
+		if not bool(state.workshop_by_village.get(b.village, false)):
+			state.coal_by_village[b.village] = clampf(
+				float(state.coal_by_village[b.village]) + 2.0, 0.0, 40.0)
+			return "Kamu mengangkut batu bara, bengkel desa %s bisa jalan lagi." % b.village
+		if float(state.coal_by_village[b.village]) < 0.5:
+			return "Bengkel kehabisan batu bara, kerja tidak menghasilkan apa-apa."
+		state.coal_by_village[b.village] = float(state.coal_by_village[b.village]) - 0.5
+		me.wood += 1
+		return "Kamu bantu di bengkel, dapat kayu hasil olahan."
+	if state.tension_food and b != null \
+			and b.village == state.tension_village:
+		state.tension_help += 1
+		if state.tension_help >= 3:
+			e._resolve_tension("bantu")
+	var village = b.village if b != null else near.village
+	if b != null and b.kind == "kuil":
+		state.trust_by_village[village] = clampf(
+			float(state.trust_by_village[village]) + 2.0, 0.0, 100.0)
+		if state.witness(b.pos, "bantu-kuil", me.person_id, 1.2,
+				"Pendatang membantu kuil.") > 0:
+			state.add_reputation("kuil", me.person_id, 0, 1.5, 1.0, 0)
+		# Makanan dari kuil hanya kalau lumbung surplus, dan tidak
+		# selalu. Bantu kuil bukan mesin makanan.
+		if float(state.field_by_village[village]) > 40.0 \
+				and state.rng.randf() < 0.5:
+			state.field_by_village[village] = float(state.field_by_village[village]) - 1.0
+			me.food += 1
+			return "Kamu bantu bersih-bersih kuil, diberi makanan dari surplus."
+		return "Kamu bantu bersih-bersih kuil. Kepercayaan warga naik, perut tetap urusanmu."
+	# Ladang, pasar, sumur, atau bantu warga langsung. Hasil dibatasi
+	# kebutuhan desa: lumbung penuh tidak butuh panen tambahan, dan
+	# upah makanan hanya dari surplus.
+	var gained = 0.0
+	var has_tool = false
+	for rec_b in state.world.buildings:
+		if rec_b.kind == "alat" and rec_b.condition > 0.0 \
+				and rec_b.owner_person_id == me.person_id:
+			has_tool = true
+	var field_now = float(state.field_by_village[village])
+	if field_now < 90.0:
+		gained = minf(4.0 if has_tool else 2.5, 90.0 - field_now)
+		state.field_by_village[village] = field_now + gained
+	if near != null:
+		state.remember(near, "bantu", me.person_id, 1.5,
+			"Pendatang membantu kerja.")
+		state.add_reputation(near.faction, me.person_id, 0, 1.0, 1.0, -0.5)
+	if float(state.field_by_village[village]) > 25.0:
+		state.field_by_village[village] = float(state.field_by_village[village]) - 1.0
+		me.food += 1
+		return "Kamu bantu kerja, desa dapat pangan, kamu dapat makanan."
+	return "Kamu bantu kerja, desa dapat pangan. Lumbung tipis, tidak ada upah makanan."
+
+
+func _sleep(me) -> String:
+	var bed = state.world.nearest(me.pos, ["rumah", "kuil", "rumah-pemain"], 6.5)
+	if bed == null:
+		return "Cari rumah atau kuil untuk tidur aman malam ini."
+	var minute = state.minute_of_day
+	var advance: int
+	var nap = false
+	if minute >= 360.0 and minute < 1020.0:
+		# Siang hari hanya tidur siang singkat, tidak bisa 23 jam.
+		advance = 120
+		nap = true
+	else:
+		advance = int(360.0 - minute)
+		if advance <= 0:
+			advance += 1440
+		advance = mini(advance, 600)
+	var sleep_note = ""
+	if bed.kind == "rumah" and bed.owner_person_id > 0 \
+			and bed.owner_person_id != me.person_id:
+		# Tidur di rumah warga butuh izin yang dibayar makanan,
+		# atau jadi utang yang diingat pemiliknya.
+		var owner = state.person_by_id(bed.owner_person_id)
+		if me.food > 0:
+			me.food -= 1
+			if owner != null:
+				owner.food += 1
+				state.remember(owner, "tidur", me.person_id, 1.2,
+					"Pendatang membayar makanan untuk tidur di rumahku.")
+			sleep_note = " Kamu membayar 1 makanan ke pemilik rumah."
+		else:
+			state.add_reputation("warga", me.person_id, 0, 0, 0, 2.0)
+			if owner != null:
+				state.remember(owner, "tidur", me.person_id, -1.5,
+					"Pendatang tidur di rumahku tanpa membayar.")
+			sleep_note = " Tanpa makanan, tidur ini jadi utang."
+	if bed.kind == "rumah-pemain" and bed.owner_person_id != me.person_id:
+		# Utang menempel ke rumah, bukan wajah.
+		state.add_reputation("keluarga-kepala-desa", me.person_id,
+			0, 0, 0, 2.0)
+		state.emit("debt", "Menempati rumah tokoh mati, tagihannya ikut ke kamu.")
+	state.player_sleeping = true
+	e._advance(advance)
+	state.player_sleeping = false
+	me.fatigue = clampf(me.fatigue - (35.0 if nap else 75.0), 0.0, 100.0)
+	me.health = clampf(me.health + (6.0 if nap else 18.0), 0.0, 100.0)
+	return ("Kamu tidur siang dua jam." if nap \
+		else "Kamu tidur sampai pagi. Desa sudah bergerak tanpamu.") + sleep_note
+
+
+func _clarify_rumor(me, near) -> String:
+	if near == null:
+		return "Dekati warga yang memegang rumor tentangmu."
+	var found: Dictionary = {}
+	for m in near.memories:
+		if String(m.get("kind", "")) == "rumor" \
+				and int(m.get("actor", -1)) == me.person_id:
+			found = m
+			break
+	if found.is_empty():
+		return "Tidak ada rumor tentangmu di kepala %s." % near.display_name
+	if e._cooldown_blocked("luruskan", str(near.person_id), 240):
+		return "%s sudah mendengar penjelasanmu hari ini." % near.display_name
+	var before = float(found["strength"])
+	found["strength"] = before * 0.35
+	state.add_reputation(near.faction, me.person_id, 0, 0.8, 0.4, 0)
+	return "Kamu meluruskan rumor ke %s, ceritanya mengecil." % near.display_name
+
+
+## Mengaku sebagai tokoh lama adalah klaim yang diuji warga,
+## bukan tombol. Bukti ingatan pribadi menentukan diterima atau tidak.
+func _claim_identity(me, near) -> String:
+	if near == null:
+		return "Dekati warga yang mengenal tokoh lamamu."
+	if e._cooldown_blocked("mengaku", str(near.person_id), 720):
+		return "%s sudah mendengar pengakuanmu, buktikan dengan perbuatan." % near.display_name
+	var best_old = -1
+	var best_strength = 0.0
+	for m in near.memories:
+		var actor = int(m.get("actor", -1))
+		if actor != me.person_id and actor > 0:
+			var dead = state.person_by_id(actor)
+			if dead != null and not dead.alive \
+					and absf(float(m["strength"])) > best_strength:
+				best_strength = absf(float(m["strength"]))
+				best_old = actor
+	if best_old < 0:
+		state.witness(me.pos, "curiga", me.person_id, -1.0,
+			"Orang asing mengaku-ngaku tanpa bukti.")
+		return "%s tidak punya ingatan tokoh lama untuk mengujimu. Dia curiga." % near.display_name
+	if best_old in state.claimed_old_person_ids:
+		state.remember(near, "mengaku", me.person_id, 1.0,
+			"Tokoh lama yang kembali mengukuhkan namanya.")
+		return "%s sudah mengakui tokoh lama itu sebelumnya. Nama terukuhkan, tidak bertambah lagi." % near.display_name
+	if best_strength >= 1.8 or state.rng.randf() < clampf(
+			0.25 + best_strength * 0.12, 0.0, 0.85):
+		state.claimed_old_person_ids.append(best_old)
+		for faction in ["kuil", "bengkel", "keluarga-kepala-desa", "warga"]:
+			var old_v: Array = state.reputation.get(
+				faction + ":" + str(best_old), [0, 0, 0, 0])
+			state.add_reputation(faction, me.person_id,
+				float(old_v[0]) * 0.4, float(old_v[1]) * 0.4,
+				float(old_v[2]) * 0.4, float(old_v[3]) * 0.7)
+		state.remember(near, "mengaku", me.person_id, 2.0,
+			"Orang asing terbukti tokoh lama yang kembali.")
+		var old_person = state.person_by_id(best_old)
+		state.add_chronicle("identitas",
+			"Wajah baru diakui sebagian sebagai %s." % (
+				old_person.display_name if old_person != null
+				else "tokoh lama"))
+		return "%s percaya, kamu tokoh lama yang kembali. Sebagian nama pulih, utang ikut pulih." % near.display_name
+	state.witness(me.pos, "curiga", me.person_id, -2.0,
+		"Orang asing gagal membuktikan pengakuannya.")
+	return "%s menolak pengakuanmu. Kecurigaan menyebar." % near.display_name

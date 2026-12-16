@@ -176,4 +176,28 @@ func _test_layout() -> void:
 	builder.refresh_terrain()
 	_check("terrain digambar ulang dari heightfield",
 		builder._terrain_mi != null)
+	# Struktur dinamis besar punya collider, termasuk mesin tambang.
+	_check("collider struktur dinamis mesin dan tambang",
+		not MainScript.dynamic_collider_spec("mesin").is_empty()
+		and not MainScript.dynamic_collider_spec("tambang").is_empty()
+		and not MainScript.dynamic_collider_spec("rumah-pemain").is_empty())
+	# Bangunan statis hancur tidak menyisakan dinding tak terlihat.
+	var roof_entry = builder.roofs[0]
+	var roof_root = roof_entry["root"]
+	var roof_center: Vector3 = roof_entry["center"]
+	builder.hide_structure_at(Vector2(roof_center.x, roof_center.z))
+	var shapes_disabled = true
+	var shape_count = 0
+	var stack: Array = [roof_root]
+	while not stack.is_empty():
+		var node = stack.pop_back()
+		if node is CollisionShape3D:
+			shape_count += 1
+			if not (node as CollisionShape3D).disabled:
+				shapes_disabled = false
+		for child in node.get_children():
+			stack.append(child)
+	_check("bangunan statis hancur collision mati",
+		not roof_root.visible and shape_count > 0 and shapes_disabled,
+		str(shape_count) + " shape")
 	builder.queue_free()

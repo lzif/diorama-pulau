@@ -12,12 +12,15 @@ const CATCHUP_CAP_MINUTES = 1440
 
 static func migrate(d: Dictionary) -> Dictionary:
 	var version = int(d.get("schema_version", 1))
+	if version < 3:
+		# v3: penanda klaim identitas yang sudah diterima sekali.
+		d["claimed_old_person_ids"] = d.get("claimed_old_person_ids", [])
 	if version < 2:
 		# v1 prototipe: hanya seed, hari, menit, posisi pemain.
 		# Field lama dipertahankan, yang kurang diberi default, dan
 		# penanda migrasi membuat restore tahu person harus dibuat
 		# dari footprint view lalu keadaan lama ditimpakan.
-		d["schema_version"] = 2
+		d["schema_version"] = 3
 		d["migrated_from_v1"] = true
 		d["temple_trust"] = float(d.get("temple_trust", 55.0))
 		d["coal"] = float(d.get("coal", 18.0))
@@ -25,6 +28,7 @@ static func migrate(d: Dictionary) -> Dictionary:
 		d["relations"] = d.get("relations", {})
 		d["persons"] = d.get("persons", [])
 		d["buildings"] = d.get("buildings", [])
+	d["schema_version"] = 3
 	return d
 
 
