@@ -219,3 +219,19 @@ hidup kasar. Total 25 person termasuk pemain.
 - Rumah pemain dan alat bisa dibangun, rumah jadi tempat tidur,
   alat menaikkan hasil bantu kerja. Desa B penuh, bukan latar.
 - Uji simulasi 30 hari fase 2 bersih, semua hidup.
+
+## Fase 3, ekonomi, ketegangan pangan, ambisi, bahaya
+
+- Ekonomi empat aliran per desa: pangan, kayu, batu bara,
+  kepercayaan. Musim semi panas gugur dingin menggeser panen dan
+  kebutuhan kayu bakar. Surplus dan defisit memaksa dagang antar
+  desa, ketimpangan ekstrem memicu iri.
+- Satu ketegangan: kekurangan pangan, tiga resolusi bantu,
+  abaikan, manfaatkan, masing-masing berakibat terlihat dan masuk
+  kronik. Festival, perseteruan, politik faksi penuh named limit
+  menunggu kuasa penopangnya.
+- Warga ambisius merebut posisi kepala desa, pendeta, atau tukang
+  bengkel saat pemegangnya lemah, tanpa pemain.
+- Bahaya dasar: jatuh keras dari fisika view, air dalam
+  menenggelamkan, lapar dan lelah menggerus badan.
+- Uji simulasi 30 hari fase 3 bersih, semua hidup.

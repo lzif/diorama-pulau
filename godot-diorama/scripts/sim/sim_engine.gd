@@ -39,57 +39,146 @@ func tick() -> void:
 
 
 func _new_day() -> void:
-	# Ingatan decay, rumor menyebar ke warga desa yang belum tahu.
-	for person in state.persons:
-		var kept: Array = []
-		for m in person.memories:
-			m["strength"] = float(m["strength"]) * 0.92
-			if absf(float(m["strength"])) > 0.25:
-				kept.append(m)
-		person.memories = kept
-	for rumor in state.rumors:
-		for person in state.persons:
-			if person.person_id == int(rumor["subject"]) \
-					or person.village != String(rumor.get("village", "A")):
-				continue
-			if state.memory_score(person, int(rumor["subject"])) == 0.0 \
-					and state.rng.randf() < 0.35:
-				# Rumor terdistorsi: membesar, mengecil, kadang
-				# menempel ke orang yang keliru.
-				var distorted = float(rumor["strength"]) \
-					* state.rng.randf_range(0.35, 0.85)
-				var subject = int(rumor["subject"])
-				var text = "Kata orang, " + String(rumor["text"]).to_lower()
-				if state.rng.randf() < 0.15:
-					var others: Array = []
-					for q in state.persons:
-						if q.person_id != subject \
-								and q.person_id != state.player_person_id:
-							others.append(q.person_id)
-					if not others.is_empty():
-						subject = int(others[state.rng.randi_range(
-							0, others.size() - 1)])
-						text += " (belum tentu orangnya benar)"
-				state.remember(person, "rumor", subject, distorted, text)
-	# Pohon tanam tumbuh, yang matang menyumbang pangan kecil.
-	for b in state.world.buildings:
-		if b.kind == "pohon-tanam" and b.condition > 0.0:
-			b.condition = minf(100.0, b.condition + 12.0)
-			if b.condition >= 100.0:
-				state.field_food = clampf(state.field_food + 0.4, 0.0, 120.0)
-	state.field_food = clampf(state.field_food + 20.0, 0.0, 120.0)
+	# Musim menggeser panen dan kebutuhan kayu bakar.
+	var season_factor = {"semi": 1.15, "panas": 1.0,
+		"gugur": 1.3, "dingin": 0.45}[state.season()]
+	for v in ["A", "B"]:
+		state.field_by_village[v] = clampf(
+			float(state.field_by_village[v]) + 20.0 * season_factor,
+			0.0, 120.0)
+		state.wood_by_village[v] = clampf(
+			float(state.wood_by_village[v]) + 2.0
+			- (3.0 if state.season() == "dingin" else 0.0), 0.0, 80.0)
+		state.trust_by_village[v] = clampf(
+			float(state.trust_by_village[v])
+			+ (2.0 if float(state.field_by_village[v]) > 35.0 else -4.0),
+			0.0, 100.0)
 	# Gerobak batu bara dari tambang tepi pulau datang tiap pagi ke
 	# kedua desa. Ini aliran masuknya, konsumsi per jam di bawah.
 	for v in ["A", "B"]:
 		state.coal_by_village[v] = clampf(
 			float(state.coal_by_village[v]) + 3.0, 0.0, 40.0)
-	state.temple_trust = clampf(state.temple_trust +
-		(2.0 if state.field_food > 35.0 else -4.0), 0.0, 100.0)
-	if state.field_food < 22.0 and not state.tension_food:
-		state.tension_food = true
-		state.emit("tension", "Lumbung menipis, desa mulai gelisah soal pangan.")
-	elif state.field_food >= 35.0:
-		state.tension_food = false
+	_trade_between_villages()
+	_tension_daily()
+	_ambition_daily()
+
+
+## Surplus dan defisit memaksa dagang atau iri antar desa.
+func _trade_between_villages() -> void:
+	var a = float(state.field_by_village["A"])
+	var b = float(state.field_by_village["B"])
+	if a > 70.0 and b < 35.0:
+		state.field_by_village["A"] = a - 8.0
+		state.field_by_village["B"] = b + 8.0
+		state.wood_by_village["A"] = clampf(
+			float(state.wood_by_village["A"]) + 4.0, 0.0, 80.0)
+		state.emit("trade", "Desa A mengirim pangan ke B, dibayar kayu.")
+	elif b > 70.0 and a < 35.0:
+		state.field_by_village["B"] = b - 8.0
+		state.field_by_village["A"] = a + 8.0
+		state.wood_by_village["B"] = clampf(
+			float(state.wood_by_village["B"]) + 4.0, 0.0, 80.0)
+		state.emit("trade", "Desa B mengirim pangan ke A, dibayar kayu.")
+	elif a > 85.0 and b < 25.0:
+		state.trust_by_village["B"] = clampf(
+			float(state.trust_by_village["B"]) - 3.0, 0.0, 100.0)
+		state.emit("envy", "Desa B iri melihat lumbung A penuh.")
+
+
+func _start_tension(village: String) -> void:
+	state.tension_food = true
+	state.tension_village = village
+	state.tension_started_day = state.day
+	state.tension_help = 0
+	state.tension_exploit = 0
+	state.tension_resolution = ""
+	state.emit("tension",
+		"Lumbung desa %s menipis, kepala desa mencari bantuan." % village)
+	state.add_chronicle("ketegangan",
+		"Kekurangan pangan mulai di desa %s." % village)
+
+
+func _resolve_tension(how: String) -> void:
+	var v = state.tension_village
+	state.tension_food = false
+	state.tension_resolution = how
+	if how == "bantu":
+		state.field_by_village[v] = clampf(
+			float(state.field_by_village[v]) + 18.0, 0.0, 120.0)
+		state.add_reputation("keluarga-kepala-desa",
+			state.player_person_id, 0, 6.0, 4.0, -3.0)
+		state.add_chronicle("ketegangan",
+			"Kekurangan pangan desa %s selesai dibantu pendatang." % v)
+		state.emit("tension", "Desa %s kenyang lagi berkat bantuanmu." % v)
+	elif how == "manfaatkan":
+		state.field_by_village[v] = maxf(0.0,
+			float(state.field_by_village[v]) - 6.0)
+		state.add_reputation("warga", state.player_person_id,
+			5.0, -4.0, -4.0, 4.0)
+		state.add_chronicle("ketegangan",
+			"Pendatang memanfaatkan kekurangan pangan desa %s." % v)
+		state.emit("tension",
+			"Desa %s ingat siapa yang mengambil untung saat lapar." % v)
+	else:
+		state.trust_by_village[v] = clampf(
+			float(state.trust_by_village[v]) - 8.0, 0.0, 100.0)
+		for person in state.persons:
+			if person.village == v and person.person_id != state.player_person_id:
+				person.hunger = clampf(person.hunger + 18.0, 0.0, 100.0)
+		state.add_chronicle("ketegangan",
+			"Desa %s menyelesaikan kekurangan pangan sendiri, pahit." % v)
+		state.emit("tension",
+			"Desa %s bertahan sendiri tanpa bantuanmu." % v)
+
+
+func _tension_daily() -> void:
+	if not state.tension_food:
+		for v in ["A", "B"]:
+			if float(state.field_by_village[v]) < 22.0:
+				_start_tension(v)
+				break
+		return
+	if state.tension_help >= 3:
+		_resolve_tension("bantu")
+	elif state.tension_exploit >= 3:
+		_resolve_tension("manfaatkan")
+	elif state.day - state.tension_started_day >= 3:
+		_resolve_tension("abaikan")
+
+
+## Warga ambisius merebut posisi saat pemegangnya lemah.
+func _ambition_daily() -> void:
+	for person in state.persons:
+		if person.person_id == state.player_person_id or not person.alive:
+			continue
+		if person.ambition < 0.78 or person.job in \
+				["kepala desa", "pendeta", "tukang bengkel"]:
+			continue
+		var v = person.village
+		var weak = (state.tension_food and state.tension_village == v) \
+			or float(state.trust_by_village[v]) < 35.0 \
+			or not bool(state.workshop_by_village[v])
+		if not weak or state.rng.randf() > 0.22:
+			continue
+		var role = "kepala desa" if state.tension_food else \
+			"pendeta" if float(state.trust_by_village[v]) < 35.0 \
+			else "tukang bengkel"
+		for other in state.persons:
+			if other.village == v and other.job == role \
+					and other.person_id != person.person_id:
+				other.job = "petani"
+				other.faction = "warga"
+				state.remember(other, "ambisi", person.person_id, -3.0,
+					"%s merebut posisi %s." % [person.display_name, role])
+		person.job = role
+		person.faction = "kuil" if role == "pendeta" else \
+			"bengkel" if role == "tukang bengkel" \
+			else "keluarga-kepala-desa"
+		state.add_chronicle("ambisi",
+			"%s merebut posisi %s desa %s." % [person.display_name, role, v])
+		state.emit("ambition", "%s sekarang %s desa %s." % [
+			person.display_name, role, v], person.person_id, person.pos)
+		return
 
 
 func _hourly_rules() -> void:
@@ -113,7 +202,7 @@ func _hourly_rules() -> void:
 		if bool(state.pump_by_village.get(v, false)):
 			if float(state.coal_by_village[v]) > 0.1:
 				state.coal_by_village[v] = float(state.coal_by_village[v]) - 0.1
-				state.field_food = clampf(state.field_food + 0.25, 0.0, 120.0)
+				state.field_by_village[v] = clampf(float(state.field_by_village[v]) + 0.25, 0.0, 120.0)
 			else:
 				state.pump_by_village[v] = false
 				state.emit("pump", "Pompa desa %s mati, batu bara habis." % v)
@@ -151,14 +240,15 @@ func _update_needs(p, minutes: float) -> void:
 			p.food -= 1
 			p.hunger = clampf(p.hunger - 48.0, 0.0, 100.0)
 			p.activity = "makan"
-		elif state.field_food > 1.0:
-			state.field_food -= 0.3
+		elif float(state.field_by_village[p.village]) > 1.0:
+			state.field_by_village[p.village] = float(state.field_by_village[p.village]) - 0.3
 			p.hunger = clampf(p.hunger - 42.0, 0.0, 100.0)
 			p.activity = "makan"
-		elif state.temple_trust >= 60.0:
+		elif float(state.trust_by_village[p.village]) >= 60.0:
 			# Kepercayaan kuil tinggi berakibat perilaku: dapur kuil
 			# memberi makan warga lapar, kepercayaan terkikis pelan.
-			state.temple_trust = clampf(state.temple_trust - 0.5, 0.0, 100.0)
+			state.trust_by_village[p.village] = clampf(
+				float(state.trust_by_village[p.village]) - 0.5, 0.0, 100.0)
 			p.hunger = clampf(p.hunger - 38.0, 0.0, 100.0)
 			p.activity = "makan di kuil"
 	if p.hunger > 96.0:
@@ -259,6 +349,11 @@ func _player_needs() -> void:
 	p.fatigue = clampf(p.fatigue + 0.07, 0.0, 100.0)
 	if p.hunger > 96.0 or p.fatigue > 98.0:
 		p.health = clampf(p.health - 0.05, 20.0, 100.0)
+	# Bahaya dasar: air dalam menenggelamkan badan lemah.
+	if state.world.height_at(p.pos.x, p.pos.y) < -0.6:
+		p.health = clampf(p.health - 0.35, 5.0, 100.0)
+		if state.tick_count % 30 == 0:
+			state.emit("hazard", "Air dalam, badanmu tenggelam pelan.")
 
 
 func nearest_person(pos: Vector2, max_dist: float) -> RefCounted:
@@ -426,6 +521,11 @@ func _give_take(action: String, me, near) -> String:
 			"Pendatang memberi %s." % item)
 		return "Kamu memberi %s ke %s." % [item, near.display_name]
 	state.add_reputation(near.faction, me.person_id, 1.5, -1.0, -1.5, 2.0)
+	if state.tension_food and item == "makanan" \
+			and near.village == state.tension_village:
+		state.tension_exploit += 1
+		if state.tension_exploit >= 3:
+			_resolve_tension("manfaatkan")
 	state.witness(me.pos, "ambil", me.person_id, -2.5,
 		"Pendatang mengambil %s dari %s." % [item, near.display_name])
 	return "Kamu mengambil %s dari %s. Dia melihatnya." % [item, near.display_name]
@@ -453,6 +553,11 @@ func _help_work(me, near) -> String:
 		state.coal_by_village[b.village] = float(state.coal_by_village[b.village]) - 0.5
 		me.wood += 1
 		return "Kamu bantu di bengkel, dapat kayu hasil olahan."
+	if state.tension_food and b != null \
+			and b.village == state.tension_village:
+		state.tension_help += 1
+		if state.tension_help >= 3:
+			_resolve_tension("bantu")
 	if b != null and b.kind == "kuil":
 		state.temple_trust = clampf(state.temple_trust + 2.0, 0.0, 100.0)
 		if state.witness(b.pos, "bantu-kuil", me.person_id, 1.2,
@@ -653,6 +758,16 @@ func _weather_power(me) -> String:
 	state.emit("weather", "Petir menyambar dekat desa.", me.person_id, strike)
 	return "Petir menyambar meleset dan merusak tepi ladang. %d warga melihat.%s" % [
 		witnesses, hurt]
+
+
+## Bahaya jatuh dari view fisika.
+func hazard_fall(speed: float) -> String:
+	var me = state.player()
+	if speed < 9.0 or me == null or not me.alive:
+		return ""
+	var damage = (speed - 9.0) * 2.2
+	me.health = clampf(me.health - damage, 5.0, 100.0)
+	return "Kamu jatuh keras, badan sakit."
 
 
 ## Debug saja. Kematian dan bangkit penuh itu Fase 4.

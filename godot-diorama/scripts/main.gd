@@ -221,6 +221,11 @@ func _process(delta: float) -> void:
 	if _player != null and _hud != null and _camera_rig != null:
 		_player.joystick_vector = _hud.joystick_vector
 		_player.camera_yaw = _camera_rig.yaw
+	if _player != null and _player.fall_impact > 0.0:
+		var fall_msg = _engine.hazard_fall(_player.fall_impact)
+		if fall_msg != "":
+			_hud.set_message(fall_msg)
+		_player.fall_impact = 0.0
 	_tick_sim(delta)
 	# Kristal melayang berputar, roda gigi bengkel berputar.
 	for crystal in _world.get("crystals", []):

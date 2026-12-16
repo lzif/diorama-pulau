@@ -22,7 +22,9 @@ var seed_value: int = 16122026
 var rng = RandomNumberGenerator.new()
 var day: int = 1
 var minute_of_day: float = 420.0
-var temple_trust: float = 55.0
+var temple_trust: float:
+	get: return float(trust_by_village.get("A", 0.0))
+	set(v): trust_by_village["A"] = v
 ## Batu bara dan status bengkel per desa. coal dan workshop_running
 ## di bawah adalah alias desa A untuk HUD dan uji lama.
 var coal_by_village: Dictionary = {"A": 18.0, "B": 12.0}
@@ -33,8 +35,20 @@ var coal: float:
 var workshop_running: bool:
 	get: return bool(workshop_by_village.get("A", false))
 	set(v): workshop_by_village["A"] = v
-var field_food: float = 60.0
+## Ekonomi empat aliran per desa: pangan, kayu, batu bara,
+## kepercayaan. field_food dan temple_trust alias desa A.
+var field_by_village: Dictionary = {"A": 60.0, "B": 48.0}
+var wood_by_village: Dictionary = {"A": 24.0, "B": 18.0}
+var trust_by_village: Dictionary = {"A": 55.0, "B": 48.0}
+var field_food: float:
+	get: return float(field_by_village.get("A", 0.0))
+	set(v): field_by_village["A"] = v
 var tension_food: bool = false
+var tension_village: String = "A"
+var tension_started_day: int = 0
+var tension_help: int = 0
+var tension_exploit: int = 0
+var tension_resolution: String = ""
 var creature_last_day: int = 0
 var reputation: Dictionary = {}
 var relations: Dictionary = {}
@@ -155,8 +169,11 @@ func _add_villagers(names: Array, village: String, center: Vector2,
 		p.village = village
 		p.family_id = id_base + i / 2
 		p.job = JOBS[i % JOBS.size()]
+		if i == 0:
+			p.job = "kepala desa"
 		p.faction = "kuil" if p.job == "pendeta" else \
-			"bengkel" if p.job == "tukang bengkel" else "warga"
+			"bengkel" if p.job == "tukang bengkel" else \
+			"keluarga-kepala-desa" if p.job == "kepala desa" else "warga"
 		p.coarse = coarse
 		p.ambition = rng.randf()
 		p.loyalty = rng.randf()
@@ -314,9 +331,13 @@ func reputation_text(pid: int) -> String:
 	return "\n".join(lines)
 
 
+func season() -> String:
+	return ["semi", "panas", "gugur", "dingin"][((day - 1) / 7) % 4]
+
+
 func clock_text() -> String:
 	var m = int(minute_of_day) % 1440
-	return "Hari %d %02d:%02d" % [day, m / 60, m % 60]
+	return "Hari %d %s %02d:%02d" % [day, season(), m / 60, m % 60]
 
 
 func to_dict(saved_unix: int) -> Dictionary:
@@ -341,7 +362,15 @@ func to_dict(saved_unix: int) -> Dictionary:
 		"pump_by_village": pump_by_village,
 		"next_building_id": next_building_id, "titles": titles,
 		"chronicle": chronicle,
-		"field_food": field_food, "tension_food": tension_food,
+				"field_food": field_food, "tension_food": tension_food,
+		"field_by_village": field_by_village,
+		"wood_by_village": wood_by_village,
+		"trust_by_village": trust_by_village,
+		"tension_village": tension_village,
+		"tension_started_day": tension_started_day,
+		"tension_help": tension_help,
+		"tension_exploit": tension_exploit,
+		"tension_resolution": tension_resolution,
 		"creature_last_day": creature_last_day,
 		"reputation": reputation, "relations": relations,
 		"tick_count": tick_count, "saved_unix": saved_unix,
@@ -382,6 +411,15 @@ static func from_dict(d: Dictionary,
 			s.pump_by_village[v] = bool(d["pump_by_village"].get(v, false))
 	s.field_food = float(d.get("field_food", 60.0))
 	s.tension_food = bool(d.get("tension_food", false))
+	for key in ["field_by_village", "wood_by_village", "trust_by_village"]:
+		if d.has(key):
+			for v in ["A", "B"]:
+				s.get(key)[v] = float(d[key].get(v, s.get(key)[v]))
+	s.tension_village = String(d.get("tension_village", "A"))
+	s.tension_started_day = int(d.get("tension_started_day", 0))
+	s.tension_help = int(d.get("tension_help", 0))
+	s.tension_exploit = int(d.get("tension_exploit", 0))
+	s.tension_resolution = String(d.get("tension_resolution", ""))
 	s.creature_last_day = int(d.get("creature_last_day", 0))
 	s.reputation = d.get("reputation", {})
 	s.relations = d.get("relations", {})

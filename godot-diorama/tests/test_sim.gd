@@ -519,5 +519,87 @@ func _init() -> void:
 		s2_30.day, alive2, s2_30.chronicle.size()])
 	check(alive2 == s2_30.persons.size(), "30 hari fase 2 desa tidak kolaps")
 
+	# --- Fase 3: ekonomi, musim, ketegangan, ambisi, bahaya ---
+	var f3 = SimState.create(occupied(), 20271)
+	var e3 = SimEngine.new(f3)
+	check(f3.season() == "semi", "musim berjalan dari hari")
+	f3.field_by_village["A"] = 90.0
+	f3.field_by_village["B"] = 20.0
+	e3._trade_between_villages()
+	check(float(f3.field_by_village["B"]) > 20.0,
+		"surplus defisit memaksa dagang antar desa")
+	# Resolusi bantu.
+	f3.field_by_village["A"] = 10.0
+	e3._tension_daily()
+	check(f3.tension_food and f3.tension_village == "A",
+		"ketegangan pangan mulai saat lumbung tipis")
+	var field3 = f3.world.find_kind("ladang", "A")
+	f3.player().pos = field3.pos + Vector2(field3.radius + 1.0, 0)
+	f3.player().fatigue = 0.0
+	for i in 3:
+		f3.player().fatigue = 0.0
+		f3.action_cooldowns.clear()
+		e3.do_action("bantu")
+	check(not f3.tension_food and f3.tension_resolution == "bantu",
+		"ketegangan selesai cara bantu")
+	# Resolusi abaikan.
+	var f3b = SimState.create(occupied(), 20272)
+	var e3b = SimEngine.new(f3b)
+	f3b.field_by_village["A"] = 10.0
+	e3b._tension_daily()
+	f3b.day += 3
+	e3b._tension_daily()
+	check(f3b.tension_resolution == "abaikan",
+		"ketegangan selesai sendiri cara abaikan")
+	# Resolusi manfaatkan.
+	var f3c = SimState.create(occupied(), 20273)
+	var e3c = SimEngine.new(f3c)
+	f3c.field_by_village["A"] = 10.0
+	e3c._tension_daily()
+	var victim = f3c.persons[1]
+	victim.food = 5
+	f3c.player().pos = victim.pos + Vector2(1.0, 0)
+	for i in 3:
+		f3c.action_cooldowns.clear()
+		victim.pos = f3c.player().pos + Vector2(1.0, 0)
+		e3c.do_action("ambil-makanan")
+	check(f3c.tension_resolution == "manfaatkan",
+		"ketegangan selesai cara manfaatkan")
+	# Ambisi merebut posisi saat lemah.
+	var f3d = SimState.create(occupied(), 20274)
+	var e3d = SimEngine.new(f3d)
+	f3d.trust_by_village["A"] = 10.0
+	var climber = f3d.persons[2]
+	climber.ambition = 0.99
+	climber.job = "petani"
+	var seized = false
+	for i in 60:
+		e3d._ambition_daily()
+		if climber.job in ["kepala desa", "pendeta", "tukang bengkel"]:
+			seized = true
+			break
+	check(seized, "warga ambisius merebut posisi")
+	# Bahaya jatuh dan tenggelam.
+	var health_before = f3d.player().health
+	e3d.hazard_fall(16.0)
+	check(f3d.player().health < health_before, "jatuh keras melukai badan")
+	f3d.player().pos = Vector2(0, 60)
+	f3d.player().health = 100.0
+	for i in 60:
+		e3d.tick()
+	check(f3d.player().health < 100.0, "air dalam menenggelamkan pelan")
+	var s3_30 = SimState.create(occupied(), 20275)
+	var e3_30 = SimEngine.new(s3_30)
+	for i in 30 * 1440:
+		e3_30.tick()
+	var alive3 = 0
+	for person in s3_30.persons:
+		if person.alive:
+			alive3 += 1
+	print("SIM30-3 day=%d season=%s fieldA=%.1f fieldB=%.1f alive=%d" % [
+		s3_30.day, s3_30.season(), float(s3_30.field_by_village["A"]),
+		float(s3_30.field_by_village["B"]), alive3])
+	check(alive3 == s3_30.persons.size(), "30 hari fase 3 desa tidak kolaps")
+
 	print("RESULT: %d PASS, %d FAIL" % [passes, failures])
 	quit(1 if failures > 0 else 0)

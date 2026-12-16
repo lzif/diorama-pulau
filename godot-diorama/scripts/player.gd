@@ -5,6 +5,9 @@ const Factory = preload("res://scripts/character_factory.gd")
 
 var joystick_vector := Vector2.ZERO
 var camera_yaw := 0.0
+## Kecepatan jatuh terakhir saat mendarat, dibaca main untuk bahaya.
+var fall_impact := 0.0
+var _was_on_floor := true
 var _parts: Dictionary = {}
 var _phase := 0.0
 var _facing := 0.0
@@ -55,11 +58,15 @@ func _physics_process(delta: float) -> void:
 		wish = wish.normalized()
 	velocity.x = wish.x * SPEED * minf(input_v.length(), 1.0)
 	velocity.z = wish.z * SPEED * minf(input_v.length(), 1.0)
+	var fall_speed = -velocity.y
 	if is_on_floor():
 		velocity.y = -1.0
 	else:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
+	if is_on_floor() and not _was_on_floor and fall_speed > 9.0:
+		fall_impact = fall_speed
+	_was_on_floor = is_on_floor()
 	# Jangan keluar pulau terlalu jauh atau jatuh ke laut dalam.
 	var flat := Vector2(global_position.x, global_position.z)
 	if flat.length() > 54.0:
