@@ -385,3 +385,15 @@ hidup kasar. Total 25 person termasuk pemain.
   sampai hilang, test_input semua lulus, headless run nol error,
   screenshot karakter v2.2 dilihat sendiri. Render software bukan
   bukti performa HP.
+
+## v2.4 (code 14) fix layout HUD
+
+- Tombol kanan atas dikecilkan dan kolomnya dikunci 76px, label
+  Karakter tidak lagi meluber keluar tepi layar.
+- Pill jam dipersempit, teks format Hari 1, 11:46, Siang, semi,
+  tidak tertimpa kartu status maupun tombol kanan atas.
+- Sheet diturunkan supaya tidak menimpa label kanan atas.
+- Uji UI baru: semua tombol permanen utuh di dalam viewport dan
+  safe area, pill jam tidak beririsan kartu status dan baris
+  kanan atas. Screenshot warga dan sheet kuil v2.4 dilihat
+  sendiri, nol kepotong.

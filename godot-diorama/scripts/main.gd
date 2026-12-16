@@ -331,7 +331,7 @@ func _tick_sim(delta: float) -> void:
 		"Siang" if _sim.minute_of_day < 990 else \
 		"Sore" if _sim.minute_of_day < 1170 else "Malam"
 	var cm = int(_sim.minute_of_day) % 1440
-	_hud.set_clock("Hari %d · %02d:%02d · %s · %s" % [_sim.day,
+	_hud.set_clock("Hari %d, %02d:%02d, %s, %s" % [_sim.day,
 		cm / 60, cm % 60, phase, _sim.season()])
 	_hud.set_fps(Engine.get_frames_per_second())
 	var chronicle_lines: Array[String] = []

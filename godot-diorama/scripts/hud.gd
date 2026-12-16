@@ -151,6 +151,9 @@ var _bars: Dictionary = {}
 var _bar_vals: Dictionary = {}
 var _inv_labels: Dictionary = {}
 var _clock_label: Label
+var _clock_pill: PanelContainer
+var _status_card: PanelContainer
+var _top_row: HBoxContainer
 var _toast: Label
 var _toast_until := 0.0
 var _fps: Label
@@ -261,6 +264,7 @@ func _update_safe_area() -> void:
 
 func _build_status_card() -> void:
 	var card := PanelContainer.new()
+	_status_card = card
 	card.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	card.offset_left = 18 + _safe.x
 	card.offset_top = 16 + _safe.y
@@ -331,34 +335,39 @@ func _build_status_card() -> void:
 
 func _build_clock() -> void:
 	var pill := PanelContainer.new()
+	_clock_pill = pill
 	pill.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	pill.offset_left = -260
-	pill.offset_right = 260
+	pill.offset_left = -200
+	pill.offset_right = 200
 	pill.offset_top = 16 + _safe.y
 	pill.offset_bottom = 70 + _safe.y
 	var style := _card_style(27)
 	pill.add_theme_stylebox_override("panel", style)
 	add_child(pill)
-	_clock_label = _label("Hari 1 · 08.00", 23)
+	_clock_label = _label("Hari 1, 08:00, Pagi, semi", 21)
+	_clock_label.clip_text = true
 	_clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_clock_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	pill.add_child(_clock_label)
 
 func _build_top_buttons() -> void:
 	var row := HBoxContainer.new()
+	_top_row = row
 	row.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	row.offset_left = -470 - _safe.z
+	row.offset_left = -384 - _safe.z
 	row.offset_right = -20 - _safe.z
 	row.offset_top = 16 + _safe.y
 	row.offset_bottom = 128 + _safe.y
 	row.alignment = BoxContainer.ALIGNMENT_END
-	row.add_theme_constant_override("separation", 14)
+	row.add_theme_constant_override("separation", 10)
 	add_child(row)
 	for pair in [["Kronik", "Kronik"], ["Gelar", "Gelar"], ["Dewa", ""],
 			["Karakter", ""]]:
 		var col := VBoxContainer.new()
+		col.custom_minimum_size = Vector2(76, 0)
 		col.add_theme_constant_override("separation", 2)
-		var b := _round_button(pair[0].left(1), 76, 28)
+		var b := _round_button(pair[0].left(1), 68, 26)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		var tab := String(pair[1])
 		var mode := String(pair[0]).to_lower()
 		if tab != "":
@@ -366,7 +375,8 @@ func _build_top_buttons() -> void:
 		else:
 			b.pressed.connect(func() -> void: camera_preset.emit(mode))
 		col.add_child(b)
-		var lab := _label(pair[0], 17)
+		var lab := _label(pair[0], 16)
+		lab.clip_text = true
 		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		col.add_child(lab)
 		row.add_child(col)
@@ -411,7 +421,7 @@ func _build_sheet() -> void:
 	_sheet.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_sheet.offset_left = -560 - _safe.z
 	_sheet.offset_right = -22 - _safe.z
-	_sheet.offset_top = -620 - _safe.w
+	_sheet.offset_top = -596 - _safe.w
 	_sheet.offset_bottom = -22 - _safe.w
 	_sheet.add_theme_stylebox_override("panel", _card_style(32))
 	_sheet.visible = false

@@ -25,6 +25,7 @@ func _init() -> void:
 
 
 func _run() -> void:
+	root.size = Vector2i(1280, 720)
 	await process_frame
 	_test_joystick_vectors()
 	_test_movement_directions()
@@ -255,6 +256,31 @@ func _test_contextual_ui() -> void:
 	_check("tidak ada grid tombol permanen", grids == 0, str(grids) + " grid")
 	_check("tombol permanen sedikit", visible_buttons <= 12,
 		str(visible_buttons) + " tombol terlihat")
+	# Semua tombol permanen utuh di dalam viewport dan safe area,
+	# pill jam tidak tertimpa kartu status maupun baris kanan atas.
+	var vp_rect := Rect2(Vector2(8, 8), Vector2(1280, 720) - Vector2(16, 16))
+	var clipped: Array = []
+	stack = [hud]
+	while not stack.is_empty():
+		var node2 = stack.pop_back()
+		if node2 is Button and (node2 as Button).is_visible_in_tree():
+			var r := (node2 as Button).get_global_rect()
+			if not vp_rect.encloses(r):
+				clipped.append("%s %s" % [(node2 as Button).text, r])
+		for child2 in node2.get_children():
+			stack.append(child2)
+	_check("semua tombol permanen utuh di viewport", clipped.is_empty(),
+		"kepotong: " + str(clipped))
+	_check("pill jam tidak tertimpa kartu status",
+		not hud._clock_pill.get_global_rect().intersects(
+			hud._status_card.get_global_rect()),
+		str(hud._clock_pill.get_global_rect()) + " vs "
+		+ str(hud._status_card.get_global_rect()))
+	_check("pill jam tidak tertimpa tombol kanan atas",
+		not hud._clock_pill.get_global_rect().intersects(
+			hud._top_row.get_global_rect()),
+		str(hud._clock_pill.get_global_rect()) + " vs "
+		+ str(hud._top_row.get_global_rect()))
 	# Sheet kategori membuka kata kerja, debug di luar zona joystick.
 	hud._toggle_sheet("Bangun")
 	_check("sheet Bangun terbuka", hud._sheet.visible
