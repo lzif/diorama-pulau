@@ -96,8 +96,8 @@ static func sphere(parent: Node3D, pos: Vector3, radius: float, color: Color,
 	var mesh := SphereMesh.new()
 	mesh.radius = radius
 	mesh.height = radius * 2.0
-	mesh.radial_segments = 14
-	mesh.rings = 8
+	mesh.radial_segments = 10
+	mesh.rings = 6
 	mesh.material = material if material != null else mat(color)
 	mi.mesh = mesh
 	mi.position = pos

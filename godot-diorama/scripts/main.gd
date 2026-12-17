@@ -36,6 +36,7 @@ var _sim: RefCounted
 var _engine: RefCounted
 var _tick_acc := 0.0
 var _save_acc := 0.0
+var _hud_acc := 1.0
 var _message_until := 0.0
 var _saved: Dictionary = {}
 var _load_status := "belum-ada"
@@ -180,8 +181,8 @@ func _build_environment() -> void:
 	_sun.shadow_enabled = true
 	_sun.shadow_bias = 0.06
 	_sun.shadow_normal_bias = 1.6
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	_sun.directional_shadow_max_distance = 260.0
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	_sun.directional_shadow_max_distance = 130.0
 	_sun.light_angular_distance = 1.2
 	add_child(_sun)
 
@@ -328,6 +329,12 @@ func _tick_sim(delta: float) -> void:
 	for e in _sim.events:
 		_hud.set_message(e.message)
 	_sim.events.clear()
+	# Teks HUD, kronik, dan reputasi dibangun ulang maksimal 4x
+	# per detik, bukan tiap frame. Konteks aksi tetap terasa responsif.
+	_hud_acc += delta
+	if _hud_acc < 0.25:
+		return
+	_hud_acc = 0.0
 	var near = _engine.nearest_person(me.pos, 4.2)
 	if not _shot_ctx:
 		_update_hud_context(me, near)

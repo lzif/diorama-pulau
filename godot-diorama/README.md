@@ -65,7 +65,7 @@ mkdir -p ~/workspace/your_files/game-sandbox-pulau-godot
 ```
 
 Export preset: Android arm64-v8a saja, package `id.luki.dioramapulau`,
-nama app "Diorama Pulau", renderer GL Compatibility, orientasi sensor
+nama app "Diorama Pulau", renderer Mobile Vulkan, orientasi sensor
 landscape, gradle build mati (template prebuilt), APK signed.
 
 ## Verifikasi yang sudah dilakukan
@@ -703,3 +703,24 @@ suksesi pengikut.
   dictionary yang dicek.
 - UI tidak disentuh di rilis ini, tampilan sama dengan
   0.3.1. Status menunggu uji HP fisik.
+
+## v0.3.3 (code 18) Vulkan Mobile dan fix lag
+
+- Renderer diganti dari GL Compatibility OpenGL ES ke Mobile
+  Vulkan. MSAA 3D turun 4x ke 2x, shadow directional 2 split
+  1024 jarak 130, atlas positional 512.
+- Mesh statis code-drawn digabung static batcher vertex-color,
+  bangunan fadeable per root, sisa dunia per sel grid 4x4,
+  badan chibi per pivot animasi. Emissive, terrain, jalan,
+  plaza, roda gigi, kristal, dan MultiMesh tidak digabung.
+- NPC interpolasi snapshot antar tick sim 0,5 detik, makhluk
+  kuno smoothing sudut dengan snap lompatan waktu, teks HUD
+  dibangun ulang maksimal 4x per detik.
+- Profiling mesin software render skenario sama kamera
+  karakter 640x360: draw call 4123 ke 477, node 1590 ke 737,
+  primitif 787664 ke 357328, objek digambar 4256 ke 610.
+  Angka mesin bukan bukti FPS HP. Vulkan tidak bisa jalan di
+  VM build karena tidak ada ICD, screenshot verifikasi memakai
+  override GL Compatibility dan visual sama.
+- Uji semua suite nol FAIL, simulasi 30 hari bersih.
+  Status menunggu uji HP fisik FPS dan gerak NPC.

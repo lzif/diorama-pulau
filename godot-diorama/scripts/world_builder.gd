@@ -4,6 +4,7 @@ extends Node3D
 
 const Geo = preload("res://scripts/geo.gd")
 const WorldNature = preload("res://scripts/world_nature.gd")
+const StaticBatcher = preload("res://scripts/static_batcher.gd")
 const WorldData = preload("res://scripts/sim/world_data.gd")
 
 var rng := RandomNumberGenerator.new()
@@ -64,6 +65,8 @@ func build() -> Dictionary:
 	_build_paths()
 	_build_forest()
 	nature.build_rocks_and_flowers()
+	# Gabung mesh statis: 1138 MeshInstance jadi puluhan draw call.
+	StaticBatcher.batch_world(self, roofs)
 	_validate_layout()
 	return {
 		"player_spawn": Vector3(Geo.VILLAGE_A.x + 2.6, 0, Geo.VILLAGE_A.y + 3.4),
@@ -206,6 +209,7 @@ func _build_terrain() -> void:
 	m.roughness = 1.0
 	mesh.surface_set_material(0, m)
 	var mi := MeshInstance3D.new()
+	mi.set_meta("no_batch", true)
 	mi.mesh = mesh
 	add_child(mi)
 	_terrain_mi = mi
@@ -327,6 +331,7 @@ func _ribbon(points: Array[Vector2], width: float, color: Color) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("no_batch", true)
 	add_child(mi)
 
 
@@ -601,6 +606,7 @@ func _plaza(parent: Node3D, center: Vector2, radius: float) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("no_batch", true)
 	parent.add_child(mi)
 
 
@@ -746,6 +752,7 @@ func _build_workshop(parent: Node3D, pos: Vector3, rot_y: float, s: float, villa
 	Geo.cyl(shop, Vector3(1.7, 1.5, 2.32), 0.16, 0.55, IRON,
 		Vector3(PI * 0.5, 0, 0), 10)
 	var gear := Node3D.new()
+	gear.set_meta("no_batch", true)
 	gear.position = Vector3(1.7, 1.5, 2.55)
 	shop.add_child(gear)
 	var torus := TorusMesh.new()

@@ -15,6 +15,12 @@ var _carry: Node3D
 var _obstacles: Array = []
 var person: RefCounted = null
 var _last_pos = Vector3.ZERO
+## Interpolasi snapshot antar tick sim 0,5 detik: posisi sim melompat
+## tiap tick, view berjalan konstan dari snapshot lama ke baru.
+var _snap_from := Vector2.ZERO
+var _snap_to := Vector2.ZERO
+var _snap_t := 1.0
+const SNAP_SECONDS := 0.5
 ## Heightfield data dunia, sumber tinggi tanah view warga.
 var world_data: RefCounted = null
 
@@ -75,6 +81,8 @@ func bind_person(p: RefCounted, seed_value: int) -> void:
 	scale = Vector3.ONE * s
 	global_position = Vector3(p.pos.x, _ground_y(p.pos.x, p.pos.y), p.pos.y)
 	_last_pos = global_position
+	_snap_from = p.pos
+	_snap_to = p.pos
 	if _rng.randf() < 0.45:
 		_carry = Node3D.new()
 		_carry.position = Vector3(0, 0.78, 0.42)
@@ -91,14 +99,25 @@ func _process(delta: float) -> void:
 			(_parts["root"] as Node3D).rotation.x = -PI / 2.0
 			Factory.animate_walk(_parts, _phase, 0.0)
 			return
-		var target = Vector3(person.pos.x,
-			_ground_y(person.pos.x, person.pos.y), person.pos.y)
+		if person.pos != _snap_to:
+			# Tick sim baru: mulai dari posisi view sekarang, bukan
+			# lompat ke snapshot lama, supaya tidak ada hentakan.
+			_snap_from = Vector2(global_position.x, global_position.z)
+			_snap_to = person.pos
+			_snap_t = 0.0
+			if _snap_from.distance_to(_snap_to) > 3.5:
+				_snap_from = _snap_to
+				_snap_t = 1.0
+		_snap_t = minf(_snap_t + delta / SNAP_SECONDS, 1.0)
+		var interp := _snap_from.lerp(_snap_to, _snap_t)
+		var target = Vector3(interp.x,
+			_ground_y(interp.x, interp.y), interp.y)
 		var before = global_position
-		global_position = global_position.lerp(target, clampf(delta * 10.0, 0, 1))
+		global_position = target
 		var step = global_position - before
 		step.y = 0.0
 		var speed = step.length() / maxf(delta, 0.001)
-		var moving = speed > 0.15 and person.activity != "tidur"
+		var moving = speed > 0.15
 		if moving:
 			_phase += delta * walk_phase_rate(speed)
 			var root = _parts["root"] as Node3D

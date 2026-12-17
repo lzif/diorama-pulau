@@ -25,6 +25,7 @@ static func angle_at_minute(minute: float) -> float:
 
 
 func _ready() -> void:
+	_angle = angle_at_minute(sim_minute)
 	_body = Node3D.new()
 	add_child(_body)
 	var hide := Color(0.46, 0.58, 0.42)
@@ -77,7 +78,16 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	_angle = angle_at_minute(sim_minute)
+	# Menit sim melompat tiap tick 0,5 detik, sudut view mengejar
+	# dengan laju konstan supaya langkah tidak putus-putus.
+	var target_angle := angle_at_minute(sim_minute)
+	var diff := wrapf(target_angle - _angle, -PI, PI)
+	# Lompatan waktu besar langsung snap, smoothing hanya tick normal.
+	if absf(diff) > TAU / 1440.0 * 3.0:
+		_angle = target_angle
+	else:
+		var max_step := TAU / 1440.0 / 0.5 * delta
+		_angle += clampf(diff, -max_step, max_step)
 	_phase += delta * 1.55
 	_update_transform(delta)
 	var swings := [0.0, PI, PI, 0.0]

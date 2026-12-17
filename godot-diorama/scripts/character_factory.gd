@@ -3,6 +3,7 @@ extends RefCounted
 ## bagian yang bergerak (tangan, kaki, badan) untuk animasi prosedural.
 
 const Geo = preload("res://scripts/geo.gd")
+const StaticBatcher = preload("res://scripts/static_batcher.gd")
 
 const SKIN_TONES: Array[Color] = [
 	Color(0.98, 0.80, 0.64), Color(0.92, 0.68, 0.50),
@@ -94,6 +95,9 @@ static func make_chibi(rng: RandomNumberGenerator, hooded: bool = false,
 				Geo.sphere(head, Vector3(0, 0.16, -0.04), 0.35, hair, Vector3(1.0, 0.78, 1.0))
 				Geo.sphere(head, Vector3(0, 0.44, -0.10), 0.14, hair)
 
+	# Satu draw call per pivot, bukan per primitif badan.
+	for pivot in [leg_l, leg_r, arm_l, arm_r, body, head]:
+		StaticBatcher.batch_direct(pivot)
 	return {
 		"root": root, "body": body, "head": head,
 		"arm_l": arm_l, "arm_r": arm_r, "leg_l": leg_l, "leg_r": leg_r,
