@@ -17,8 +17,8 @@ func build_fields(center: Vector2, rot_y: float, village_tag: String = "A") -> v
 	b.add_child(field)
 	b._register_occupied(center, 6.6, "ladang" + village_tag)
 	var strip_colors: Array[Color] = [
-		Color(0.88, 0.74, 0.34), Color(0.55, 0.76, 0.36),
-		Color(0.80, 0.64, 0.38), Color(0.62, 0.80, 0.40),
+		Color(0.90, 0.76, 0.38), Color(0.58, 0.78, 0.40),
+		Color(0.82, 0.66, 0.42), Color(0.66, 0.82, 0.44),
 	]
 	# Strip ladang tersegmentasi mengikuti tinggi terrain di tiap segmen,
 	# bukan papan datar besar yang melayang atau tenggelam di lereng.
@@ -70,6 +70,27 @@ func build_fields(center: Vector2, rot_y: float, village_tag: String = "A") -> v
 				var rail = Geo.box(field, mid, Vector3(length, 0.11, 0.11), WOOD)
 				rail.rotation.z = atan2(top.y - prev.y, top.x - prev.x)
 			prev = top
+
+
+	# Orang-orangan sawah dan keranjang panen di tepi ladang.
+	var sx = 5.6
+	var sz = -3.4
+	var swp = center + Vector2(sx, sz).rotated(-rot_y)
+	var sy = b._ground_y(swp.x, swp.y)
+	Geo.cyl(field, Vector3(sx, sy + 0.95, sz), 0.07, 1.9, WOOD_DARK,
+		Vector3.ZERO, 7)
+	Geo.box(field, Vector3(sx, sy + 1.45, sz), Vector3(1.25, 0.12, 0.12),
+		WOOD_DARK)
+	Geo.box(field, Vector3(sx, sy + 1.28, sz), Vector3(0.62, 0.85, 0.34),
+		Color(0.36, 0.58, 0.66))
+	Geo.cyl(field, Vector3(sx, sy + 1.92, sz), 0.46, 0.08,
+		Color(0.88, 0.72, 0.42), Vector3.ZERO, 12)
+	Geo.sphere(field, Vector3(sx, sy + 1.78, sz), 0.24,
+		Color(0.94, 0.82, 0.62))
+	Geo.cyl(field, Vector3(-5.8, b._ground_y(center.x - 5.8, center.y + 3.4) + 0.3, 3.4),
+		0.42, 0.6, WOOD, Vector3.ZERO, 10)
+	Geo.sphere(field, Vector3(-5.8, b._ground_y(center.x - 5.8, center.y + 3.4) + 0.68, 3.4),
+		0.34, Color(0.94, 0.68, 0.30), Vector3(1, 0.75, 1))
 
 
 func build_dock() -> void:
@@ -144,6 +165,16 @@ func build_rocks_and_flowers() -> void:
 		b._register_occupied(Vector2(spots[i].x, spots[i].z), 0.9,
 			"batu" + str(i))
 	b._fill_multimesh(rock_mesh, spots, 0.1, 0.45, 1.45)
+	var moss_mesh = SphereMesh.new()
+	moss_mesh.radius = 0.55
+	moss_mesh.height = 1.1
+	moss_mesh.radial_segments = 8
+	moss_mesh.rings = 5
+	moss_mesh.material = Geo.mat(Color(0.42, 0.70, 0.36))
+	var moss_spots: Array[Vector3] = []
+	for s in spots:
+		moss_spots.append(s + Vector3(0.15, 0.42, -0.1))
+	b._fill_multimesh(moss_mesh, moss_spots, 0.1, 0.45, 1.2)
 	# Bunga warna-warni dekat desa dan jalan.
 	var flower_mesh = SphereMesh.new()
 	flower_mesh.radius = 0.14
@@ -163,4 +194,12 @@ func build_rocks_and_flowers() -> void:
 		var h = b._ground_y(x, z)
 		if h > 0.8 and b._is_clear(Vector2(x, z), 0.35):
 			fspots.append(Vector3(x, h, z))
-	b._fill_multimesh(flower_mesh, fspots, 0.16, 0.65, 1.05)
+	b._fill_multimesh(flower_mesh, fspots, 0.30, 0.65, 1.05)
+	# Daun rendah di bawah tiap bunga, rumpun bukan manik tunggal.
+	var leaf_mesh = SphereMesh.new()
+	leaf_mesh.radius = 0.24
+	leaf_mesh.height = 0.48
+	leaf_mesh.radial_segments = 7
+	leaf_mesh.rings = 4
+	leaf_mesh.material = Geo.mat(Color(0.36, 0.68, 0.34))
+	b._fill_multimesh(leaf_mesh, fspots, 0.12, 0.8, 1.3)

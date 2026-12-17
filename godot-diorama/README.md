@@ -1,6 +1,14 @@
 # Diorama Pulau — Godot 4 Android
 
-v2.3: UI kontekstual port demo yang disetujui pemilik. Layar bersih tanpa grid tombol, satu aksi utama berubah per konteks terdekat, sheet Lainnya dan kategori Bangun/Kuasa/Dunia menampung semua kata kerja, panel Kronik/Gelar/Faksi geser dari kanan.
+v0.4.0: Paket A Astra plus arah seni D gabungan terkunci pemilik
+17 Desember 2026. Fondasi miniatur kayu dicat bersih, jejak hidup
+buku cerita dari kebun, kain jemuran, lapak bergaris, dan jalur
+aus, dua kutub cahaya teal rune kuil lawan oranye api bengkel
+dan lentera, warga di pusat adegan, medieval magic steampunk
+dan makhluk kuno campur di kedua desa. UI kontekstual tetap:
+layar bersih tanpa grid tombol, satu aksi utama per konteks
+terkunci ID, sheet Lainnya dan kategori Bangun/Kuasa/Dunia,
+panel Kronik/Gelar/Faksi dari kanan.
 
 Game sandbox pulau 3D diorama low-poly cozy, dua desa campur medieval +
 magic + steampunk, makhluk kuno raksasa mengelilingi pulau, kamera zoom
@@ -724,3 +732,61 @@ suksesi pengikut.
   override GL Compatibility dan visual sama.
 - Uji semua suite nol FAIL, simulasi 30 hari bersih.
   Status menunggu uji HP fisik FPS dan gerak NPC.
+
+## v0.4.0 (code 18) Paket A Astra dan arah seni D terkunci
+
+- Arah seni D gabungan terkunci pemilik 17 Desember 2026:
+  fondasi miniatur kayu dicat bersih, jejak hidup buku cerita
+  dari kebun, kain jemuran, lapak bergaris, baki dagangan, dan
+  jalur aus ke kuil bengkel lapak, dua kutub cahaya teal rune
+  kuil lawan oranye api bengkel dan lentera, warga di pusat,
+  medieval magic steampunk makhluk kuno campur kedua desa.
+  Sumur terbuka dengan air dan ember, alas miniatur di kaki
+  warga, profesi terbaca dari caping, selempang pendeta, apron
+  bengkel, tas pedagang, dan selempang kepala desa.
+- A1 sasaran terkunci ID sejak konteks tampil, penanda cincin
+  dan penunjuk di badan atau struktur, tap badan memilih di
+  kerumunan, orang lewat tidak mengambil alih, sasaran pergi
+  atau berubah membatalkan aksi nol biaya nol waktu.
+- A2 semua tombol preview jujur dari aturan eksekusi: Rawat
+  nama pasien dengan biaya badan penyembuh, Minta Dirawat nama
+  penyembuh, tidur jam bangun dan bayaran atau utang, ritual
+  sesaji 60 menit tanpa cooldown dari tap kosong, stok pesta
+  persis satu desimal dan porsi kurang, makhluk 2 pangan,
+  bangun biaya kayu dan menit persis, upah bantu tertulis.
+- A3 hasil tindakan antrian pesan tidak tertimpa, duplikat
+  digabung, teks panjang dapat waktu baca, penerima dan angka
+  perubahan tampil sebagai teks melayang dan cincin di lokasi
+  nyata, titik sambaran petir diperlihatkan, bekal berpindah
+  terlihat dari pemberi ke penerima.
+- A4 plaza fokus: kepala lampu lebih kecil dan ikut fade
+  kamera, atap sumur mengecil, jam HUD dan matahari satu
+  sumber diblend pagi senja malam termasuk dekat warga,
+  alas miniatur membuat kaki terbaca menapak.
+- A5 HUD rapi 16:9 dan layar lebar: ikon Kronik Gelar Dewa
+  Karakter beda bentuk dengan caption beralas kontras, sheet
+  menyembunyikan kluster di belakangnya, judul deskripsi wrap
+  dan kolom biaya terpisah, stok tas dan desa bernama terpisah
+  di kartu status, Debug tetap terlihat.
+- A6 sapaan warga nyata dekat badan sejak menit awal, kartu
+  panduan bicara, bantu upah pertama, makan, calon tempat
+  tidur, tombol Abaikan sekali dan save lama tidak mengulang
+  tutorial.
+- A7 bekas aksi utuh: sembunyi struktur terikat building_id
+  dan idempoten, hancur lapak tidak menghilangkan rumah
+  sebelah, bekas kuil bengkel rumah lapak sumur tidak
+  menawarkan layanan dan tidak solid di navigasi, bayangan
+  titik bangun cocok arah hadap dan orbit, jalan plaza jejak
+  duduk ulang sesudah terrain berubah.
+- Determinisme sim dan save lama dijaga: tidak ada undian
+  dekorasi baru di jalur RNG layout, skema save tetap v9,
+  field onboarding baru toleran untuk save lama.
+- Verifikasi v0.4.0: test_sim 144, test_dialogue 44,
+  test_festival 41, test_apprentice 41, test_followers 51,
+  test_succession 30, test_paket_a 38, test_resume 99
+  termasuk Sim30 seed 20261216 dan 777, test_input ALL TESTS
+  PASS, semua 0 FAIL. Profiling render perangkat lunak
+  kamera karakter desa A: draw call rata-rata 275, node 875,
+  primitif 433859, objek digambar 419. Angka mesin ini bukan
+  FPS HP. Screenshot pagi senja malam dewa dan sheet kuil
+  dicek visual terhadap arah D terkunci.

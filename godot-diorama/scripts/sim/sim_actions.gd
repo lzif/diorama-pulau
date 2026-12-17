@@ -59,13 +59,47 @@ func _give_take(action: String, me, near) -> String:
 	return "Kamu mengambil %s dari %s. Dia melihatnya." % [item, near.display_name]
 
 
-func _help_work(me, near) -> String:
-	var b = state.world.nearest(me.pos,
-		["ladang", "bengkel", "kuil", "pasar", "sumur"], 7.0)
+## Upah bantu yang akan diterima, dihitung dari aturan yang sama
+## dengan eksekusi supaya tombol tidak menjanjikan yang lain.
+func help_wage(me, near, locked_place = null) -> String:
+	var b = locked_place if locked_place != null else state.world.nearest(
+		me.pos, ["ladang", "bengkel", "kuil", "pasar", "sumur"], 7.0)
+	if b == null and near == null:
+		return "dekati tempat kerja atau warga"
+	if b != null and b.kind == "bengkel":
+		if not bool(state.workshop_by_village.get(b.village, false)):
+			return "angkut bara, bengkel desa %s jalan lagi" % b.village
+		if float(state.coal_by_village[b.village]) < 0.5:
+			return "bengkel kehabisan bara, belum ada hasil"
+		return "upah 1 kayu, bara desa %s -0,5" % b.village
+	var village = b.village if b != null else near.village
+	if b != null and b.kind == "kuil":
+		return "percaya desa %s naik, pangan hanya dari surplus" % village
+	var field_now = float(state.field_by_village[village])
+	var gained = 0.0
+	if field_now < 90.0:
+		var has_tool = false
+		for rec_b in state.world.buildings:
+			if rec_b.kind == "alat" and rec_b.condition > 0.0 \
+					and rec_b.owner_person_id == me.person_id:
+				has_tool = true
+		gained = minf(4.0 if has_tool else 2.5, 90.0 - field_now)
+	if field_now + gained > 25.0:
+		return "upah 1 pangan dari lumbung desa %s" % village
+	return "lumbung desa %s tipis, tanpa upah pangan" % village
+
+
+func _help_work(me, near, locked_place = null) -> String:
+	var b = locked_place if locked_place != null else state.world.nearest(
+		me.pos, ["ladang", "bengkel", "kuil", "pasar", "sumur"], 7.0)
 	if b == null and near == null:
 		return "Dekati ladang, bengkel, kuil, pasar, atau warga untuk bantu kerja."
 	if me.fatigue >= 92.0:
 		return "Badanmu terlalu lelah untuk kerja, tidur dulu."
+	if b != null and b.kind == "bengkel" \
+			and bool(state.workshop_by_village.get(b.village, false)) \
+			and float(state.coal_by_village[b.village]) < 0.5:
+		return "Bengkel kehabisan batu bara, kerja belum menghasilkan apa-apa. Tidak ada biaya."
 	var target_key = str(b.building_id) if b != null else "warga" + str(near.person_id)
 	if e._cooldown_blocked("bantu", target_key, 240):
 		return "Tempat ini sudah cukup dibantu untuk sekarang, kembali nanti."
@@ -76,11 +110,9 @@ func _help_work(me, near) -> String:
 			state.coal_by_village[b.village] = clampf(
 				float(state.coal_by_village[b.village]) + 2.0, 0.0, 40.0)
 			return "Kamu mengangkut batu bara, bengkel desa %s bisa jalan lagi." % b.village
-		if float(state.coal_by_village[b.village]) < 0.5:
-			return "Bengkel kehabisan batu bara, kerja tidak menghasilkan apa-apa."
 		state.coal_by_village[b.village] = float(state.coal_by_village[b.village]) - 0.5
 		me.wood += 1
-		return "Kamu bantu di bengkel, dapat kayu hasil olahan."
+		return "Kamu bantu di bengkel, dapat 1 kayu hasil olahan."
 	if state.tension_food and b != null \
 			and b.village == state.tension_village:
 		state.tension_help += 1
@@ -125,22 +157,42 @@ func _help_work(me, near) -> String:
 	return "Kamu bantu kerja, desa dapat pangan. Lumbung tipis, tidak ada upah makanan."
 
 
-func _sleep(me) -> String:
-	var bed = state.world.nearest(me.pos, ["rumah", "kuil", "rumah-pemain"], 6.5)
+## Rencana tidur yang sama untuk preview tombol dan eksekusi:
+## tempat, menit maju, jam bangun, dan bayaran atau utang.
+func sleep_plan(me, locked_bed = null) -> Dictionary:
+	var bed = locked_bed if locked_bed != null else state.world.nearest(
+		me.pos, ["rumah", "kuil", "rumah-pemain"], 6.5)
 	if bed == null:
-		return "Cari rumah atau kuil untuk tidur aman malam ini."
+		return {}
 	var minute = state.minute_of_day
 	var advance: int
 	var nap = false
 	if minute >= 360.0 and minute < 1020.0:
-		# Siang hari hanya tidur siang singkat, tidak bisa 23 jam.
 		advance = 120
 		nap = true
 	else:
 		advance = int(360.0 - minute)
 		if advance <= 0:
 			advance += 1440
-		advance = mini(advance, 600)
+		advance = mini(advance, 840)
+	var pay = ""
+	if bed.kind == "rumah" and bed.owner_person_id > 0 \
+			and bed.owner_person_id != me.person_id:
+		pay = "bayar 1 pangan ke pemilik" if me.food > 0 \
+			else "tanpa pangan jadi utang ke pemilik"
+	elif bed.kind == "rumah-pemain" and bed.owner_person_id != me.person_id:
+		pay = "menempati rumah tokoh lama, tagihan ikut"
+	return {"bed": bed, "advance": advance, "nap": nap,
+		"wake": int(minute + advance) % 1440, "pay": pay}
+
+
+func _sleep(me, locked_bed = null) -> String:
+	var plan = sleep_plan(me, locked_bed)
+	if plan.is_empty():
+		return "Cari rumah atau kuil untuk tidur aman malam ini."
+	var bed = plan["bed"]
+	var advance: int = plan["advance"]
+	var nap: bool = plan["nap"]
 	var sleep_note = ""
 	if bed.kind == "rumah" and bed.owner_person_id > 0 \
 			and bed.owner_person_id != me.person_id:

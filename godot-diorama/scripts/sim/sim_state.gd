@@ -101,6 +101,10 @@ var heal_service_day: Dictionary = {"A": -1, "B": -1}
 var creature_health: float = 300.0
 var creature_mood: float = 0.0
 var creature_alive: bool = true
+## Tahap sapaan awal: 0 sapa, 1 bantu, 2 makan, 3 cari tidur,
+## 99 selesai atau diabaikan. Save lama tanpa field ini dianggap
+## selesai supaya tutorial tidak berulang saat resume.
+var onboarding_stage: int = 99
 
 
 static func create(occupied: Array, seed_v: int = 16122026,
@@ -112,6 +116,7 @@ static func create(occupied: Array, seed_v: int = 16122026,
 		s.world = world_v
 	s.world.load_footprints(occupied)
 	s._create_people()
+	s.onboarding_stage = 0
 	return s
 
 
@@ -432,6 +437,7 @@ func to_dict(saved_unix: int) -> Dictionary:
 		"creature_health": creature_health,
 		"creature_mood": creature_mood,
 		"creature_alive": creature_alive,
+		"onboarding_stage": onboarding_stage,
 		"chronicle": chronicle,
 				"field_food": field_food, "tension_food": tension_food,
 		"field_by_village": field_by_village,
@@ -505,6 +511,7 @@ static func from_dict(d: Dictionary,
 	s.creature_health = float(d.get("creature_health", 300.0))
 	s.creature_mood = float(d.get("creature_mood", 0.0))
 	s.creature_alive = bool(d.get("creature_alive", true))
+	s.onboarding_stage = int(d.get("onboarding_stage", 99))
 	s.chronicle = d.get("chronicle", [])
 	if d.has("heal_service_day"):
 		for v in ["A", "B"]:

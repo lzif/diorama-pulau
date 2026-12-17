@@ -18,23 +18,52 @@ func _init(engine: RefCounted) -> void:
 ## Irisan sandbox Fase 1b: bangun skala kecil yang menyentuh
 ## kebutuhan warga. Pagar melindungi ladang, peti menyimpan makanan,
 ## pohon tanam tumbuh dan menyumbang pangan.
-func _build_structure(action: String, me) -> String:
+static func build_cost(kind: String) -> int:
+	return 1 if kind == "pohon" else 12 if kind == "rumah" \
+		else 14 if kind in ["mesin", "tambang"] \
+		else 10 if kind in ["gudang", "menara"] \
+		else 6 if kind == "alat" else 2
+
+
+static func build_radius(kind: String) -> float:
+	return 2.2 if kind in ["rumah", "gudang", "menara"] else 0.9
+
+
+## Titik bangun di depan badan sesuai arah hadap. Preview ghost
+## dan eksekusi memakai fungsi ini, jadi orbit tidak menggesernya.
+static func build_spot(me, facing: Vector2) -> Vector2:
+	var dir = facing.normalized() if facing.length() > 0.01 \
+		else Vector2(0.0, 1.0)
+	return me.pos + dir * 2.4
+
+
+## Alasan titik bangun tidak sah, kosong bila sah.
+func build_blocker(kind: String, spot: Vector2) -> String:
+	if state.world.height_at(spot.x, spot.y) < 0.35:
+		return "tanah di depanmu air atau pantai"
+	for b in state.world.buildings:
+		if b.condition > 0.0 and spot.distance_to(b.pos) \
+				< b.radius + build_radius(kind):
+			return "terlalu dekat %s" % b.kind
+	return ""
+
+
+func _build_structure(action: String, me, facing: Vector2 = Vector2(0, 1)) -> String:
 	var kind = action.trim_prefix("bangun-")
 	var record_kind = "pohon-tanam" if kind == "pohon" else \
 		"rumah-pemain" if kind == "rumah" else kind
-	var cost = 1 if kind == "pohon" else 12 if kind == "rumah" \
-		else 14 if kind in ["mesin", "tambang"] else 10 if kind in ["gudang", "menara"] \
-		else 6 if kind == "alat" else 2
+	var cost = build_cost(kind)
 	if me.wood < cost:
 		return "Butuh %d kayu untuk bangun %s." % [cost, kind]
 	if me.fatigue >= 92.0:
 		return "Terlalu lelah untuk membangun, tidur dulu."
-	var spot = me.pos + Vector2(0.0, 2.4)
-	if state.world.height_at(spot.x, spot.y) < 0.35:
-		return "Tanah di depanmu air atau pantai, tidak bisa dibangun."
-	for b in state.world.buildings:
-		if b.condition > 0.0 and spot.distance_to(b.pos) < b.radius + 1.0:
-			return "Terlalu dekat %s, cari tempat lapang." % b.kind
+	var spot = build_spot(me, facing)
+	var blocker = build_blocker(kind, spot)
+	if blocker != "":
+		return "Terlalu dekat atau tanah tidak sah: %s. Cari tempat lapang." % blocker \
+			if blocker.begins_with("terlalu") else \
+			"Tanah di depanmu air atau pantai, tidak bisa dibangun."
+
 	me.wood -= cost
 	me.fatigue = clampf(me.fatigue + 8.0, 0.0, 100.0)
 	var rec = BuildingRecord.new()
@@ -44,7 +73,7 @@ func _build_structure(action: String, me) -> String:
 	rec.village = "A" if spot.distance_to(Geo.VILLAGE_A) \
 		< spot.distance_to(Geo.VILLAGE_B) else "B"
 	rec.pos = spot
-	rec.radius = 2.2 if kind in ["rumah", "gudang", "menara"] else 0.9
+	rec.radius = build_radius(kind)
 	rec.owner_person_id = me.person_id
 	rec.condition = 25.0 if kind == "pohon" else 100.0
 	state.world.buildings.append(rec)
@@ -63,7 +92,13 @@ func _build_structure(action: String, me) -> String:
 	return "Kamu membangun %s. Warga yang melihat mengingatnya." % kind
 
 
-func _destroy_structure(me) -> String:
+## Struktur yang akan dihancurkan: terkunci bila ada, selain itu
+## tepi terdekat dengan prioritas milik pemain.
+func destroy_target(me, locked = null):
+	if locked != null:
+		return locked if locked.condition > 0.0 \
+			and me.pos.distance_to(locked.pos) - locked.radius < 4.5 \
+			else null
 	var best = null
 	var best_d = 99.0
 	for b in state.world.buildings:
@@ -80,6 +115,11 @@ func _destroy_structure(me) -> String:
 		if d < 4.0 and score < best_d:
 			best_d = score
 			best = b
+	return best
+
+
+func _destroy_structure(me, locked = null) -> String:
+	var best = destroy_target(me, locked)
 	if best == null:
 		return "Tidak ada struktur cukup dekat untuk dihancurkan."
 	best.condition = 0.0
@@ -119,8 +159,9 @@ func _destroy_structure(me) -> String:
 		"" if own else " Itu bukan milikmu, warga melihat."]
 
 
-func _toggle_pump(me) -> String:
-	var well = state.world.nearest(me.pos, ["sumur"], 6.5)
+func _toggle_pump(me, locked_well = null) -> String:
+	var well = locked_well if locked_well != null \
+		else state.world.nearest(me.pos, ["sumur"], 6.5)
 	if well == null:
 		return "Dekati sumur pompa desa untuk menyalakan atau mematikan pompa."
 	var v = well.village

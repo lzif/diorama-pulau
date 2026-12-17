@@ -20,6 +20,8 @@ func build(world) -> void:
 			if world.height_at(center.x, center.y) < 0.35:
 				_astar.set_point_solid(Vector2i(cx, cy), true)
 	for b in world.buildings:
+		if b.condition <= 0.0:
+			continue
 		if b.kind == "ladang" or b.kind == "lampu":
 			continue
 		var r = int(ceil(b.radius / CELL))

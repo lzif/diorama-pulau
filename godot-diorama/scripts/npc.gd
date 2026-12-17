@@ -58,6 +58,8 @@ func setup(waypoints: Array, seed_value: int, obstacles: Array = []) -> void:
 		_carry.position = Vector3(0, 0.78, 0.42)
 		(_parts["body"] as Node3D).add_child(_carry)
 		Geo.box(_carry, Vector3.ZERO, Vector3(0.52, 0.4, 0.4), Color(0.66, 0.50, 0.32))
+		Geo.sphere(_carry, Vector3(-0.12, 0.27, 0), 0.14, Color(0.94, 0.58, 0.30))
+		Geo.sphere(_carry, Vector3(0.13, 0.27, 0.05), 0.14, Color(0.68, 0.84, 0.38))
 		Geo.sphere(_carry, Vector3(-0.12, 0.26, 0), 0.14, Color(0.92, 0.50, 0.28))
 		Geo.sphere(_carry, Vector3(0.13, 0.26, 0.05), 0.14, Color(0.65, 0.82, 0.35))
 
@@ -75,7 +77,7 @@ func _pick_target() -> void:
 func bind_person(p: RefCounted, seed_value: int) -> void:
 	person = p
 	_rng.seed = seed_value
-	_parts = Factory.make_chibi(_rng, false)
+	_parts = Factory.make_chibi(_rng, false, Color(0, 0, 0, 0), p.job)
 	add_child(_parts["root"])
 	var s = _rng.randf_range(0.88, 1.05)
 	scale = Vector3.ONE * s
@@ -83,11 +85,14 @@ func bind_person(p: RefCounted, seed_value: int) -> void:
 	_last_pos = global_position
 	_snap_from = p.pos
 	_snap_to = p.pos
-	if _rng.randf() < 0.45:
+	if _rng.randf() < 0.45 and p.job in ["pedagang", "petani",
+			"tukang kayu", "penjaga lumbung"]:
 		_carry = Node3D.new()
 		_carry.position = Vector3(0, 0.78, 0.42)
 		(_parts["body"] as Node3D).add_child(_carry)
 		Geo.box(_carry, Vector3.ZERO, Vector3(0.52, 0.4, 0.4), Color(0.66, 0.50, 0.32))
+		Geo.sphere(_carry, Vector3(-0.12, 0.27, 0), 0.14, Color(0.94, 0.58, 0.30))
+		Geo.sphere(_carry, Vector3(0.13, 0.27, 0.05), 0.14, Color(0.68, 0.84, 0.38))
 
 
 func _process(delta: float) -> void:

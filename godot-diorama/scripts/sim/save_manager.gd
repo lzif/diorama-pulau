@@ -243,7 +243,8 @@ static func _semantically_valid(d: Dictionary) -> bool:
 			"creature_health", "creature_mood",
 			"tension_started_day", "tension_help",
 			"tension_exploit", "creature_last_day", "tick_count",
-			"saved_unix", "field_food", "player_x", "player_z"],
+			"saved_unix", "field_food", "player_x", "player_z",
+			"onboarding_stage"],
 			["tension_village", "tension_resolution"],
 			["workshop_running", "tension_food", "creature_alive",
 			"migrated_from_v1"]):

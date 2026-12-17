@@ -89,24 +89,35 @@ func apply_heal(healer, patient) -> int:
 	return witnesses
 
 
-func _magic_action(action: String, me, near) -> String:
+## Pasien Sembuh yang sah untuk pemain: warga terkunci bila ada,
+## selain itu warga sakit terdekat dalam radius. Null bila tidak ada.
+func heal_patient(me, locked = null):
+	if locked != null:
+		return locked if locked.alive and locked.health < 85.0 \
+			and locked.pos.distance_to(me.pos) <= 5.2 else null
+	var best = null
+	var best_d = 5.0
+	for person in state.persons:
+		if person.alive and person.person_id != me.person_id \
+				and person.health < 85.0:
+			var d = person.pos.distance_to(me.pos)
+			if d < best_d:
+				best_d = d
+				best = person
+	return best
+
+
+func _magic_action(action: String, me, near, locked_temple = null) -> String:
 	if action == "sembuh":
-		var patient = near
-		if patient == null or patient.health >= 85.0:
-			patient = null
-			for person in state.persons:
-				if person.alive and person.person_id != me.person_id \
-						and person.health < 85.0 \
-						and person.pos.distance_to(me.pos) < 5.0:
-					patient = person
-					break
+		var patient = heal_patient(me, near)
 		if patient == null:
-			return "Tidak ada yang sakit cukup dekat untuk disembuhkan."
-		if e._cooldown_blocked("sembuh", str(patient.person_id), 360):
-			return "Tidak ada yang sakit yang bisa disembuhkan lagi sekarang, badanmu butuh jeda."
+			return "Tidak ada yang sakit cukup dekat untuk disembuhkan. Badan di bawah 85 yang bisa dirawat."
+		if e._cooldown_remaining("sembuh", str(patient.person_id)) > 0:
+			return "%s baru dirawat, badannya butuh jeda sebelum Sembuh lagi." % patient.display_name
 		apply_heal(me, patient)
-		return "Kamu menyembuhkan %s, badanmu ikut lelah." % patient.display_name
-	var temple = state.world.nearest(me.pos, ["kuil"], 7.0)
+		return "Kamu menyembuhkan %s, badanmu -3 dan lelah +12. Dia pulih 25." % patient.display_name
+	var temple = locked_temple if locked_temple != null \
+		else state.world.nearest(me.pos, ["kuil"], 7.0)
 	if temple == null:
 		return "Dekati kuil untuk %s." % action
 	var v = temple.village
@@ -120,11 +131,12 @@ func _magic_action(action: String, me, near) -> String:
 		state.trust_by_village[v] = clampf(
 			float(state.trust_by_village[v]) + 1.0, 0.0, 100.0)
 		return "Ramalan cuaca: " + forecast
-	# Ritual panen: sesaji makanan, kepercayaan naik, hasil tidak pasti.
+	# Ritual panen: sesaji dicek sebelum cooldown dipasang, tap
+	# dengan tas kosong tidak mengunci ritual seharian.
+	if me.food < 1:
+		return "Butuh 1 makanan untuk sesaji ritual. Jeda ritual tidak terpakai."
 	if e._cooldown_blocked("ritual", v, 1440):
 		return "Butuh jeda, ritual desa %s sudah dilakukan hari ini." % v
-	if me.food < 1:
-		return "Butuh 1 makanan untuk sesaji ritual."
 	me.food -= 1
 	me.fatigue = clampf(me.fatigue + 10.0, 0.0, 100.0)
 	state.last_ritual_day = state.day
@@ -202,10 +214,10 @@ func _creature_action(action: String, me) -> String:
 	if me.pos.distance_to(pos) > 16.0:
 		return "Makhluk terlalu jauh, dekati jalur lewatnya. Ramal memberi tahu jadwalnya."
 	if action == "beri-makhluk":
+		if me.food < 2:
+			return "Butuh 2 makanan untuk memberi makhluk kuno. Jeda tidak terpakai."
 		if e._cooldown_blocked("beri-makhluk", "makhluk", 720):
 			return "Baru saja diberi makan, makhluk kuno kenyang dan acuh."
-		if me.food < 2:
-			return "Butuh 2 makanan untuk memberi makhluk kuno."
 		me.food -= 2
 		state.creature_mood = clampf(state.creature_mood + 18.0, -100.0, 100.0)
 		state.witness(me.pos, "makhluk", me.person_id, 2.0,

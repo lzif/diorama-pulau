@@ -10,6 +10,7 @@ var _legs: Array[Node3D] = []
 ## dengan dampak sim: makhluk melewati arah ladang desa A jam 09.00.
 var world_data: RefCounted = null
 var sim_minute := 420.0
+var sim_radius := 46.0
 const FIELD_ANGLE := 2.793  # arah ladang A (-33, 12) dari pusat
 var _head: Node3D
 var _body: Node3D
@@ -103,7 +104,7 @@ func _radius_at(angle: float) -> float:
 	# Jalur di luar desa dan ladang, menyempit ke darat saat melewati
 	# dermaga di selatan supaya tidak menembus papan dan perahu.
 	var dock_diff := absf(wrapf(angle - 1.48, -PI, PI))
-	return RADIUS - 7.5 * exp(-(dock_diff * dock_diff) / 0.045)
+	return sim_radius - 7.5 * exp(-(dock_diff * dock_diff) / 0.045)
 
 
 func _update_transform(_delta: float) -> void:

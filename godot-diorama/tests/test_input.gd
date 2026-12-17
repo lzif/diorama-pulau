@@ -213,6 +213,16 @@ func _test_layout() -> void:
 	builder.queue_free()
 
 
+func _row_title(row: Node) -> String:
+	for node in row.get_children():
+		if node is Label:
+			return String(node.text)
+		var found = _row_title(node)
+		if found != "":
+			return found
+	return ""
+
+
 func _test_contextual_ui() -> void:
 	# Semua kata kerja lama terjangkau lewat konteks atau kategori.
 	var engine_verbs = ["bicara", "beri-makanan", "ambil-makanan",
@@ -291,11 +301,11 @@ func _test_contextual_ui() -> void:
 	var dialogue_rows := 0
 	var bohong_btn: Button = null
 	for child in hud._sheet_list.get_children():
-		if child is Button and String(child.text).begins_with("Bohong"):
+		if child is Button and _row_title(child).begins_with("Bohong"):
 			dialogue_rows += 1
 			bohong_btn = child
-		if child is Button and (String(child.text).begins_with("Rayu")
-				or String(child.text).begins_with("Ancam")):
+		if child is Button and (_row_title(child).begins_with("Rayu")
+				or _row_title(child).begins_with("Ancam")):
 			dialogue_rows += 1
 	_check("sheet Bicara menampilkan tiga jawaban saat dituduh",
 		dialogue_rows == 3, str(dialogue_rows) + " baris jawaban")
@@ -309,7 +319,7 @@ func _test_contextual_ui() -> void:
 	hud._toggle_sheet("Lainnya")
 	var rows_after := 0
 	for child in hud._sheet_list.get_children():
-		if child is Button and String(child.text).begins_with("Bohong"):
+		if child is Button and _row_title(child).begins_with("Bohong"):
 			rows_after += 1
 	_check("target tanpa tuduhan tidak ada baris jawaban",
 		rows_after == 0, str(rows_after))
@@ -319,16 +329,16 @@ func _test_contextual_ui() -> void:
 	hud._toggle_sheet("Lainnya")
 	var festival_rows := 0
 	for child in hud._sheet_list.get_children():
-		if child is Button and (String(child.text).begins_with("Urunan")
-				or String(child.text).begins_with("Ambil Jatah")
-				or String(child.text).begins_with("Abaikan Pesta")):
+		if child is Button and (_row_title(child).begins_with("Urunan")
+				or _row_title(child).begins_with("Ambil Jatah")
+				or _row_title(child).begins_with("Abaikan Pesta")):
 			festival_rows += 1
 	_check("sheet Lainnya menampilkan pilihan pesta saat berlangsung",
 		festival_rows == 3, str(festival_rows) + " baris pesta")
 	hud.set_festival_active(false)
 	var festival_after := 0
 	for child in hud._sheet_list.get_children():
-		if child is Button and String(child.text).begins_with("Urunan"):
+		if child is Button and _row_title(child).begins_with("Urunan"):
 			festival_after += 1
 	_check("pesta selesai baris pilihan hilang dari sheet terbuka",
 		festival_after == 0, str(festival_after))
@@ -339,14 +349,14 @@ func _test_contextual_ui() -> void:
 	hud._toggle_sheet("Lainnya")
 	var healer_rows := 0
 	for child in hud._sheet_list.get_children():
-		if child is Button and String(child.text).begins_with("Minta Dirawat"):
+		if child is Button and _row_title(child).begins_with("Minta Dirawat"):
 			healer_rows += 1
 	_check("sheet warga menampilkan minta dirawat dekat penyembuh",
 		healer_rows == 1, str(healer_rows))
 	hud.set_healer_near(false)
 	var healer_after := 0
 	for child in hud._sheet_list.get_children():
-		if child is Button and String(child.text).begins_with("Minta Dirawat"):
+		if child is Button and _row_title(child).begins_with("Minta Dirawat"):
 			healer_after += 1
 	_check("target berubah baris minta dirawat hilang",
 		healer_after == 0, str(healer_after))
@@ -357,7 +367,7 @@ func _test_contextual_ui() -> void:
 	hud._toggle_sheet("Lainnya")
 	var invite_rows := 0
 	for child in hud._sheet_list.get_children():
-		if child is Button and String(child.text).begins_with("Ajak Ikut"):
+		if child is Button and _row_title(child).begins_with("Ajak Ikut"):
 			invite_rows += 1
 	_check("sheet warga menampilkan ajak ikut", invite_rows == 1,
 		str(invite_rows))
@@ -365,16 +375,16 @@ func _test_contextual_ui() -> void:
 	var aid_rows := 0
 	var invite_after := 0
 	for child in hud._sheet_list.get_children():
-		if child is Button and String(child.text).begins_with("Minta Bekal"):
+		if child is Button and _row_title(child).begins_with("Minta Bekal"):
 			aid_rows += 1
-		if child is Button and String(child.text).begins_with("Ajak Ikut"):
+		if child is Button and _row_title(child).begins_with("Ajak Ikut"):
 			invite_after += 1
 	_check("pengikut menampilkan minta bekal bukan ajak ikut",
 		aid_rows == 1 and invite_after == 0,
 		str(aid_rows) + "/" + str(invite_after))
 	var heir_rows := 0
 	for child in hud._sheet_list.get_children():
-		if child is Button and String(child.text).begins_with("Titip Penerus"):
+		if child is Button and _row_title(child).begins_with("Titip Penerus"):
 			heir_rows += 1
 	_check("pengikut menampilkan titip penerus", heir_rows == 1,
 		str(heir_rows))
@@ -391,7 +401,7 @@ func _test_contextual_ui() -> void:
 	var dupes := 0
 	for child in hud._sheet_list.get_children():
 		if child is Button:
-			var first_line = String(child.text).split("\n")[0]
+			var first_line = _row_title(child)
 			if labels.has(first_line):
 				dupes += 1
 			labels[first_line] = true

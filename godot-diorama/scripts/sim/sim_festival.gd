@@ -46,6 +46,22 @@ func record_for(village: String) -> RefCounted:
 	return state.festival_by_village[village]
 
 
+## Stok satu desimal koma Indonesia: 85,6 tidak tampil sebagai 86.
+static func fmt_stock(v: float) -> String:
+	return ("%.1f" % v).replace(".", ",")
+
+
+## Porsi utuh yang masih kurang menuju ambang, dari nilai asli.
+func stock_gap_text(village: String) -> String:
+	var stock = float(state.field_by_village[village])
+	var threshold = float(FESTIVAL_THRESHOLD[village])
+	if state.tension_food and state.tension_village == village:
+		return "lumbung genting, pesta bisa batal walau stok cukup"
+	if stock >= threshold:
+		return "ambang tercapai"
+	return "kurang %d porsi utuh" % int(ceil(threshold - stock))
+
+
 ## Hari pertama musim gugur: hari 15, 43, 71, dan seterusnya.
 static func is_festival_day(day: int) -> bool:
 	return (day - 1) % 28 == 14
@@ -63,8 +79,9 @@ func _new_day() -> void:
 		record.status = "berlangsung"
 		record.choice = ""
 		state.emit("festival",
-			"Pesta panen desa %s dibuka di alun-alun sampai pukul 18.00, stok lumbung %.0f." % [
-				v, float(state.field_by_village[v])])
+			"Pesta panen desa %s dibuka sampai pukul 18.00, stok %s dari ambang %s, %s." % [
+				v, fmt_stock(float(state.field_by_village[v])),
+				fmt_stock(float(FESTIVAL_THRESHOLD[v])), stock_gap_text(v)])
 
 
 ## Penyelesaian lewat tick normal. Tidur dan catch-up yang
@@ -97,7 +114,9 @@ func _resolve(village: String, record) -> void:
 		return
 	record.status = "batal"
 	var reason = "lumbung sedang genting" if tension_here \
-		else "stok %.0f di bawah ambang %.0f" % [stock, float(FESTIVAL_THRESHOLD[village])]
+		else "stok %s di bawah ambang %s, %s" % [fmt_stock(stock),
+			fmt_stock(float(FESTIVAL_THRESHOLD[village])),
+			stock_gap_text(village)]
 	state.add_chronicle("pesta",
 		"Pesta panen desa %s batal, %s, sisa stok %.0f." % [
 			village, reason, stock])
@@ -127,8 +146,10 @@ func invite_text(village: String) -> String:
 	var record = record_for(village)
 	if record.status != "berlangsung":
 		return ""
-	return " Warga mengundangmu ke pesta panen di alun-alun sampai pukul 18.00, stok lumbung %.0f dari ambang %.0f." % [
-		float(state.field_by_village[village]), float(FESTIVAL_THRESHOLD[village])]
+	return " Warga mengundangmu ke pesta panen sampai pukul 18.00, stok %s dari ambang %s, %s." % [
+		fmt_stock(float(state.field_by_village[village])),
+		fmt_stock(float(FESTIVAL_THRESHOLD[village])),
+		stock_gap_text(village)]
 
 
 ## Pilihan pemain di alun-alun: urunan, ambil jatah dulu, abaikan.
@@ -161,8 +182,10 @@ func choose(action: String, me) -> String:
 			if state.witness(me.pos, "pesta", me.person_id, 1.5,
 					"Pendatang urunan pangan untuk pesta panen.") > 0:
 				state.add_reputation("warga", me.person_id, 0, 1.0, 1.0, 0)
-			return "Kamu urunan 1 pangan untuk pesta desa %s, stok jadi %.0f." % [
-				village, float(state.field_by_village[village])]
+			return "Kamu urunan 1 pangan untuk pesta desa %s, stok jadi %s dari ambang %s, %s." % [
+			village, fmt_stock(float(state.field_by_village[village])),
+			fmt_stock(float(FESTIVAL_THRESHOLD[village])),
+			stock_gap_text(village)]
 		"ambil-jatah":
 			if stock < 1.0:
 				return "Lumbung desa %s kosong, tidak ada jatah untuk diambil." % village
@@ -172,8 +195,10 @@ func choose(action: String, me) -> String:
 			if state.witness(me.pos, "pesta", me.person_id, -1.5,
 					"Pendatang mengambil jatah pesta lebih dulu.") > 0:
 				state.add_reputation("warga", me.person_id, 0, -1.0, -1.0, 0)
-			return "Kamu ambil jatah dulu dari lumbung desa %s, stok jadi %.0f." % [
-				village, float(state.field_by_village[village])]
+			return "Kamu ambil jatah dulu dari lumbung desa %s, stok jadi %s dari ambang %s, %s." % [
+			village, fmt_stock(float(state.field_by_village[village])),
+			fmt_stock(float(FESTIVAL_THRESHOLD[village])),
+			stock_gap_text(village)]
 		"abaikan-pesta":
 			record.choice = "abaikan"
 			return "Kamu mengabaikan pesta desa %s. Warga memutuskan sendiri pukul 18.00." % village

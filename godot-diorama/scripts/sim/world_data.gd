@@ -117,7 +117,7 @@ func nearest(pos: Vector2, kinds: Array, max_dist: float) -> RefCounted:
 	var best: RefCounted = null
 	var best_d = max_dist
 	for b in buildings:
-		if not kinds.has(b.kind):
+		if not kinds.has(b.kind) or b.condition <= 0.0:
 			continue
 		var d = pos.distance_to(b.pos) - b.radius
 		if d < best_d:

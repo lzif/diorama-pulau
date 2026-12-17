@@ -1,12 +1,11 @@
 extends Node3D
 ## Membangun seluruh pulau dari kode: terrain, laut, hutan, dua desa
 ## campur medieval + magic + steampunk, ladang, jalan, dermaga.
-
 const Geo = preload("res://scripts/geo.gd")
 const WorldNature = preload("res://scripts/world_nature.gd")
 const StaticBatcher = preload("res://scripts/static_batcher.gd")
 const WorldData = preload("res://scripts/sim/world_data.gd")
-
+const Decor = preload("res://scripts/world_decor.gd")
 var rng := RandomNumberGenerator.new()
 var lamp_lights: Array[OmniLight3D] = []
 var lamp_mats: Array[StandardMaterial3D] = []
@@ -14,11 +13,7 @@ var rune_mats: Array[StandardMaterial3D] = []
 var window_mats: Array[StandardMaterial3D] = []
 var roofs: Array[Dictionary] = []  # {node, center, half} untuk fade kamera
 var crystals: Array[Node3D] = []
-## Roda gigi per desa: {node, village}, berhenti sesuai bengkel desanya.
 var gears: Array[Dictionary] = []
-## Heightfield data dunia, sumber kebenaran tinggi terrain untuk
-## view, sim, kamera, dan spawn. Diisi main sebelum build supaya
-## mutasi dari save ikut tergambar.
 var world_data: RefCounted = null
 var _terrain_mi: MeshInstance3D
 var _terrain_body: StaticBody3D
@@ -26,19 +21,18 @@ var _tree_spots: Array[Vector3] = []
 var _tree_multimeshes: Array = []  # {mm, spots}
 var waypoints_a: Array[Vector3] = []
 var waypoints_b: Array[Vector3] = []
-## Footprint bangunan dan prop besar {pos: Vector2, radius: float,
-## name: String}. Scatter pohon/batu/bunga/semak menolak masuk sini,
-## dan validasi layout mencetak pasangan yang terlalu rapat.
 var occupied: Array[Dictionary] = []
 var path_points: Array[Vector2] = []
-
+var _hidden_ids: Dictionary = {}
+var _ground_specs: Array = []
+var _ground_meshes: Array = []
 const WALL_COLORS: Array[Color] = [
-	Color(0.96, 0.89, 0.74), Color(0.93, 0.82, 0.66), Color(0.90, 0.85, 0.78),
-	Color(0.88, 0.76, 0.62),
+	Color(0.97, 0.91, 0.78), Color(0.95, 0.85, 0.70), Color(0.92, 0.88, 0.80),
+	Color(0.94, 0.80, 0.66),
 ]
 const ROOF_COLORS: Array[Color] = [
-	Color(0.62, 0.32, 0.24), Color(0.70, 0.50, 0.26), Color(0.48, 0.36, 0.25),
-	Color(0.58, 0.38, 0.25),
+	Color(0.72, 0.38, 0.26), Color(0.82, 0.58, 0.28), Color(0.42, 0.52, 0.54),
+	Color(0.64, 0.40, 0.28),
 ]
 const WOOD := Color(0.52, 0.38, 0.25)
 const WOOD_DARK := Color(0.40, 0.29, 0.19)
@@ -46,15 +40,12 @@ const BRASS := Color(0.78, 0.58, 0.28)
 const COPPER := Color(0.72, 0.45, 0.30)
 const IRON := Color(0.38, 0.40, 0.44)
 const STONE := Color(0.66, 0.65, 0.62)
-
-
 func build() -> Dictionary:
 	rng.seed = 20261216
 	if world_data == null:
 		world_data = WorldData.new()
 	_build_terrain()
 	_build_sea()
-	# Bangunan dulu supaya footprint-nya terdaftar sebelum scatter.
 	_build_village(Geo.VILLAGE_A, true)
 	_build_village(Geo.VILLAGE_B, false)
 	var nature = WorldNature.new()
@@ -65,8 +56,8 @@ func build() -> Dictionary:
 	_build_paths()
 	_build_forest()
 	nature.build_rocks_and_flowers()
-	# Gabung mesh statis: 1138 MeshInstance jadi puluhan draw call.
 	StaticBatcher.batch_world(self, roofs)
+	_assign_structure_ids()
 	_validate_layout()
 	return {
 		"player_spawn": Vector3(Geo.VILLAGE_A.x + 2.6, 0, Geo.VILLAGE_A.y + 3.4),
@@ -81,15 +72,10 @@ func build() -> Dictionary:
 		"gears": gears,
 		"occupied": occupied,
 	}
-
-
 func _ground_y(x: float, z: float) -> float:
 	if world_data != null:
 		return world_data.height_at(x, z)
 	return Geo.height_at(x, z)
-
-
-## Gambar ulang terrain dari heightfield sesudah mutasi data.
 func refresh_terrain() -> void:
 	if _terrain_mi != null:
 		_terrain_mi.queue_free()
@@ -98,13 +84,20 @@ func refresh_terrain() -> void:
 		_terrain_body.queue_free()
 		_terrain_body = null
 	_build_terrain()
-
-
+	for mi in _ground_meshes:
+		if is_instance_valid(mi):
+			(mi as MeshInstance3D).queue_free()
+	_ground_meshes.clear()
+	var specs = _ground_specs.duplicate()
+	_ground_specs.clear()
+	for spec in specs:
+		if spec["type"] == "ribbon":
+			_ribbon(spec["points"], spec["width"], spec["color"],
+				spec["parent"])
+		else:
+			_plaza(spec["parent"], spec["center"], spec["radius"])
 func _register_occupied(pos: Vector2, radius: float, label: String) -> void:
 	occupied.append({"pos": pos, "radius": radius, "name": label})
-
-
-## True kalau titik scatter aman dari semua footprint terdaftar.
 func _is_clear(pos: Vector2, radius: float) -> bool:
 	for entry in occupied:
 		var d: float = pos.distance_to(entry["pos"])
@@ -114,10 +107,6 @@ func _is_clear(pos: Vector2, radius: float) -> bool:
 		if pos.distance_to(p) < radius + 2.0:
 			return false
 	return true
-
-
-## Cetak pasangan footprint yang tumpang tindih supaya ketahuan di log
-## headless, bukan baru ketahuan di screenshot HP.
 func _validate_layout() -> void:
 	var overlaps := 0
 	for i in occupied.size():
@@ -132,36 +121,20 @@ func _validate_layout() -> void:
 					" jarak ", snappedf(d, 0.1), " perlu ", snappedf(need, 0.1))
 	print("LAYOUT CHECK: ", occupied.size(), " footprint, ",
 		overlaps, " overlap")
-
-
-## Daftarkan seluruh mesh sebuah bangunan untuk fade kamera.
 func _register_fadeable(root: Node3D, center: Vector3, half: Vector3,
 		collider: StaticBody3D = null) -> void:
 	var nodes: Array = []
 	_collect_meshes(root, nodes)
-	# Collider disimpan sebagai referensi per struktur. Collider rumah,
-	# kuil, bengkel, dan lapak adalah anak parent, bukan anak root
-	# bangunan, jadi menyapu anak root saja menyisakan dinding gaib.
 	roofs.append({"nodes": nodes, "center": center, "half": half,
 		"root": root, "collider": collider})
-
-
 func _collect_meshes(node: Node, out: Array) -> void:
 	if node is MeshInstance3D:
 		out.append(node)
 	for child in node.get_children():
 		_collect_meshes(child, out)
-
-
-## Fondasi batu yang menembus ke bawah tanah, supaya bangunan di tanah
-## miring tidak melayang di sisi rendah dan tidak tenggelam aneh di
-## sisi tinggi.
 func _foundation(parent: Node3D, size: Vector2, top_y: float = 0.32) -> void:
 	Geo.box(parent, Vector3(0, top_y - 0.95, 0),
 		Vector3(size.x, 1.9, size.y), STONE.darkened(0.10))
-
-
-# ---------------------------------------------------------------- terrain
 func _build_terrain() -> void:
 	var size := 150.0
 	var steps := 110
@@ -213,8 +186,6 @@ func _build_terrain() -> void:
 	mi.mesh = mesh
 	add_child(mi)
 	_terrain_mi = mi
-
-	# Collider terrain untuk pemain dan raycast kamera.
 	var body := StaticBody3D.new()
 	body.collision_layer = 2
 	body.collision_mask = 0
@@ -232,23 +203,19 @@ func _build_terrain() -> void:
 	body.add_child(shape)
 	add_child(body)
 	_terrain_body = body
-
-
 func _terrain_color(p: Vector3, n: Vector3) -> Color:
 	var h := p.y
 	var noise_v := 0.5 + 0.5 * sin(p.x * 0.55 + p.z * 0.42) * sin(p.x * 0.21 - p.z * 0.63)
 	if h < 0.05:
-		return Color(0.80, 0.74, 0.54).lerp(Color(0.34, 0.56, 0.55), clampf(-h / 3.2, 0.0, 1.0))
+		return Color(0.84, 0.76, 0.56).lerp(Color(0.30, 0.62, 0.60), clampf(-h / 3.2, 0.0, 1.0))
 	if h < 1.05:
-		return Color(0.89, 0.77, 0.53).lerp(Color(0.76, 0.65, 0.45), noise_v * 0.5)
+		return Color(0.92, 0.80, 0.56).lerp(Color(0.80, 0.68, 0.48), noise_v * 0.5)
 	if n.y < 0.72 or h > 7.2:
-		return Color(0.46, 0.45, 0.44).lerp(Color(0.60, 0.58, 0.54), noise_v * 0.4)
-	var grass := Color(0.27, 0.58, 0.24).lerp(Color(0.40, 0.70, 0.29), noise_v)
+		return Color(0.50, 0.49, 0.47).lerp(Color(0.64, 0.61, 0.56), noise_v * 0.4)
+	var grass := Color(0.38, 0.62, 0.34).lerp(Color(0.52, 0.74, 0.38), noise_v)
 	if h > 5.6:
-		grass = grass.lerp(Color(0.66, 0.74, 0.46), 0.55)
+		grass = grass.lerp(Color(0.72, 0.78, 0.50), 0.55)
 	return grass
-
-
 func _build_sea() -> void:
 	var mi := MeshInstance3D.new()
 	var mesh := CylinderMesh.new()
@@ -257,7 +224,7 @@ func _build_sea() -> void:
 	mesh.height = 0.12
 	mesh.radial_segments = 48
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.07, 0.40, 0.60, 0.90)
+	m.albedo_color = Color(0.08, 0.44, 0.64, 0.90)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.roughness = 0.32
 	m.metallic = 0.05
@@ -265,11 +232,47 @@ func _build_sea() -> void:
 	mi.mesh = mesh
 	mi.position.y = 0.08
 	add_child(mi)
-
-
-# ------------------------------------------------------------------- jalan
+	var shallow := MeshInstance3D.new()
+	var ring := CylinderMesh.new()
+	ring.top_radius = 63.0
+	ring.bottom_radius = 63.0
+	ring.height = 0.06
+	ring.radial_segments = 64
+	var sm := StandardMaterial3D.new()
+	sm.albedo_color = Color(0.30, 0.78, 0.76, 0.42)
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.roughness = 0.25
+	ring.material = sm
+	shallow.mesh = ring
+	shallow.position.y = 0.13
+	shallow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(shallow)
+	var foam_spots: Array[Vector3] = []
+	for i in 160:
+		var ang = float(i) / 160.0 * TAU
+		for rad in [52.0, 54.5, 57.0]:
+			var x = cos(ang) * rad
+			var z = sin(ang) * rad
+			if absf(_ground_y(x, z) - 0.10) < 0.28 and i % 2 == 0:
+				foam_spots.append(Vector3(x, 0.16, z))
+				break
+	var foam_mesh := BoxMesh.new()
+	foam_mesh.size = Vector3(1.5, 0.05, 0.34)
+	foam_mesh.material = Geo.mat(Color(0.97, 0.99, 0.98))
+	if not foam_spots.is_empty():
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = foam_mesh
+		mm.instance_count = foam_spots.size()
+		for i in foam_spots.size():
+			var p = foam_spots[i]
+			mm.set_instance_transform(i, Transform3D(
+				Basis(Vector3.UP, atan2(p.x, p.z) + PI / 2.0), p))
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mmi)
 func _build_paths() -> void:
-	# Jalan antar desa lewat tengah pulau.
 	var a := Geo.VILLAGE_A
 	var b := Geo.VILLAGE_B
 	var main_road: Array[Vector2] = []
@@ -279,18 +282,16 @@ func _build_paths() -> void:
 		p.y += sin(t * PI) * 6.0 - 2.0
 		main_road.append(p)
 	_ribbon(main_road, 2.7, Color(0.70, 0.56, 0.38))
-	# Jalan ke dermaga di selatan.
 	var dock_road: Array[Vector2] = []
 	for i in 41:
 		var t := float(i) / 40.0
 		dock_road.append(Vector2(lerpf(-4.0, 3.0, t), lerpf(2.0, 46.0, t)))
 	_ribbon(dock_road, 2.4, Color(0.68, 0.54, 0.37))
-
-
-## Pita jalan yang mengikuti tinggi terrain di tiap titik, bukan cakram
-## datar yang dipotong lereng jadi gigi segitiga. Offset kecil di atas
-## tanah dan polygon offset material mencegah z-fighting.
-func _ribbon(points: Array[Vector2], width: float, color: Color) -> void:
+func _ribbon(points: Array[Vector2], width: float, color: Color,
+		parent: Node3D = null) -> void:
+	_ground_specs.append({"type": "ribbon", "points": points.duplicate(),
+		"width": width, "color": color,
+		"parent": parent if parent != null else self})
 	for p in points:
 		path_points.append(p)
 	var verts := PackedVector3Array()
@@ -332,10 +333,9 @@ func _ribbon(points: Array[Vector2], width: float, color: Color) -> void:
 	mi.mesh = mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.set_meta("no_batch", true)
-	add_child(mi)
+	(parent if parent != null else self).add_child(mi)
+	_ground_meshes.append(mi)
 
-
-# ------------------------------------------------------------------- hutan
 func _build_forest() -> void:
 	var spots: Array[Vector3] = []
 	var tries := 0
@@ -359,11 +359,9 @@ func _build_forest() -> void:
 			continue
 		spots.append(Vector3(x, h, z))
 	_tree_spots = spots.duplicate()
-	# Pohon adalah prop besar dan jadi record data dunia.
 	for i in spots.size():
 		_register_occupied(Vector2(spots[i].x, spots[i].z), 0.9,
 			"pohon" + str(i))
-	# Batang, daun kerucut, daun bola: tiga MultiMesh.
 	_multimesh(CylinderMesh.new(), spots, func() -> Dictionary:
 		return {"r": 0.16, "h": 1.1, "y": 0.55, "color": WOOD_DARK})
 	var pine: Array[Vector3] = []
@@ -391,7 +389,6 @@ func _build_forest() -> void:
 	var ball_mm = _fill_multimesh(ball_mesh, round_tree, 2.1, 0.8, 1.3)
 	if ball_mm != null:
 		_tree_multimeshes.append({"mm": ball_mm, "spots": round_tree.duplicate()})
-	# Semak, di luar footprint bangunan dan jalan.
 	var bush_spots: Array[Vector3] = []
 	var bush_tries := 0
 	while bush_spots.size() < 110 and bush_tries < 700:
@@ -403,6 +400,16 @@ func _build_forest() -> void:
 		var h := _ground_y(x, z)
 		if h > 0.7 and _is_clear(Vector2(x, z), 0.8):
 			bush_spots.append(Vector3(x, h, z))
+	var top_mesh := SphereMesh.new()
+	top_mesh.radius = 0.62
+	top_mesh.height = 1.24
+	top_mesh.radial_segments = 9
+	top_mesh.rings = 5
+	top_mesh.material = Geo.mat(Color(0.50, 0.78, 0.38))
+	var top_spots: Array[Vector3] = []
+	for s in spots:
+		top_spots.append(s + Vector3(0.35, 0.75, -0.25))
+	_fill_multimesh(top_mesh, top_spots, 2.15, 0.8, 1.25)
 	var bush_mesh := SphereMesh.new()
 	bush_mesh.radius = 0.42
 	bush_mesh.height = 0.84
@@ -411,23 +418,44 @@ func _build_forest() -> void:
 	bush_mesh.material = Geo.mat(Color(0.34, 0.62, 0.30))
 	_fill_multimesh(bush_mesh, bush_spots, 0.32, 0.7, 1.5)
 
+func _assign_structure_ids() -> void:
+	for entry in roofs:
+		var center: Vector3 = entry["center"]
+		var best_id = -1
+		var best_d = 2.5
+		for i in occupied.size():
+			var d = Vector2(center.x, center.z).distance_to(
+				occupied[i]["pos"])
+			if d < best_d:
+				best_d = d
+				best_id = i + 1
+		entry["building_id"] = best_id
 
-## Sembunyikan pohon record yang dihancurkan dari MultiMesh hutan.
-## Sembunyikan bangunan statis yang record-nya hancur.
-func hide_structure_at(pos: Vector2) -> void:
+func hide_structure_by_id(building_id: int, pos: Vector2) -> void:
+	if _hidden_ids.has(building_id):
+		return
 	var best: Node3D = null
 	var best_entry: Dictionary = {}
-	var best_d = 6.0
 	for entry in roofs:
-		if not (entry["root"] as Node3D).visible:
+		if int(entry.get("building_id", -1)) != building_id:
 			continue
-		var center: Vector3 = entry["center"]
-		var d = pos.distance_to(Vector2(center.x, center.z))
-		if d < best_d:
-			best_d = d
-			best = entry["root"]
-			best_entry = entry
+		best = entry["root"]
+		best_entry = entry
+		break
+	if best == null:
+		# tetap sekali per ID supaya tetangga aman.
+		var best_d = 2.5
+		for entry in roofs:
+			if not (entry["root"] as Node3D).visible:
+				continue
+			var center: Vector3 = entry["center"]
+			var d = pos.distance_to(Vector2(center.x, center.z))
+			if d < best_d:
+				best_d = d
+				best = entry["root"]
+				best_entry = entry
 	if best != null:
+		_hidden_ids[building_id] = true
 		best.visible = false
 		# Bangunan hancur tidak menyisakan dinding tak terlihat,
 		# termasuk collider yang anak parent, bukan anak root.
@@ -444,6 +472,8 @@ func hide_structure_at(pos: Vector2) -> void:
 			for child in node.get_children():
 				stack.append(child)
 
+func hide_structure_at(pos: Vector2) -> void:
+	hide_structure_by_id(-int(pos.x * 100.0) - int(pos.y), pos)
 
 func hide_tree_at(pos: Vector2) -> void:
 	var best = -1
@@ -464,7 +494,6 @@ func hide_tree_at(pos: Vector2) -> void:
 					Transform3D(Basis().scaled(Vector3.ZERO),
 						Vector3(0, -50, 0)))
 
-
 func _multimesh(mesh: CylinderMesh, spots: Array[Vector3], _cfg: Callable) -> void:
 	mesh.top_radius = 0.13
 	mesh.bottom_radius = 0.19
@@ -474,7 +503,6 @@ func _multimesh(mesh: CylinderMesh, spots: Array[Vector3], _cfg: Callable) -> vo
 	var trunk_mm = _fill_multimesh(mesh, spots, 0.55, 0.85, 1.45)
 	if trunk_mm != null:
 		_tree_multimeshes.append({"mm": trunk_mm, "spots": spots.duplicate()})
-
 
 func _fill_multimesh(mesh: Mesh, spots: Array[Vector3], y_off: float,
 		s_min: float, s_max: float) -> MultiMesh:
@@ -493,7 +521,6 @@ func _fill_multimesh(mesh: Mesh, spots: Array[Vector3], y_off: float,
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(mmi)
 	return mm
-
 
 # -------------------------------------------------------------------- desa
 func _build_village(center: Vector2, temple_heavy: bool) -> void:
@@ -516,7 +543,8 @@ func _build_village(center: Vector2, temple_heavy: bool) -> void:
 		var p := center + Vector2(cos(ang), sin(ang)) * 11.0
 		var rot := atan2(center.x - p.x, center.y - p.y)
 		var s := rng.randf_range(0.92, 1.08)
-		_build_house(village, Vector3(p.x, _ground_y(p.x, p.y), p.y), rot, s)
+		_build_house(village, Vector3(p.x, _ground_y(p.x, p.y), p.y), rot, s, i)
+		Decor.garden(self, village, p, rot, i, center)
 		_register_occupied(p, 2.9 * s, "rumah" + tag + str(i))
 		var front := p + Vector2(sin(rot), cos(rot)) * 3.8
 		waypoints.append(Vector3(front.x, _ground_y(front.x, front.y), front.y))
@@ -556,19 +584,30 @@ func _build_village(center: Vector2, temple_heavy: bool) -> void:
 	waypoints.append(Vector3(stall_a.x + 1.6, base_y, stall_a.y + 1.8))
 	waypoints.append(Vector3(stall_b.x - 1.6, base_y, stall_b.y - 1.8))
 
+	# Jejak aus pendek plaza ke kuil, bengkel, dan lapak.
+	for dest in [tp, sp, stall_a, stall_b]:
+		var trail: Array[Vector2] = []
+		for i in 13:
+			var t = float(i) / 12.0
+			var p = center.lerp(dest, 0.18 + t * 0.72)
+			p += Vector2(sin(t * 9.0 + dest.x), cos(t * 7.0)) * 0.35
+			trail.append(p)
+		_ribbon(trail, 1.15, Color(0.78, 0.66, 0.47), village)
 	if temple_heavy:
 		waypoints_a = waypoints
 	else:
 		waypoints_b = waypoints
 
-
 ## Cakram alun-alun berlapis ring yang mengikuti tinggi terrain,
 ## bukan cakram datar yang dipotong lereng.
 func _plaza(parent: Node3D, center: Vector2, radius: float) -> void:
+	_ground_specs.append({"type": "plaza", "parent": parent,
+		"center": center, "radius": radius})
 	var rings := 4
 	var segs := 24
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
 	var ring_pts: Array = []
 	for ring in rings + 1:
 		var pts: Array[Vector3] = []
@@ -584,6 +623,8 @@ func _plaza(parent: Node3D, center: Vector2, radius: float) -> void:
 			var j := (i + 1) % segs
 			var quad: Array = [ring_pts[ring][i], ring_pts[ring][j],
 				ring_pts[ring + 1][i], ring_pts[ring + 1][j]]
+			var cobble = [Color(0.82, 0.70, 0.52), Color(0.74, 0.62, 0.46),
+				Color(0.86, 0.74, 0.56), Color(0.70, 0.64, 0.52)][(ring + i) % 4]
 			for tri in [[quad[0], quad[2], quad[1]], [quad[1], quad[2], quad[3]]]:
 				var n: Vector3 = (tri[1] - tri[0]).cross(tri[2] - tri[0]).normalized()
 				if n.y < 0.0:
@@ -592,14 +633,16 @@ func _plaza(parent: Node3D, center: Vector2, radius: float) -> void:
 				for v in tri:
 					verts.append(v)
 					normals.append(n)
+					colors.append(cobble)
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.76, 0.64, 0.44)
+	m.vertex_color_use_as_albedo = true
 	m.roughness = 1.0
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mesh.surface_set_material(0, m)
@@ -608,9 +651,9 @@ func _plaza(parent: Node3D, center: Vector2, radius: float) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.set_meta("no_batch", true)
 	parent.add_child(mi)
+	_ground_meshes.append(mi)
 
-
-func _build_house(parent: Node3D, pos: Vector3, rot_y: float, s: float) -> void:
+func _build_house(parent: Node3D, pos: Vector3, rot_y: float, s: float, idx: int = 0) -> void:
 	var house := Node3D.new()
 	house.position = pos + Vector3(0, -0.08, 0)
 	house.rotation.y = rot_y
@@ -652,11 +695,11 @@ func _build_house(parent: Node3D, pos: Vector3, rot_y: float, s: float) -> void:
 	# Kotak dan tong menempel dinding samping, di dalam footprint.
 	Geo.box(house, Vector3(2.05, 0.42, 0.85), Vector3(0.72, 0.84, 0.72), WOOD)
 	Geo.cyl(house, Vector3(2.05, 0.45, -0.25), 0.36, 0.9, WOOD_DARK, Vector3.ZERO, 10)
+	Decor.house_trim(house, idx)
 	var collider = Geo.collider_box(parent, pos + Vector3(0, 1.6 * s, 0),
 		Vector3(3.9, 4.4, 3.3) * s, rot_y)
 	_register_fadeable(house, pos + Vector3(0, 2.0 * s, 0),
 		Vector3(2.6, 2.3, 2.3) * s, collider)
-
 
 func _build_temple(parent: Node3D, pos: Vector3, s: float) -> void:
 	var temple := Node3D.new()
@@ -702,11 +745,11 @@ func _build_temple(parent: Node3D, pos: Vector3, s: float) -> void:
 	cmi.mesh = cm
 	crystal.add_child(cmi)
 	crystals.append(crystal)
+	Decor.temple_pole(temple, rune_mats)
 	var collider = Geo.collider_box(parent, pos + Vector3(0, 2.4 * s, 0),
 		Vector3(7.0, 5.6, 6.0) * s, 0.0)
 	_register_fadeable(temple, pos + Vector3(0, 2.7 * s, 0),
 		Vector3(4.1, 3.0, 3.5) * s, collider)
-
 
 func _build_workshop(parent: Node3D, pos: Vector3, rot_y: float, s: float, village_tag: String = "A") -> void:
 	var shop := Node3D.new()
@@ -769,11 +812,11 @@ func _build_workshop(parent: Node3D, pos: Vector3, rot_y: float, s: float, villa
 		Geo.box(gear, Vector3(cos(ang) * 0.82, sin(ang) * 0.82, 0),
 			Vector3(0.26, 0.26, 0.2), BRASS, Vector3(0, 0, ang))
 	gears.append({"node": gear, "village": village_tag})
+	Decor.workshop_pole(shop, lamp_mats)
 	var collider = Geo.collider_box(parent, pos + Vector3(0, 2.4 * s, 0),
 		Vector3(7.6, 5.8, 5.0) * s, rot_y)
 	_register_fadeable(shop, pos + Vector3(0, 2.6 * s, 0),
 		Vector3(4.2, 2.9, 3.0) * s, collider)
-
 
 func _build_well(parent: Node3D, pos: Vector3) -> void:
 	var well := Node3D.new()
@@ -781,15 +824,13 @@ func _build_well(parent: Node3D, pos: Vector3) -> void:
 	parent.add_child(well)
 	pos = Vector3.ZERO
 	parent = well
-	Geo.cyl(parent, pos + Vector3(0, 0.55, 0), 1.15, 1.1, STONE, Vector3.ZERO, 14)
-	Geo.cyl(parent, pos + Vector3(0, 1.02, 0), 0.92, 0.14, Color(0.20, 0.50, 0.66),
-		Vector3.ZERO, 14)
+	Decor.well_top(parent)
 	for sx in [-1.05, 1.05]:
-		Geo.box(parent, pos + Vector3(sx, 1.5, 0), Vector3(0.18, 2.2, 0.18), WOOD_DARK)
-	Geo.box(parent, pos + Vector3(0, 2.52, 0), Vector3(2.5, 0.18, 0.3), WOOD_DARK)
-	Geo.prism(parent, pos + Vector3(0, 2.48, 0), Vector3(3.0, 0.9, 2.2), ROOF_COLORS[0])
+		Geo.box(parent, pos + Vector3(sx, 1.5, 0), Vector3(0.16, 2.2, 0.16), WOOD_DARK)
+	Geo.box(parent, pos + Vector3(0, 2.52, 0), Vector3(2.3, 0.16, 0.28), WOOD_DARK)
+	Geo.prism(parent, pos + Vector3(0, 2.48, 0), Vector3(1.95, 0.55, 1.6), ROOF_COLORS[0])
 	# Pompa uap kecil di samping sumur, terhubung pipa ke sumur.
-	Geo.box(parent, pos + Vector3(1.9, 0.65, 0.6), Vector3(0.9, 1.3, 0.9), COPPER)
+	Geo.box(parent, pos + Vector3(1.75, 0.5, 0.6), Vector3(0.68, 1.0, 0.68), COPPER)
 	Geo.cyl(parent, pos + Vector3(1.9, 1.75, 0.6), 0.16, 1.0, BRASS, Vector3.ZERO, 10)
 	Geo.cyl(parent, pos + Vector3(1.35, 0.85, 0.35), 0.11, 1.15, BRASS,
 		Vector3(0, 0.42, PI * 0.5), 8)
@@ -799,31 +840,44 @@ func _build_well(parent: Node3D, pos: Vector3) -> void:
 	_register_fadeable(well, well.position + Vector3(0.4, 1.6, 0.2),
 		Vector3(2.0, 1.9, 1.5), collider)
 
-
 func _build_lamp(parent: Node3D, pos: Vector3, with_light: bool) -> void:
-	Geo.cyl(parent, pos + Vector3(0, 1.5, 0), 0.09, 3.0, WOOD_DARK, Vector3.ZERO, 8)
-	Geo.box(parent, pos + Vector3(0, 2.86, 0), Vector3(0.48, 0.09, 0.48), IRON)
-	Geo.box(parent, pos + Vector3(0, 3.38, 0), Vector3(0.48, 0.09, 0.48), IRON)
-	for lx in [-0.20, 0.20]:
-		for lz in [-0.20, 0.20]:
-			Geo.box(parent, pos + Vector3(lx, 3.12, lz),
-				Vector3(0.07, 0.55, 0.07), IRON)
-	var lamp_mat := Geo.emissive_mat(Color(1.0, 0.78, 0.42), 0.35)
+	var lamp := Node3D.new()
+	lamp.position = pos
+	parent.add_child(lamp)
+	Geo.cyl(lamp, Vector3(0, 0.18, 0), 0.30, 0.36, STONE, Vector3.ZERO, 9)
+	Geo.cyl(lamp, Vector3(0, 1.35, 0), 0.07, 2.7, WOOD_DARK, Vector3.ZERO, 8)
+	Geo.box(lamp, Vector3(0, 2.52, 0), Vector3(0.38, 0.08, 0.38), IRON)
+	Geo.box(lamp, Vector3(0, 2.94, 0), Vector3(0.38, 0.08, 0.38), IRON)
+	for lx in [-0.15, 0.15]:
+		for lz in [-0.15, 0.15]:
+			Geo.box(lamp, Vector3(lx, 2.73, lz),
+				Vector3(0.06, 0.42, 0.06), IRON)
+	var lamp_mat := Geo.emissive_mat(Color(1.0, 0.72, 0.38), 0.4)
 	lamp_mats.append(lamp_mat)
-	Geo.box(parent, pos + Vector3(0, 3.12, 0), Vector3(0.34, 0.42, 0.34),
-		Color(1, 0.82, 0.48), Vector3.ZERO, lamp_mat)
-	Geo.cone(parent, pos + Vector3(0, 3.62, 0), 0.42, 0.42, IRON, 8)
+	Geo.box(lamp, Vector3(0, 2.73, 0), Vector3(0.26, 0.34, 0.26),
+		Color(1, 0.78, 0.44), Vector3.ZERO, lamp_mat)
+	Geo.cone(lamp, Vector3(0, 3.14, 0), 0.34, 0.36, IRON, 8)
+	var pole_body := StaticBody3D.new()
+	var pole_shape := CollisionShape3D.new()
+	var pole_cyl := CylinderShape3D.new()
+	pole_cyl.radius = 0.20
+	pole_cyl.height = 2.7
+	pole_shape.shape = pole_cyl
+	pole_shape.position = Vector3(0, 1.35, 0)
+	pole_body.add_child(pole_shape)
+	lamp.add_child(pole_body)
+	_register_fadeable(lamp, pos + Vector3(0, 1.6, 0),
+		Vector3(0.45, 1.7, 0.45))
 	if with_light:
 		var light := OmniLight3D.new()
-		light.position = pos + Vector3(0, 3.15, 0)
-		light.light_color = Color(1.0, 0.76, 0.45)
+		light.position = Vector3(0, 2.75, 0)
+		light.light_color = Color(1.0, 0.68, 0.36)
 		light.light_energy = 0.0
 		light.omni_range = 11.0
 		light.omni_attenuation = 1.1
 		light.shadow_enabled = false
-		parent.add_child(light)
+		lamp.add_child(light)
 		lamp_lights.append(light)
-
 
 func _build_market_stall(parent: Node3D, pos: Vector3, rot_y: float) -> void:
 	var stall := Node3D.new()
@@ -843,16 +897,11 @@ func _build_market_stall(parent: Node3D, pos: Vector3, rot_y: float) -> void:
 	Geo.box(stall, Vector3(0, 2.30, -0.65), Vector3(2.7, 0.14, 0.14), WOOD_DARK)
 	Geo.box(stall, Vector3(0, 2.42, 0), Vector3(3.1, 0.12, 2.0), canopy_color,
 		Vector3(0.10, 0, 0))
-	for i in 6:
-		var fruit: Color = [Color(0.92, 0.45, 0.25), Color(0.65, 0.82, 0.35),
-			Color(0.95, 0.75, 0.30)][i % 3]
-		Geo.sphere(stall, Vector3(-1.0 + (i % 3) * 0.95, 1.02, -0.32 + (i / 3) * 0.64),
-			0.30, fruit, Vector3(1, 0.82, 1))
+	Decor.stall_trim(stall, canopy_color, lamp_mats)
 	var collider = Geo.collider_box(parent, pos + Vector3(0, 1.1, 0),
 		Vector3(2.8, 2.4, 1.8), rot_y)
 	_register_fadeable(stall, pos + Vector3(0, 1.4, 0),
 		Vector3(1.8, 1.5, 1.2), collider)
-
 
 func _add_smoke(parent: Node3D, pos: Vector3, scale_v: float, amount: int) -> void:
 	var particles := CPUParticles3D.new()
@@ -880,6 +929,5 @@ func _add_smoke(parent: Node3D, pos: Vector3, scale_v: float, amount: int) -> vo
 	puff.material = m
 	particles.mesh = puff
 	parent.add_child(particles)
-
 
 # -------------------------------------------------------------- ladang dll

@@ -17,10 +17,17 @@ const CLOTHES: Array[Color] = [
 
 
 static func make_chibi(rng: RandomNumberGenerator, hooded: bool = false,
-		cloth: Color = Color(0, 0, 0, 0)) -> Dictionary:
+		cloth: Color = Color(0, 0, 0, 0), job: String = "") -> Dictionary:
 	var root := Node3D.new()
 	var body := Node3D.new()
 	root.add_child(body)
+	# Alas miniatur kayu dicat: kaki terbaca menapak tanah.
+	var base := Node3D.new()
+	root.add_child(base)
+	Geo.cyl(base, Vector3(0, 0.035, 0), 0.46, 0.07,
+		Color(0.62, 0.46, 0.30), Vector3.ZERO, 16)
+	Geo.cyl(base, Vector3(0, 0.085, 0), 0.40, 0.04,
+		Color(0.48, 0.68, 0.40), Vector3.ZERO, 16)
 	var skin: Color = SKIN_TONES[rng.randi_range(0, SKIN_TONES.size() - 1)]
 	var cloth_color: Color = cloth if cloth.a > 0.0 else CLOTHES[rng.randi_range(0, CLOTHES.size() - 1)]
 	var pants := cloth_color.darkened(0.35)
@@ -74,10 +81,15 @@ static func make_chibi(rng: RandomNumberGenerator, hooded: bool = false,
 		Geo.sphere(head, Vector3(0.11, 0.02, 0.38), 0.045, Color(0.16, 0.13, 0.12))
 		Geo.cyl(body, Vector3(0, 1.16, 0), 0.30, 0.16, Color(0.92, 0.72, 0.28), Vector3.ZERO, 14)
 		Geo.box(body, Vector3(0, 0.88, -0.32), Vector3(0.44, 0.52, 0.22), Color(0.55, 0.38, 0.24))
-		Geo.box(body, Vector3(0.34, 0.72, -0.30), Vector3(0.16, 0.22, 0.16), Color(0.30, 0.26, 0.22))
-		var lamp_mat := Geo.emissive_mat(Color(1.0, 0.78, 0.42), 2.2)
-		Geo.box(body, Vector3(0.34, 0.72, -0.30), Vector3(0.11, 0.15, 0.11),
-			Color(1, 0.8, 0.45), Vector3.ZERO, lamp_mat)
+		var lamp_mat := Geo.emissive_mat(Color(1.0, 0.72, 0.36), 2.6)
+		Geo.box(body, Vector3(0.38, 0.72, -0.34), Vector3(0.15, 0.20, 0.15),
+			Color(1, 0.76, 0.42), Vector3.ZERO, lamp_mat)
+		for lx in [0.30, 0.46]:
+			for lz in [-0.42, -0.26]:
+				Geo.box(body, Vector3(lx, 0.72, lz),
+					Vector3(0.035, 0.26, 0.035), Color(0.28, 0.24, 0.20))
+		Geo.box(body, Vector3(0.38, 0.87, -0.34), Vector3(0.22, 0.05, 0.22),
+			Color(0.28, 0.24, 0.20))
 	else:
 		# Rambut atau topi acak untuk warga.
 		var hair_colors: Array[Color] = [
@@ -95,8 +107,10 @@ static func make_chibi(rng: RandomNumberGenerator, hooded: bool = false,
 				Geo.sphere(head, Vector3(0, 0.16, -0.04), 0.35, hair, Vector3(1.0, 0.78, 1.0))
 				Geo.sphere(head, Vector3(0, 0.44, -0.10), 0.14, hair)
 
+	if not hooded:
+		_profession_props(body, head, job)
 	# Satu draw call per pivot, bukan per primitif badan.
-	for pivot in [leg_l, leg_r, arm_l, arm_r, body, head]:
+	for pivot in [leg_l, leg_r, arm_l, arm_r, body, head, base]:
 		StaticBatcher.batch_direct(pivot)
 	return {
 		"root": root, "body": body, "head": head,
@@ -112,3 +126,49 @@ static func animate_walk(parts: Dictionary, phase: float, amount: float) -> void
 	(parts["leg_r"] as Node3D).rotation.x = swing
 	(parts["body"] as Node3D).position.y = absf(cos(phase)) * 0.07 * amount
 	(parts["head"] as Node3D).rotation.z = sin(phase) * 0.05 * amount
+
+
+## Satu bentuk profesi yang terbaca dari belakang dan atas.
+static func _profession_props(body: Node3D, head: Node3D, job: String) -> void:
+	match job:
+		"petani", "penggembala":
+			Geo.cyl(head, Vector3(0, 0.34, 0), 0.52, 0.07,
+				Color(0.88, 0.72, 0.42), Vector3.ZERO, 16)
+			Geo.cone(head, Vector3(0, 0.52, 0), 0.30, 0.34,
+				Color(0.82, 0.66, 0.38), 14)
+			Geo.box(body, Vector3(0, 0.86, -0.30), Vector3(0.46, 0.52, 0.18),
+				Color(0.72, 0.58, 0.36))
+		"pendeta":
+			Geo.box(body, Vector3(0, 0.88, -0.23), Vector3(0.20, 0.66, 0.08),
+				Color(0.20, 0.62, 0.58), Vector3(0, 0, 0.5))
+			Geo.cyl(body, Vector3(0.48, 0.95, -0.10), 0.045, 1.7,
+				Color(0.40, 0.29, 0.19), Vector3.ZERO, 7)
+			Geo.sphere(body, Vector3(0.48, 1.88, -0.10), 0.13,
+				Color(0.35, 0.95, 0.88))
+		"tukang bengkel":
+			Geo.box(body, Vector3(0, 0.80, 0.23), Vector3(0.50, 0.62, 0.08),
+				Color(0.55, 0.36, 0.22))
+			Geo.box(body, Vector3(0, 0.86, -0.24), Vector3(0.52, 0.14, 0.08),
+				Color(0.94, 0.54, 0.22))
+			Geo.cyl(head, Vector3(0, 0.30, 0), 0.37, 0.12,
+				Color(0.38, 0.34, 0.30), Vector3.ZERO, 14)
+		"pedagang":
+			Geo.box(body, Vector3(0.34, 0.72, -0.18), Vector3(0.34, 0.42, 0.22),
+				Color(0.82, 0.58, 0.28))
+			Geo.box(body, Vector3(0, 1.02, -0.23), Vector3(0.58, 0.13, 0.08),
+				Color(0.82, 0.36, 0.34), Vector3(0, 0, -0.45))
+		"kepala desa":
+			Geo.box(body, Vector3(0, 0.92, -0.23), Vector3(0.22, 0.72, 0.08),
+				Color(0.90, 0.70, 0.28), Vector3(0, 0, 0.5))
+			Geo.cyl(head, Vector3(0, 0.36, 0), 0.34, 0.14,
+				Color(0.72, 0.38, 0.30), Vector3.ZERO, 14)
+		"tukang kayu":
+			Geo.box(body, Vector3(0, 0.60, -0.24), Vector3(0.56, 0.16, 0.08),
+				Color(0.40, 0.29, 0.19))
+			Geo.box(body, Vector3(0.30, 0.78, -0.28), Vector3(0.10, 0.44, 0.08),
+				Color(0.78, 0.62, 0.40), Vector3(0, 0, 0.35))
+		"penjaga lumbung":
+			Geo.box(body, Vector3(0, 0.88, -0.24), Vector3(0.54, 0.18, 0.08),
+				Color(0.36, 0.52, 0.78))
+			Geo.sphere(body, Vector3(0.32, 0.62, -0.24), 0.10,
+				Color(0.82, 0.60, 0.28))
