@@ -18,7 +18,8 @@ var world_data: RefCounted = null
 var _terrain_mi: MeshInstance3D
 var _terrain_body: StaticBody3D
 var _tree_spots: Array[Vector3] = []
-var _tree_multimeshes: Array = []  # {mm, spots}
+var _tree_multimeshes: Array = []  # {mm, spots, offset}
+var _hidden_trees: Dictionary = {}  # kunci posisi -> transform asli
 var waypoints_a: Array[Vector3] = []
 var waypoints_b: Array[Vector3] = []
 var occupied: Array[Dictionary] = []
@@ -409,7 +410,11 @@ func _build_forest() -> void:
 	var top_spots: Array[Vector3] = []
 	for s in spots:
 		top_spots.append(s + Vector3(0.35, 0.75, -0.25))
-	_fill_multimesh(top_mesh, top_spots, 2.15, 0.8, 1.25)
+	var top_mm = _fill_multimesh(top_mesh, top_spots, 2.15, 0.8, 1.25)
+	if top_mm != null:
+		_tree_multimeshes.append({"mm": top_mm,
+			"spots": top_spots.duplicate(),
+			"offset": Vector3(0.35, 0.75, -0.25)})
 	var bush_mesh := SphereMesh.new()
 	bush_mesh.radius = 0.42
 	bush_mesh.height = 0.84
@@ -430,6 +435,14 @@ func _assign_structure_ids() -> void:
 				best_d = d
 				best_id = i + 1
 		entry["building_id"] = best_id
+
+## Root view struktur statis untuk digoyang saat dihancurkan.
+func structure_root(building_id: int) -> Node3D:
+	for entry in roofs:
+		if int(entry.get("building_id", -1)) == building_id:
+			return entry["root"]
+	return null
+
 
 func hide_structure_by_id(building_id: int, pos: Vector2) -> void:
 	if _hidden_ids.has(building_id):
@@ -475,6 +488,9 @@ func hide_structure_by_id(building_id: int, pos: Vector2) -> void:
 func hide_structure_at(pos: Vector2) -> void:
 	hide_structure_by_id(-int(pos.x * 100.0) - int(pos.y), pos)
 
+## Sembunyikan satu pohon multimesh dan simpan transform
+## aslinya, supaya batal nebang bisa memulihkannya persis.
+## Idempoten: sembunyi kedua tidak menimpa transform asli.
 func hide_tree_at(pos: Vector2) -> void:
 	var best = -1
 	var best_d = 2.0
@@ -486,13 +502,42 @@ func hide_tree_at(pos: Vector2) -> void:
 	if best < 0:
 		return
 	var target = _tree_spots[best]
+	var key = "%0.2f,%0.2f" % [target.x, target.z]
+	if _hidden_trees.has(key):
+		return
+	var saved: Array = []
 	for entry in _tree_multimeshes:
 		var spots: Array = entry["spots"]
+		var offset: Vector3 = entry.get("offset", Vector3.ZERO)
 		for i in spots.size():
-			if (spots[i] as Vector3).distance_to(target) < 0.01:
-				(entry["mm"] as MultiMesh).set_instance_transform(i,
+			if ((spots[i] as Vector3) - offset).distance_to(target) < 0.01:
+				var mm := entry["mm"] as MultiMesh
+				saved.append({"mm": mm, "index": i,
+					"transform": mm.get_instance_transform(i)})
+				mm.set_instance_transform(i,
 					Transform3D(Basis().scaled(Vector3.ZERO),
 						Vector3(0, -50, 0)))
+	_hidden_trees[key] = saved
+
+
+## Pulihkan pohon yang disembunyikan hide_tree_at. Dipakai
+## saat nebang dibatalkan sebelum sim berkomitmen.
+func restore_tree_at(pos: Vector2) -> void:
+	var best_key := ""
+	var best_d := 2.0
+	for key in _hidden_trees:
+		var parts := String(key).split(",")
+		var d = pos.distance_to(Vector2(float(parts[0]), float(parts[1])))
+		if d < best_d:
+			best_d = d
+			best_key = key
+	if best_key == "":
+		return
+	for entry in _hidden_trees[best_key]:
+		(entry["mm"] as MultiMesh).set_instance_transform(
+			int(entry["index"]), entry["transform"])
+	_hidden_trees.erase(best_key)
+
 
 func _multimesh(mesh: CylinderMesh, spots: Array[Vector3], _cfg: Callable) -> void:
 	mesh.top_radius = 0.13

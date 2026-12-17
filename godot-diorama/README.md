@@ -1,7 +1,15 @@
 # Diorama Pulau — Godot 4 Android
 
-v0.4.1: fix round review Paket A dan arah seni D, 17 Desember
-2026. Satu resolver bersama untuk preview dan eksekusi, hasil
+v0.4.2: grid ikon satu layar tanpa scroll dan aksi fisik
+berdurasi beranimasi, 18 Desember 2026. Sheet Lainnya,
+Bangun, Kuasa, Dunia jadi grid ikon padat maksimal 12 sel,
+kategori terpangkas per konteks, panel kronik bisa didrag
+sentuh mulus. Nebang pohon ayunan kapak, pohon goyang lalu
+tumbang, kayu masuk sesudah selesai. Bangun, hancurkan,
+gali tanah, dan bantu kerja juga berdurasi dengan progress,
+bergerak membatalkan tanpa hasil dan tanpa biaya.
+Basis v0.4.1 fix round review Paket A dan arah seni D,
+17 Desember 2026. Satu resolver bersama untuk preview dan eksekusi, hasil
 gagal terstruktur nol efek, sheet segar saat preview berubah,
 marker mengikuti badan view, sumur terbuka berair, greeter dan
 milestone onboarding awet di save. Basis v0.4.0 Paket A Astra
@@ -835,3 +843,45 @@ suksesi pengikut.
   primitif 417185, objek digambar 526. Angka mesin ini bukan
   FPS HP. Screenshot dewa pagi, marker pagi dan malam dua
   warga, sumur pagi, dan sheet kuil dicek visual.
+
+## v0.4.2 grid ikon dan aksi fisik beranimasi
+
+- Vonis HP pemilik: sheet susah di-scroll dan isinya
+  kebanyakan, nebang pohon instan. Sheet Lainnya, Bangun,
+  Kuasa, Dunia sekarang grid ikon padat satu layar landscape
+  tanpa scroll, maksimal 12 sel 4 kolom x 3 baris, target
+  sentuh jauh di atas 64px, label pendek, biaya jelas di sel.
+  Ikon digambar dari bentuk dasar, bukan font emoji.
+- Kategori terpangkas per konteks: Bangun 10 pilihan bangun,
+  Kuasa dan Dunia hanya kata kerja relevan di tempat itu,
+  Lainnya konteks ditambah acara khusus dengan cap 12 sel.
+  Sel tidak ok redup, ditap menampilkan alasan lengkap di
+  toast, nol aksi terkirim, sheet tetap terbuka.
+- Panel Kronik, Gelar, Faksi boleh scroll dan sekarang bisa
+  didrag sentuh mulus dengan inersia. Isi panel mouse_filter
+  IGNORE, drag ditangani HUD hanya di area scroll, tombol
+  tab dan tutup tetap normal.
+- Aksi fisik berdurasi dan beranimasi badan: nebang pohon
+  3,4 detik ayunan kapak beberapa kali, pohon goyang makin
+  keras lalu tumbang, baru kayu masuk inventori. Bangun
+  2,2 sampai 3,6 detik dengan perancah dan struktur naik
+  bertahap, hancurkan struktur goyang, gali tanah sekop,
+  bantu kerja palu. Progress bar dan label di HUD.
+- Sim baru berkomitmen sesudah animasi selesai lewat
+  resolver dan do_action yang sama, jadi hasil, biaya,
+  saksi, dan waktu game tetap jujur. Bergerak, membuka
+  sheet atau panel, atau menyela aksi cepat membatalkan
+  tanpa hasil dan tanpa biaya, pohon asli dipulihkan
+  persis. Sasaran berubah saat commit batal nol biaya.
+  Aksi sosial dan kuasa tetap cepat. Skema save tidak
+  berubah, tidak ada migrasi.
+- Verifikasi v0.4.2: test_sim 144, test_dialogue 44,
+  test_festival 41, test_apprentice 41, test_followers 51,
+  test_succession 30, test_paket_a 74, test_resume 99
+  termasuk simulasi 30 hari, test_input ALL TESTS PASS,
+  test_grid_work 28 PASS, semua 0 FAIL. Profiling render
+  perangkat lunak save segar kamera karakter desa A:
+  draw call rata-rata 273, node 884, primitif 417161,
+  objek digambar 526. Angka mesin ini bukan FPS HP.
+  Screenshot grid Bangun, grid Lainnya warga, nebang
+  tengah animasi, dan panel kronik dicek visual.

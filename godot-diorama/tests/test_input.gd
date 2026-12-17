@@ -264,7 +264,7 @@ func _test_contextual_ui() -> void:
 	var stack: Array = [hud]
 	while not stack.is_empty():
 		var node = stack.pop_back()
-		if node is GridContainer:
+		if node is GridContainer and (node as GridContainer).is_visible_in_tree():
 			grids += 1
 		if node is Button and (node as Button).is_visible_in_tree():
 			visible_buttons += 1
@@ -420,9 +420,9 @@ func _test_contextual_ui() -> void:
 	hud._close_sheet()
 	# Sheet kategori membuka kata kerja, debug di luar zona joystick.
 	hud._toggle_sheet("Bangun")
-	_check("sheet Bangun terbuka", hud._sheet.visible
-		and hud._sheet_list.get_child_count() >= 10,
-		str(hud._sheet_list.get_child_count()) + " baris")
+	_check("sheet Bangun grid terbuka tanpa scroll", hud._sheet.visible
+		and hud._sheet_list.get_child_count() == 10,
+		str(hud._sheet_list.get_child_count()) + " sel")
 	hud._close_sheet()
 	var vp := Vector2(1280, 720)
 	_check("debug di luar zona joystick",

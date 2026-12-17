@@ -628,9 +628,16 @@ func _test_sheet_refresh_pill_queue() -> void:
 	for row in hud._sheet_list.get_children():
 		if row is Button and _row_text(row).contains("Ritual"):
 			ritual_row = row
-	check(ritual_row != null and (ritual_row as Button).disabled
-		and _row_text(ritual_row).contains("Butuh 1"),
-		"R5 sheet terbuka refresh baris tidak ok disabled alasan terbaca")
+	var picked: Array = []
+	hud.game_action.connect(func(a: String, _pid: int, _bid: int,
+			_v: String) -> void: picked.append(a))
+	if ritual_row != null:
+		(ritual_row as Button).pressed.emit()
+	check(ritual_row != null and not (ritual_row as Button).disabled
+		and _row_text(ritual_row).contains("Butuh 1")
+		and picked.is_empty() and hud._sheet.visible
+		and hud._toast.text.contains("Butuh 1"),
+		"R5 sel tidak ok redup, tap alasan terbaca nol aksi")
 	check(hud._debug_btn.visible,
 		"R9 Debug tetap terlihat saat sheet terbuka")
 	# Antrian prioritas: hasil lokal dan luka tidak dibuang event dunia.

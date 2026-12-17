@@ -65,7 +65,8 @@ const CONTEXTS := {
 	"kerja": ["bantu", "Bantu Kerja",
 		["makan", "pompa", "hancurkan"]],
 	"lahan": ["bangun-pohon", "Tanam Pohon",
-		["bangun-pagar", "bangun-peti", "tanah-naik", "tanah-turun", "tidur"]],
+		["hancurkan", "bangun-pagar", "bangun-peti",
+		"tanah-naik", "tanah-turun", "tidur"]],
 }
 const CATEGORIES := {
 	"Bangun": ["bangun-pagar", "bangun-peti", "bangun-pohon", "bangun-rumah",
@@ -98,3 +99,41 @@ static func all_reachable_actions() -> Array:
 		if not out.has(a):
 			out.append(a)
 	return out
+
+## Kategori terpangkas per konteks: grid satu layar, bukan
+## daftar panjang. Bangun tetap semua pilihan bangun (10 sel),
+## Kuasa dan Dunia hanya kata kerja yang relevan di tempat ini.
+## Kata kerja lain tetap terjangkau lewat Lainnya konteksnya.
+static func category_actions(cat: String, context: String) -> Array:
+	match cat:
+		"Bangun":
+			return ["bangun-pagar", "bangun-peti", "bangun-pohon",
+				"bangun-rumah", "bangun-alat", "bangun-gudang",
+				"bangun-menara", "bangun-tembok", "bangun-mesin",
+				"bangun-tambang"]
+		"Kuasa":
+			var kuasa: Array = ["kuasa", "ritual", "sembuh", "ramal"]
+			if context == "makhluk":
+				kuasa.append_array(["sembah", "beri-makhluk", "buru"])
+			elif context in ["warga", "bengkel"]:
+				kuasa.append("uap")
+			return kuasa
+		"Dunia":
+			match context:
+				"warga":
+					return ["makan", "tidur", "bicara",
+						"beri-makanan", "ambil-makanan",
+						"beri-kayu", "ambil-kayu", "bantu", "pukul"]
+				"bengkel", "kerja":
+					return ["makan", "tidur", "bantu", "pompa",
+						"hancurkan", "tanah-naik", "tanah-turun"]
+				"rumah":
+					return ["makan", "tidur", "bantu", "hancurkan",
+						"tanah-naik", "tanah-turun"]
+				"kuil", "makhluk":
+					return ["makan", "tidur", "tanah-naik",
+						"tanah-turun"]
+				_:
+					return ["makan", "tidur", "hancurkan",
+						"tanah-naik", "tanah-turun"]
+	return []

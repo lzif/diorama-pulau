@@ -6,6 +6,7 @@ signal time_preset(name: String)
 signal game_action(action: String, person_id: int, building_id: int, village: String)
 signal debug_action(action: String)
 signal sheet_changed(which: String)
+signal panel_changed(open: bool)
 signal guide_dismissed
 const DialogueSheet = preload("res://scripts/dialogue_sheet.gd")
 var joystick_vector := Vector2.ZERO
@@ -23,6 +24,8 @@ const CARD_BG := Color(0.145, 0.114, 0.086, 0.92)
 const CARD_BORDER := Color(0.788, 0.639, 0.361, 0.55)
 const DANGER := Color(1.0, 0.702, 0.639)
 const HudData = preload("res://scripts/hud_data.gd")
+const ActionGrid = preload("res://scripts/action_grid.gd")
+const HudChrome = preload("res://scripts/hud_chrome.gd")
 const VERBS = HudData.VERBS
 const CONTEXTS = HudData.CONTEXTS
 const CATEGORIES = HudData.CATEGORIES
@@ -55,13 +58,15 @@ var _near_label: Label
 var _near_pill: PanelContainer
 var _sheet: PanelContainer
 var _sheet_title: Label
-var _sheet_list: VBoxContainer
-var _sheet_scroll: ScrollContainer
+var _sheet_list: GridContainer
 var _sheet_open := ""
 var _sheet_signature := ""
 var _panel: PanelContainer
 var _panel_title: Label
 var _panel_body: Label
+var _panel_scroll: ScrollContainer
+var _chrome = HudChrome.new()
+var _work_panel: PanelContainer
 var _panel_tab := "Kronik"
 var _tab_btns: Dictionary = {}
 var _panel_texts := {"Kronik": "", "Gelar": "", "Faksi": ""}
@@ -165,6 +170,7 @@ func _ready() -> void:
 	_toast.z_index = 61
 	add_child(_toast)
 	_build_guide()
+	_build_work_progress()
 	_fps = _label("", 18, GOLD_DIM)
 	_fps.visible = false
 	add_child(_fps)
@@ -179,37 +185,27 @@ func _layout_debug() -> void:
 		_status_card.get_global_rect().end.y + 10.0)
 	_debug_btn.offset_top = top
 	_debug_btn.offset_bottom = top + 48.0
+func _build_work_progress() -> void:
+	_work_panel = _chrome.build_work(self, _safe, _card_style(20))
+
+
+func set_work_progress(label_text: String, frac: float) -> void:
+	_chrome.set_work(label_text, frac)
+
+
 func _build_guide() -> void:
-	_guide = PanelContainer.new()
-	_guide.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_guide.offset_left = -330
-	_guide.offset_right = 330
-	_guide.offset_top = 82 + _safe.y
-	_guide.offset_bottom = 158 + _safe.y
-	_guide.add_theme_stylebox_override("panel", _card_style(24))
-	_guide.visible = false
-	add_child(_guide)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	_guide.add_child(row)
-	_guide_label = _label("", 21)
-	_guide_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_guide_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_guide_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row.add_child(_guide_label)
-	var dismiss := Button.new()
-	dismiss.text = "Abaikan"
-	dismiss.custom_minimum_size = Vector2(112, 52)
-	dismiss.add_theme_font_size_override("font_size", 19)
-	dismiss.pressed.connect(func() -> void:
-		_guide.visible = false
-		guide_dismissed.emit())
-	row.add_child(dismiss)
+	_chrome.build_guide(self, _safe, _card_style(24),
+		func() -> void: guide_dismissed.emit())
+	_guide = _chrome.guide
+	_guide_label = _chrome.guide_label
+
+
 func set_guide(text: String) -> void:
 	if _guide == null:
 		return
 	_guide_label.text = text
-	_guide.visible = text != ""
+	_guide.visible = text != "" and _sheet_open == "" \
+		and not _panel.visible
 ## Antrian pesan berprioritas: hasil aksi lokal dan luka
 ## prioritas 2 tidak pernah dibuang demi event dunia. Yang
 ## dibuang saat penuh adalah pesan prioritas terendah tertua.
@@ -452,10 +448,10 @@ func _build_cluster() -> void:
 func _build_sheet() -> void:
 	_sheet = PanelContainer.new()
 	_sheet.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_sheet.offset_left = -560 - _safe.z
-	_sheet.offset_right = -22 - _safe.z
-	_sheet.offset_top = -596 - _safe.w
-	_sheet.offset_bottom = -22 - _safe.w
+	_sheet.offset_left = -688 - _safe.z
+	_sheet.offset_right = -18 - _safe.z
+	_sheet.offset_top = -692 - _safe.w
+	_sheet.offset_bottom = -14 - _safe.w
 	_sheet.add_theme_stylebox_override("panel", _card_style(32))
 	_sheet.visible = false
 	add_child(_sheet)
@@ -472,19 +468,19 @@ func _build_sheet() -> void:
 	_sheet_title = _label("Lainnya", 30)
 	_sheet_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_sheet_title)
-	var close := _round_button("×", 56, 30)
+	var close := _round_button("×", 64, 32)
 	close.pressed.connect(func() -> void: _close_sheet())
 	head.add_child(close)
 	box.add_child(head)
-	var scroll := ScrollContainer.new()
-	_sheet_scroll = scroll
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(scroll)
-	_sheet_list = VBoxContainer.new()
+	# Grid ikon padat satu layar, tanpa scroll: maksimal 12 sel
+	# 4 kolom x 3 baris, target sentuh jauh di atas 64px.
+	_sheet_list = GridContainer.new()
+	_sheet_list.columns = 4
 	_sheet_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_sheet_list.add_theme_constant_override("separation", 10)
-	scroll.add_child(_sheet_list)
+	_sheet_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_sheet_list.add_theme_constant_override("h_separation", 10)
+	_sheet_list.add_theme_constant_override("v_separation", 10)
+	box.add_child(_sheet_list)
 func _sheet_actions() -> Array:
 	var actions: Array = []
 	var seen: Dictionary = {}
@@ -510,11 +506,17 @@ func _sheet_actions() -> Array:
 					seen[a] = true
 					actions.append(a)
 	var base: Array = CONTEXTS[_context_kind][2] \
-		if _sheet_open == "Lainnya" else CATEGORIES.get(_sheet_open, [])
+		if _sheet_open == "Lainnya" \
+		else HudData.category_actions(_sheet_open, _context_kind)
 	for a in base:
 		if not seen.has(String(a)):
 			seen[String(a)] = true
 			actions.append(String(a))
+	# Cap 12 sel supaya grid selalu muat satu layar landscape.
+	# Urutan khusus di depan, konteks mengisi sisanya. Kata kerja
+	# yang terpangkas saat acara khusus tetap ada di kategori.
+	if actions.size() > 12:
+		actions.resize(12)
 	return actions
 func _sheet_signature_now() -> String:
 	var parts: Array[String] = [_sheet_open, _context_kind,
@@ -529,24 +531,23 @@ func _sheet_signature_now() -> String:
 			int(prev.get("building_id", -1)),
 			String(prev.get("village", ""))])
 	return "\n".join(parts)
-## Bangun ulang sheet terbuka saat preview barisnya berubah,
-## posisi scroll dipertahankan. Sim juga dibekukan main selama
-## sheet terbuka, jadi sasaran tidak jalan pergi saat dibaca.
+## Bangun ulang grid sheet saat preview berubah. Sim dibekukan
+## main selama sheet terbuka, jadi sasaran tidak jalan pergi
+## saat dibaca. Grid tidak pernah scroll.
 func _build_sheet_rows() -> void:
 	if _sheet_open == "":
 		return
 	_sheet_title.text = _context_label if _sheet_open == "Lainnya" \
 		else _sheet_open
-	var scroll_y = _sheet_scroll.scroll_vertical \
-		if _sheet_scroll != null else 0
 	for child in _sheet_list.get_children():
 		_sheet_list.remove_child(child)
 		child.queue_free()
-	for a in _sheet_actions():
+	var actions := _sheet_actions()
+	_sheet_list.columns = 4 if actions.size() > 8 \
+		else 3 if actions.size() > 4 else 2
+	for a in actions:
 		_sheet_list.add_child(_verb_row(String(a)))
 	_sheet_signature = _sheet_signature_now()
-	if _sheet_scroll != null and scroll_y > 0:
-		_sheet_scroll.set_deferred("scroll_vertical", scroll_y)
 func _toggle_sheet(which: String) -> void:
 	if _sheet_open == which:
 		_close_sheet()
@@ -556,75 +557,48 @@ func _toggle_sheet(which: String) -> void:
 	_set_chrome_visible(false)
 	sheet_changed.emit(which)
 	_build_sheet_rows()
+## Alasan pendek buat sel grid, alasan lengkap tetap tampil
+## di toast saat sel ditap.
+static func _short_reason(reason: String) -> String:
+	var text := reason
+	if text.contains(": "):
+		text = text.split(": ", false, 1)[1]
+	text = text.split(". ")[0].strip_edges()
+	if text.length() > 46:
+		text = text.left(43).strip_edges() + "…"
+	return text[0].to_upper() + text.substr(1) if text != "" else reason
+
+
 func _verb_row(action: String) -> Button:
 	var info: Array = VERBS[action]
 	var prev: Dictionary = _previews.get(action, {})
-	var title = String(prev.get("label", info[0]))
+	var title = ActionGrid.short_label(action,
+		String(prev.get("label", "")), String(info[0]))
 	var desc = String(prev.get("desc", info[1]))
 	var reason = String(prev.get("reason", ""))
-	if not bool(prev.get("ok", true)) and reason != "" \
-			and not desc.contains(reason):
-		desc = reason + " " + desc
-	if action in DialogueSheet.ACTIONS and bool(prev.get("ok", true)):
+	var ok = bool(prev.get("ok", true))
+	if not ok and reason != "":
+		desc = _short_reason(reason)
+	elif action in DialogueSheet.ACTIONS and ok:
 		var hint = "Dia melihatnya sendiri" \
 			if _dialogue_origin == "langsung" else "Dia cuma dengar kabar"
 		if not desc.contains(hint):
 			desc += ". " + hint
 	var cost_text = String(prev.get("cost", info[2]))
 	var danger = bool(prev.get("danger", info[3]))
-	var ok = bool(prev.get("ok", true))
-	var b := Button.new()
-	b.disabled = not ok
-	b.modulate = Color(1, 1, 1, 1) if ok else Color(0.72, 0.70, 0.66, 0.82)
-	b.custom_minimum_size = Vector2(0, 82 + int(ceil(float(desc.length()) / 40.0)) * 24)
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(1, 1, 1, 0.045) if ok \
-		else Color(0, 0, 0, 0.28)
-	normal.border_color = CARD_BORDER if ok \
-		else Color(0.55, 0.48, 0.38, 0.45)
-	normal.set_border_width_all(1)
-	normal.set_corner_radius_all(22)
-	var pressed := normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(0.341, 0.851, 0.773, 0.16)
-	pressed.border_color = TEAL
-	b.add_theme_stylebox_override("normal", normal)
-	b.add_theme_stylebox_override("hover", pressed)
-	b.add_theme_stylebox_override("pressed", pressed)
-	b.add_theme_stylebox_override("disabled", normal)
-	var row := HBoxContainer.new()
-	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 18
-	row.offset_right = -16
-	row.offset_top = 10
-	row.offset_bottom = -10
-	row.add_theme_constant_override("separation", 14)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(row)
-	var texts := VBoxContainer.new()
-	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	texts.add_theme_constant_override("separation", 2)
-	row.add_child(texts)
-	var title_lab := _label(title, 25,
-		(DANGER if danger else CREAM) if ok else Color(0.82, 0.76, 0.66))
-	title_lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	texts.add_child(title_lab)
-	var desc_lab := _label(desc, 19,
-		GOLD_DIM if ok else Color(0.86, 0.78, 0.64))
-	desc_lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	texts.add_child(desc_lab)
-	var cost := _label(cost_text, 19,
-		TEAL_LIGHT if ok else Color(0.78, 0.72, 0.62))
-	cost.custom_minimum_size = Vector2(118, 0)
-	cost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	cost.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row.add_child(cost)
+	var b := ActionGrid.make_cell(action, title, desc,
+		cost_text, danger, ok)
 	var person_id: int = int(prev.get("person_id", -1))
 	var building_id: int = int(prev.get("building_id", -1))
 	var village: String = String(prev.get("village", ""))
 	b.pressed.connect(func(a := action, pid := person_id,
-			bid := building_id, v := village) -> void:
+			bid := building_id, v := village,
+			is_ok: bool = ok, why: String = reason) -> void:
+		if not is_ok:
+			# Sel redup bisa ditap: alasan lengkap terbaca,
+			# sheet tetap terbuka, nol aksi terkirim.
+			set_message(why if why != "" else "Belum bisa sekarang.", 2)
+			return
 		_close_sheet()
 		game_action.emit(a, pid, bid, v))
 	return b
@@ -643,6 +617,10 @@ func _set_chrome_visible(v: bool) -> void:
 		_cluster.visible = v
 	if _top_row != null:
 		_top_row.visible = v
+	if _clock_pill != null:
+		_clock_pill.visible = v
+	if _guide != null:
+		_guide.visible = v and _guide_label.text != ""
 	if _debug_btn != null:
 		_debug_btn.visible = true
 	if not v and _debug_panel != null:
@@ -677,6 +655,7 @@ func _build_panel() -> void:
 	var close := _round_button("×", 64, 32)
 	close.pressed.connect(func() -> void:
 		_panel.visible = false
+		panel_changed.emit(false)
 		_set_chrome_visible(true))
 	head.add_child(close)
 	box.add_child(head)
@@ -693,16 +672,23 @@ func _build_panel() -> void:
 		_tab_btns[tab] = b
 	box.add_child(tabs)
 	var scroll := ScrollContainer.new()
+	_panel_scroll = scroll
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	# Isi tidak merebut drag: label IGNORE, drag ditangani HUD
+	# di _input supaya sentuh mulus walau emulate mouse mati.
+	scroll.mouse_filter = Control.MOUSE_FILTER_STOP
 	box.add_child(scroll)
 	_panel_body = _label("", 23)
 	_panel_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_panel_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_panel_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scroll.add_child(_panel_body)
 func _open_panel(tab: String) -> void:
 	_panel_tab = tab
 	_panel.visible = true
+	panel_changed.emit(true)
 	_set_chrome_visible(false)
 	_panel_title.text = {"Kronik": "Kronik Pulau", "Gelar": "Gelar",
 		"Faksi": "Reputasi Faksi"}[tab]
@@ -811,8 +797,8 @@ func _on_viewport_resized() -> void:
 		_clock_pill.offset_left = -clock_w * 0.5
 		_clock_pill.offset_right = clock_w * 0.5
 	if _sheet != null:
-		_sheet.offset_left = -minf(560.0, size.x * 0.46) - _safe.z
-		_sheet.offset_top = -minf(596.0, size.y - 36.0) - _safe.w
+		_sheet.offset_left = -minf(688.0, size.x * 0.55) - _safe.z
+		_sheet.offset_top = -minf(692.0, size.y - 28.0) - _safe.w
 	if _panel != null:
 		_panel.offset_left = -minf(600.0, size.x * 0.48) - _safe.z
 	if _guide != null:
@@ -850,7 +836,14 @@ func end_joystick(touch_id: int) -> bool:
 	_place_joystick(_joy_rest)
 	_joy_base.modulate.a = 0.55
 	return true
+func _panel_drag(event: InputEvent) -> bool:
+	return _chrome.panel_drag(event, _panel, _panel_scroll)
+
+
 func _input(event: InputEvent) -> void:
+	if _panel_drag(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
 		if st.pressed:
@@ -892,10 +885,13 @@ func excluded_rects() -> Array:
 		out.append(_panel.get_global_rect())
 	if _toast_bg != null and _toast_bg.visible:
 		out.append(_toast_bg.get_global_rect())
+	if _work_panel != null and _work_panel.visible:
+		out.append(_work_panel.get_global_rect())
 	return out
 func _excluded_rects() -> Array:
 	return excluded_rects()
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_chrome.process_inertia(delta, _panel, _panel_scroll)
 	if _toast != null and _toast.visible \
 			and Time.get_ticks_msec() / 1000.0 > _toast_until:
 		_show_next_toast()

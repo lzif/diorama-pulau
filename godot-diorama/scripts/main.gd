@@ -16,6 +16,8 @@ const WorldData = preload("res://scripts/sim/world_data.gd")
 const SimPreview = preload("res://scripts/sim/sim_preview.gd")
 const FxLayer = preload("res://scripts/fx_layer.gd")
 const DynamicView = preload("res://scripts/dynamic_view.gd")
+const ShotMode = preload("res://scripts/shot_mode.gd")
+const WorkAction = preload("res://scripts/work_action.gd")
 
 ## Satu tick sim = 1 menit game, dipanggil tiap 0,5 detik nyata.
 ## Hari game 1440 menit = 720 detik = 12 menit nyata, sesuai plan.
@@ -60,6 +62,8 @@ var _last_previews: Dictionary = {}
 var _fresh_world := false
 var _tap_pos := Vector2.ZERO
 var _tap_time := 0
+var _work: Node3D = null
+var _shot_work_hold := false
 
 const TIME_PRESETS := {
 	"pagi": {
@@ -152,7 +156,12 @@ func _ready() -> void:
 	_hud.game_action.connect(_on_game_action)
 	_hud.debug_action.connect(_on_debug_action)
 	_hud.sheet_changed.connect(func(which: String) -> void:
-		_sheet_open = which)
+		_sheet_open = which
+		if which != "":
+			_cancel_work("Batal, tidak ada biaya."))
+	_hud.panel_changed.connect(func(open: bool) -> void:
+		if open:
+			_cancel_work("Batal, tidak ada biaya."))
 	_hud.guide_dismissed.connect(func() -> void:
 		_sim.onboarding_stage = 99
 		_sim.onboarding_done = {"bicara": true, "bantu": true,
@@ -162,6 +171,10 @@ func _ready() -> void:
 	_fx = FxLayer.new()
 	_fx.world_data = _world_data
 	add_child(_fx)
+	_work = WorkAction.new()
+	add_child(_work)
+	_work.hit.connect(func(at: Vector2) -> void:
+		_fx.spawn_ring(at, Color(0.92, 0.80, 0.55)))
 	if _load_status == "versi-masa-depan":
 		_hud.set_message("Save ini dari versi game lebih baru. Autosave dimatikan supaya save tidak tertimpa, perbarui game untuk melanjutkan.")
 	elif _load_status == "rusak":
@@ -183,112 +196,11 @@ func _ready() -> void:
 	_setup_screenshot_mode()
 
 
-## Mode verifikasi render: --shot=dewa|karakter --out=/path.png
-## --time=pagi|senja|malam --ctx=marker|sumur|kuil|panel.
-## Dipakai screenshot bukti, bukan gameplay. Skenario marker
-## menaruh dua warga berdampingan dan mengunci satu badan,
-## sumur mengunci sumur desa A dari dekat.
 func _setup_screenshot_mode() -> void:
-	var ctx := ""
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--shot="):
-			_shot_mode = arg.trim_prefix("--shot=")
-		elif arg.begins_with("--out="):
-			_shot_out = arg.trim_prefix("--out=")
-		elif arg.begins_with("--ctx="):
-			ctx = arg.trim_prefix("--ctx=")
-		elif arg.begins_with("--time="):
-			var preset := arg.trim_prefix("--time=")
-			if TIME_PRESETS.has(preset):
-				_sim.minute_of_day = {"pagi": 480.0, "senja": 1050.0,
-					"malam": 1260.0}[preset]
-				_time_current = TIME_PRESETS[preset].duplicate()
-				_time_target = TIME_PRESETS[preset].duplicate()
-				_apply_time()
-	if _shot_mode == "":
-		return
-	_sim.onboarding_stage = 99
-	_hud.set_guide("")
-	if _shot_mode == "karakter":
-		_player.position = Vector3(Geo.VILLAGE_A.x + 1.5,
-			_world_data.height_at(Geo.VILLAGE_A.x + 1.5, Geo.VILLAGE_A.y + 6.5) + 0.4,
-			Geo.VILLAGE_A.y + 6.5)
-		_camera_rig.yaw = 2.65
-		_camera_rig.zoom_t = 1.0
-		_camera_rig.set_preset("karakter")
-	elif _shot_mode == "dewa":
-		_camera_rig.yaw = -0.75
-		_camera_rig.zoom_t = 0.0
-		_camera_rig.set_preset("dewa")
-	if ctx == "":
-		return
-	_shot_ctx = true
-	var me = _sim.player()
-	_camera_rig._smooth_dist = 9.5
-	match ctx:
-		"marker", "warga":
-			me.pos = Geo.VILLAGE_A + Vector2(-7.0, 13.0)
-			_player.global_position = Vector3(me.pos.x,
-				_world_data.height_at(me.pos.x, me.pos.y) + 0.4, me.pos.y)
-			var first = _sim.persons[1]
-			var second = _sim.persons[2]
-			first.pos = me.pos + Vector2(1.6, -1.6)
-			second.pos = me.pos + Vector2(3.0, -0.6)
-			for p in [first, second]:
-				p.target = p.pos
-				p.path.clear()
-				p.busy_until_tick = _sim.tick_count + 100000
-				var node = _npc_nodes.get(p.person_id, null)
-				if node != null:
-					node.global_position = Vector3(p.pos.x,
-						_world_data.height_at(p.pos.x, p.pos.y), p.pos.y)
-					node._snap_from = p.pos
-					node._snap_to = p.pos
-					node._snap_t = 1.0
-			_lock_kind = "warga"
-			_lock_person_id = second.person_id
-			_lock_building_id = -1
-			_lock_label = "%s · %s" % [second.display_name, second.job]
-			_hud.set_context_kind(_lock_kind, _lock_label)
-			_camera_rig.yaw = -0.25
-			_camera_rig.zoom_t = 1.0
-			_camera_rig.set_preset("karakter")
-		"sumur":
-			var well = _sim.world.find_kind("sumur", "A")
-			me.pos = well.pos + Vector2(-2.7, 3.2)
-			_player.global_position = Vector3(me.pos.x,
-				_world_data.height_at(me.pos.x, me.pos.y) + 0.4, me.pos.y)
-			_lock_kind = "kerja"
-			_lock_person_id = -1
-			_lock_building_id = well.building_id
-			_lock_label = "Sumur Pompa desa A"
-			_hud.set_context_kind(_lock_kind, _lock_label)
-			_camera_rig.yaw = 0.75
-			_camera_rig.zoom_t = 1.0
-			_camera_rig.set_preset("karakter")
-		"kuil":
-			var temple = _sim.world.find_kind("kuil", "A")
-			me.pos = temple.pos + Vector2(0, temple.radius + 3.6)
-			_player.global_position = Vector3(me.pos.x,
-				_world_data.height_at(me.pos.x, me.pos.y) + 0.4, me.pos.y)
-			_lock_kind = "kuil"
-			_lock_person_id = -1
-			_lock_building_id = temple.building_id
-			_lock_label = "Kuil Kepercayaan desa A"
-			_hud.set_context_kind(_lock_kind, _lock_label)
-			_hud._toggle_sheet("Lainnya")
-			_camera_rig.yaw = 0.0
-			_camera_rig.zoom_t = 1.0
-			_camera_rig.set_preset("karakter")
-		"panel":
-			_hud.set_context_kind("lahan", "Lahan Kosong")
-			_hud._open_panel("Kronik")
-		_:
-			var labels := {"bengkel": "Bengkel Uap",
-				"makhluk": "Makhluk Kuno", "lahan": "Lahan Kosong"}
-			if labels.has(ctx):
-				_hud.set_context_kind(ctx, labels[ctx])
-	_camera_rig._smooth_target = _player.global_position + Vector3(0, 1.35, 0)
+	var result = ShotMode.setup(self)
+	_shot_mode = String(result[0])
+	_shot_out = String(result[1])
+	_shot_ctx = bool(result[2])
 
 
 func _build_environment() -> void:
@@ -383,6 +295,7 @@ func _process(delta: float) -> void:
 			fresh.pos.y)
 		_known_player_id = _sim.player_person_id
 		SaveManager.save(_sim)
+	_update_work(delta)
 	_tick_sim(delta)
 	# Kristal melayang berputar, roda gigi bengkel berputar.
 	for crystal in _world.get("crystals", []):
@@ -529,7 +442,10 @@ func _tick_sim(delta: float) -> void:
 	if not my_titles.is_empty():
 		gelar_text = "\n".join(my_titles.map(
 			func(t: String) -> String: return "★  " + t))
-	_hud.set_panel_texts("\n\n".join(chronicle_lines), gelar_text,
+	_hud.set_panel_texts("\n\n".join(chronicle_lines)
+		if not chronicle_lines.is_empty()
+		else "Belum ada catatan. Perbuatanmu di pulau akan tertulis di sini.",
+		gelar_text,
 		_sim.reputation_text(me.person_id))
 	_hud.set_debug_text("Pangan ladang A %s B %s  Ketegangan %s\nBara A %.1f%s B %.1f%s\nPercaya A %.0f B %.0f  Daya ritual A %.0f B %.0f" % [
 		str(snappedf(float(_sim.field_by_village["A"]), 0.1)).replace(".", ","),
@@ -649,7 +565,9 @@ func _update_marker_and_ghost() -> void:
 			Color(0.98, 0.62, 0.30), 0.0)
 	else:
 		_fx.hide_marker()
-	if _sheet_open == "Bangun" or _lock_kind == "lahan":
+	if _work != null and _work.active:
+		_fx.hide_ghost()
+	elif _sheet_open == "Bangun" or _lock_kind == "lahan":
 		var kind = "peti" if _sheet_open == "Bangun" else "pohon"
 		var spot = _engine.sandbox.build_spot(me, _facing())
 		_fx.set_ghost(spot, _engine.sandbox.build_radius(kind),
@@ -756,8 +674,122 @@ func _blend_presets(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
 	return out
 
 
+## Aksi fisik berdurasi dan beranimasi badan: nebang, bangun,
+## hancurkan, gali, bantu. Resolver memvalidasi di awal, sim
+## baru berkomitmen sesudah animasi selesai. Bergerak atau
+## membuka sheet membatalkan tanpa hasil dan tanpa biaya.
+## Aksi sosial dan kuasa tetap cepat lewat commit langsung.
 func _on_game_action(action: String, person_id: int = -1,
 		building_id: int = -1, village: String = "") -> void:
+	if not WorkAction.is_physical(action):
+		# Aksi cepat menyela kerja fisik: batal dulu, nol biaya,
+		# baru aksi sosial atau kuasa jalan.
+		_cancel_work("Batal, tidak ada biaya.")
+		_commit_action(action, person_id, building_id, village)
+		return
+	if _work != null and _work.active:
+		_hud.set_message(
+			"Selesaikan dulu, atau gerak untuk batal.", 1)
+		return
+	var me = _sim.player()
+	me.pos = Vector2(_player.global_position.x,
+		_player.global_position.z)
+	var use_person = person_id
+	var use_building = building_id
+	if use_person < 0 and use_building < 0 and village == "":
+		use_person = _lock_person_id
+		use_building = _lock_building_id
+	var facing := _facing()
+	var resolved = _engine.resolver.resolve(action, use_person,
+		use_building, facing, true, village)
+	if not bool(resolved["ok"]):
+		_hud.set_message(String(resolved["reason"]), 2)
+		return
+	var building = resolved.get("building", null)
+	var target_kind := ""
+	if building != null:
+		target_kind = String(building.kind)
+	elif action.begins_with("bangun-"):
+		target_kind = action.trim_prefix("bangun-")
+	var at: Vector2 = resolved["at"]
+	if action.begins_with("bangun-") \
+			or action in ["tanah-naik", "tanah-turun"]:
+		at = resolved["spot"]
+	var label := WorkAction.label_for(action,
+		String(resolved.get("label", "")), target_kind)
+	var shake_node: Node3D = null
+	if action == "hancurkan" and building != null \
+			and target_kind != "pohon":
+		shake_node = _dynamic_nodes.get(building.building_id, null)
+		if shake_node == null:
+			shake_node = _builder.structure_root(building.building_id)
+	if action == "bantu":
+		# Warga sasaran ikut bekerja di tempat selama durasi,
+		# tidak jalan pergi lalu commit gagal jarak.
+		var person = resolved.get("person", null)
+		if person != null:
+			person.busy_until_tick = maxi(person.busy_until_tick,
+				_sim.tick_count + 8)
+	var fall_dir: Vector2 = (at - me.pos)
+	fall_dir = fall_dir.normalized() if fall_dir.length() > 0.05 \
+		else facing
+	_work.begin({"action": action, "person_id": use_person,
+		"building_id": int(resolved["building_id"])
+			if building != null else use_building,
+		"village": village, "facing": facing, "at": at,
+		"target_kind": target_kind, "label": label,
+		"fall_dir": fall_dir}, _builder, _world_data, shake_node)
+	_player.start_work(WorkAction.tool_for(action, target_kind), at)
+	_hud.set_work_progress(label + " · gerak untuk batal", 0.0)
+
+
+func _cancel_work(message: String) -> void:
+	if _work == null or not _work.active:
+		return
+	_work.cleanup(true)
+	_player.stop_work()
+	_hud.set_work_progress("", 0.0)
+	if message != "":
+		_hud.set_message(message, 1)
+
+
+func _update_work(delta: float) -> void:
+	if _work == null or not _work.active:
+		return
+	if _shot_work_hold:
+		# Screenshot bukti: tahan di tengah animasi, render
+		# perangkat lunak lambat tidak menghabiskan durasi.
+		_work.advance(0.0)
+		_hud.set_work_progress(String(_work.cfg["label"])
+			+ " · gerak untuk batal", _work.progress())
+		return
+	var moving: bool = _hud.joystick_vector.length() > 0.35 \
+		or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_A) \
+		or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_D)
+	var me = _sim.player()
+	if moving or me == null or not me.alive or me.health <= 0.0:
+		_cancel_work("Batal, tidak ada biaya.")
+		return
+	var result: String = _work.advance(delta)
+	_hud.set_work_progress(String(_work.cfg["label"])
+		+ " · gerak untuk batal", _work.progress())
+	if result != "finished":
+		return
+	var cfg: Dictionary = _work.cfg.duplicate()
+	_player.stop_work()
+	_hud.set_work_progress("", 0.0)
+	# Commit memakai sasaran dan arah hadap saat aksi dimulai.
+	# Resolver di do_action memvalidasi ulang: sasaran pergi
+	# atau berubah batal nol biaya, pohon dipulihkan.
+	_commit_action(String(cfg["action"]), int(cfg["person_id"]),
+		int(cfg["building_id"]), String(cfg["village"]),
+		cfg["facing"])
+	_work.cleanup(not bool(_engine.last_result.get("ok", false)))
+
+
+func _commit_action(action: String, person_id: int = -1,
+		building_id: int = -1, village: String = "",
+		facing_override: Vector2 = Vector2.ZERO) -> void:
 	var me = _sim.player()
 	me.pos = Vector2(_player.global_position.x, _player.global_position.z)
 	# Sasaran eksplisit dari baris preview. Tanpa sasaran dari
@@ -768,7 +800,8 @@ func _on_game_action(action: String, person_id: int = -1,
 		use_person = _lock_person_id
 		use_building = _lock_building_id
 	var msg = _engine.do_action(action, use_person, use_building,
-		_facing(), village)
+		facing_override if facing_override != Vector2.ZERO
+		else _facing(), village)
 	var result = _engine.last_result
 	_hud.set_message(msg, 2)
 	if bool(result.get("ok", false)):
@@ -850,6 +883,7 @@ func _sync_dynamic_structures() -> void:
 
 
 func _on_debug_action(action: String) -> void:
+	_cancel_work("")
 	match action:
 		"loncat":
 			for i in 60:
