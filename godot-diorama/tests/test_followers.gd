@@ -64,6 +64,8 @@ func give_memory(state, person, actor_id: int, strength: float = 2.0) -> void:
 
 func _init() -> void:
 	_test_invite_rules()
+	_test_theft_rayu_invite()
+	_test_natural_bekal()
 	_test_aid()
 	_test_election_and_break()
 	_test_death_claim_load()
@@ -150,6 +152,125 @@ func _test_invite_rules() -> void:
 		"lingkaran dan rantai pengikut dicegah")
 
 
+## Regresi M1: curi pangan warga lapar, rayu pakai pangan
+## yang sama, ajak ikut harus gagal. Beri biasa sesudahnya
+## juga gagal selama ingatan ambil masih hidup.
+func _test_theft_rayu_invite() -> void:
+	var pair = make_state(111031)
+	var state = pair[0]
+	var engine = pair[1]
+	var me = state.player()
+	var victim = state.persons[1]
+	victim.loyalty = 0.95
+	victim.food = 1
+	victim.hunger = 85.0
+	me.food = 0
+	victim.pos = me.pos + Vector2(1.5, 0)
+	var msg = engine.do_action("ambil-makanan")
+	check(me.food == 1 and victim.food == 0,
+		"rangkaian curi: pangan korban berpindah ke pencuri")
+	victim.pos = me.pos + Vector2(1.5, 0)
+	msg = engine.do_action("rayu")
+	check(msg.contains("menerima") and me.food == 0
+			and victim.food == 1,
+		"rangkaian curi: rayu pangan curian diterima korban lapar")
+	check(engine.followers.direct_good_memory(
+			victim, me.person_id) < 2.0,
+		"ingatan rayu tidak dihitung syarat pengikut")
+	victim.pos = me.pos + Vector2(1.5, 0)
+	msg = engine.do_action("ajak-ikut")
+	check(victim.follows_id < 0 and msg.contains("menolak ikut"),
+		"curi lalu rayu tidak membuka pintu pengikut: " + msg)
+	# Beri biasa pun tertahan ingatan ambil yang masih hidup.
+	me.food = 1
+	victim.pos = me.pos + Vector2(1.5, 0)
+	engine.do_action("beri-makanan")
+	check(engine.followers.direct_good_memory(
+			victim, me.person_id) >= 2.0,
+		"beri biasa tercatat ingatan beri")
+	victim.pos = me.pos + Vector2(1.5, 0)
+	msg = engine.do_action("ajak-ikut")
+	check(victim.follows_id < 0 and msg.contains("menolak ikut"),
+		"ingatan ambil hidup memblokir ajakan walau sudah diberi")
+	# Ingatan ambil memudar hilang, ajakan sah jalan lagi.
+	var kept: Array = []
+	for m in victim.memories:
+		if String(m.get("kind", "")) != "ambil":
+			kept.append(m)
+	victim.memories = kept
+	victim.pos = me.pos + Vector2(1.5, 0)
+	msg = engine.do_action("ajak-ikut")
+	check(victim.follows_id == me.person_id,
+		"sesudah ingatan ambil hilang ajakan sah berhasil")
+
+
+## Regresi M2: bekal lahir dari lumbung desa pengikut.
+## follower.food tidak pernah disuntik di tes alami ini,
+## tas terisi sendiri saat kumpul sore dari ekonomi desa.
+func _test_natural_bekal() -> void:
+	var pair = make_state(111041)
+	var state = pair[0]
+	var engine = pair[1]
+	var me = state.player()
+	var follower = state.persons[1]
+	give_memory(state, follower, me.person_id)
+	follower.pos = me.pos + Vector2(2.0, 0)
+	engine.do_action("ajak-ikut")
+	check(follower.follows_id == me.person_id,
+		"bekal alami: pengikut sah terdaftar")
+	var food_awal = follower.food
+	var filled_days = 0
+	var cap_ok = true
+	for day_i in 6:
+		while int(state.minute_of_day) != 1021:
+			engine.tick()
+		if follower.food >= 2:
+			filled_days += 1
+		if follower.food > 2:
+			cap_ok = false
+		engine.tick()
+	print("BEKAL-ALAMI food_awal=%d hari_tas_penuh=%d stok_A=%.1f" % [
+		food_awal, filled_days, float(state.field_by_village["A"])])
+	check(filled_days >= 3,
+		"tas pengikut terisi alami dari lumbung saat kumpul")
+	check(cap_ok, "isi ulang tas mentok dua porsi, bukan farming")
+	# Minta bekal nyata tanpa menyuntik follower.food.
+	follower.hunger = 30.0
+	me.hunger = 85.0
+	me.food = 0
+	follower.pos = me.pos + Vector2(2.0, 0)
+	var food_before = follower.food
+	var msg = engine.do_action("minta-bekal")
+	check(msg.contains("memberimu")
+			and follower.food == food_before - 1,
+		"bekal alami bisa diminta nyata: " + msg)
+	me.hunger = 85.0
+	me.food = 0
+	follower.pos = me.pos + Vector2(2.0, 0)
+	msg = engine.do_action("minta-bekal")
+	check(msg.contains("sudah memberimu"),
+		"bekal alami tetap sekali sehari")
+	# Lantai stok dan krisis menahan isi ulang, cadangan aman.
+	pair = make_state(111042)
+	state = pair[0]
+	engine = pair[1]
+	follower = state.persons[1]
+	follower.follows_id = state.player_person_id
+	follower.food = 0
+	state.field_by_village[follower.village] = 30.5
+	engine.followers.restock_from_lumbung(follower)
+	check(follower.food == 1
+			and float(state.field_by_village[follower.village]) > 22.0,
+		"isi ulang berhenti di lantai stok di atas krisis 22")
+	follower.food = 0
+	state.field_by_village[follower.village] = 90.0
+	state.tension_food = true
+	state.tension_village = follower.village
+	check(not engine.followers.restock_from_lumbung(follower)
+			and follower.food == 0,
+		"desa krisis tidak mengisi tas pengikut")
+
+
 func _test_aid() -> void:
 	var pair = make_state(111011)
 	var state = pair[0]
@@ -204,6 +325,8 @@ func _test_aid() -> void:
 				0, -5.0, 0, 0)
 		else:
 			follower.food = 1
+			# Lumbung di lantai isi ulang, tas tidak bisa diisi.
+			state.field_by_village[follower.village] = 25.0
 		follower.pos = me.pos + Vector2(2.0, 0)
 		msg = engine.do_action("minta-bekal")
 		check(msg.contains("menolak") or msg.contains("cuma punya"),

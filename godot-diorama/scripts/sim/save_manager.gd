@@ -132,6 +132,9 @@ static func _parse_file(path: String) -> Dictionary:
 	var parsed = json.data
 	if not (parsed is Dictionary) or parsed.is_empty():
 		return {"status": "rusak", "dict": {}}
+	if parsed.has("schema_version") \
+			and not _is_num(parsed["schema_version"]):
+		return {"status": "rusak", "dict": {}}
 	if int(parsed.get("schema_version", 1)) > CURRENT_SCHEMA:
 		return {"status": "versi-masa-depan", "dict": parsed}
 	if not _semantically_valid(parsed):
@@ -139,16 +142,169 @@ static func _parse_file(path: String) -> Dictionary:
 	return {"status": "ok", "dict": migrate(parsed)}
 
 
-## Validasi konservatif: hanya menolak yang jelas rusak. Field yang
-## hilang diberi default saat restore, bukan alasan membuang save.
+## Validasi tipe dalam: semua field bersarang yang dibaca
+## from_dict person building festival dan sim_state dicek
+## tipenya di sini. Save rusak semantik, misalnya
+## field_by_village berupa string, ditolak sebelum restore
+## sempat crash, lalu load jatuh ke backup. Field yang hilang
+## tetap diberi default saat restore, bukan alasan membuang.
+static func _is_num(v) -> bool:
+	return v is int or v is float
+
+
+static func _fields_ok(d: Dictionary, nums: Array, strs: Array,
+		bools: Array) -> bool:
+	for k in nums:
+		if d.has(k) and not _is_num(d[k]):
+			return false
+	for k in strs:
+		if d.has(k) and not (d[k] is String):
+			return false
+	for k in bools:
+		if d.has(k) and not (d[k] is bool):
+			return false
+	return true
+
+
+static func _num_dict_ok(d: Dictionary, key: String) -> bool:
+	if not d.has(key):
+		return true
+	if not (d[key] is Dictionary):
+		return false
+	for v in d[key].values():
+		if not _is_num(v):
+			return false
+	return true
+
+
+static func _bool_dict_ok(d: Dictionary, key: String) -> bool:
+	if not d.has(key):
+		return true
+	if not (d[key] is Dictionary):
+		return false
+	for v in d[key].values():
+		if not (v is bool):
+			return false
+	return true
+
+
+static func _memory_ok(m) -> bool:
+	if not (m is Dictionary):
+		return false
+	return _fields_ok(m, ["actor", "strength", "day", "rumor_id"],
+		["kind", "text", "origin_kind", "event_kind"], [])
+
+
+static func _person_ok(entry) -> bool:
+	if not (entry is Dictionary) or not entry.has("id"):
+		return false
+	if not _fields_ok(entry,
+			["id", "family", "home", "x", "z", "hunger", "fatigue",
+			"health", "ambition", "loyalty", "fear", "food", "wood",
+			"death_day", "target_x", "target_z", "heal_progress",
+			"heal_last_learn_day", "busy_until_tick",
+			"miracle_contrib", "follows_id", "last_aid_day",
+			"preferred_heir_id"],
+			["name", "village", "job", "faction", "activity"],
+			["alive", "coarse"]):
+		return false
+	if entry.has("memories"):
+		if not (entry["memories"] is Array):
+			return false
+		for m in entry["memories"]:
+			if not _memory_ok(m):
+				return false
+	if entry.has("path"):
+		if not (entry["path"] is Array):
+			return false
+		for point in entry["path"]:
+			if not (point is Array) or point.size() < 2 \
+					or not _is_num(point[0]) or not _is_num(point[1]):
+				return false
+	return true
+
+
 static func _semantically_valid(d: Dictionary) -> bool:
-	if d.has("day") and (not (d["day"] is float or d["day"] is int)
-			or int(d["day"]) < 1):
+	if not _fields_ok(d,
+			["schema_version", "seed", "day", "minute",
+			"player_person_id", "temple_trust", "coal",
+			"next_rumor_id", "next_building_id", "next_person_id",
+			"deaths", "dependence", "last_ritual_day",
+			"creature_health", "creature_mood",
+			"tension_started_day", "tension_help",
+			"tension_exploit", "creature_last_day", "tick_count",
+			"saved_unix", "field_food", "player_x", "player_z"],
+			["tension_village", "tension_resolution"],
+			["workshop_running", "tension_food", "creature_alive",
+			"migrated_from_v1"]):
 		return false
-	if d.has("minute") and (not (d["minute"] is float
-			or d["minute"] is int)
-			or float(d["minute"]) < 0.0 or float(d["minute"]) > 1440.0):
+	if d.has("day") and int(d["day"]) < 1:
 		return false
+	if d.has("minute") and (float(d["minute"]) < 0.0
+			or float(d["minute"]) > 1440.0):
+		return false
+	if d.has("rng_state") and not (d["rng_state"] is String
+			or _is_num(d["rng_state"])):
+		return false
+	for key in ["coal_by_village", "field_by_village",
+			"wood_by_village", "trust_by_village",
+			"belief_by_village", "heal_service_day",
+			"action_cooldowns", "claimed_identity_by",
+			"height_deltas"]:
+		if not _num_dict_ok(d, key):
+			return false
+	for key in ["workshop_by_village", "pump_by_village"]:
+		if not _bool_dict_ok(d, key):
+			return false
+	if d.has("relations") and not (d["relations"] is Dictionary):
+		return false
+	if d.has("reputation"):
+		if not (d["reputation"] is Dictionary):
+			return false
+		for v in d["reputation"].values():
+			if not (v is Array):
+				return false
+			for n in v:
+				if not _is_num(n):
+					return false
+	if d.has("festival"):
+		if not (d["festival"] is Dictionary):
+			return false
+		for rec in d["festival"].values():
+			if not (rec is Dictionary) or not _fields_ok(rec,
+					["event_day"],
+					["village", "status", "choice"], []):
+				return false
+	if d.has("rumors"):
+		if not (d["rumors"] is Array):
+			return false
+		for rumor in d["rumors"]:
+			if not (rumor is Dictionary) or not _fields_ok(rumor,
+					["rumor_id", "subject", "strength", "day"],
+					["kind", "text", "village"], []):
+				return false
+			for key in ["heard_by", "clarified_by"]:
+				if rumor.has(key):
+					if not (rumor[key] is Array):
+						return false
+					for n in rumor[key]:
+						if not _is_num(n):
+							return false
+	for key in ["titles", "chronicle"]:
+		if d.has(key):
+			if not (d[key] is Array):
+				return false
+			for entry in d[key]:
+				if not (entry is Dictionary) or not _fields_ok(entry,
+						["day", "minute", "person_id"],
+						["kind", "text", "faction", "title"], []):
+					return false
+	if d.has("claimed_old_person_ids"):
+		if not (d["claimed_old_person_ids"] is Array):
+			return false
+		for n in d["claimed_old_person_ids"]:
+			if not _is_num(n):
+				return false
 	if d.has("persons") and not (d["persons"] is Array):
 		return false
 	if d.has("buildings") and not (d["buildings"] is Array):
@@ -156,14 +312,17 @@ static func _semantically_valid(d: Dictionary) -> bool:
 	var persons: Array = d.get("persons", [])
 	var ids: Dictionary = {}
 	for entry in persons:
-		if not (entry is Dictionary) or not entry.has("id"):
+		if not _person_ok(entry):
 			return false
 		var pid = int(entry["id"])
 		if ids.has(pid):
 			return false
 		ids[pid] = true
 	for entry in d.get("buildings", []):
-		if not (entry is Dictionary) or not entry.has("id"):
+		if not (entry is Dictionary) or not entry.has("id") \
+				or not _fields_ok(entry,
+					["id", "x", "z", "radius", "owner", "condition"],
+					["kind", "village"], []):
 			return false
 	# Pemain harus menunjuk person yang ada. Save v1 dan v2 tanpa
 	# person dibuatkan person saat restore, jadi dikecualikan.

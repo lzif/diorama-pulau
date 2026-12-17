@@ -1,7 +1,8 @@
 extends SceneTree
 ## Uji fase 9: festival panen bergantung isi lumbung.
-## Ambang 78 biaya 42 sisa 36, disesuaikan dari angka awal plan
-## karena stok alami penutupan terukur 118 sampai 120 dua seed.
+## Ambang A 86 biaya 50, B 72 biaya 36, sisa minimal 36.
+## Inflow diturunkan fix round 0.3.1 supaya stok alami
+## penutupan tidak mentok cap dan urunan 1 bisa menentukan.
 
 const SimState = preload("res://scripts/sim/sim_state.gd")
 const SimEngine = preload("res://scripts/sim/sim_engine.gd")
@@ -104,15 +105,15 @@ func _test_opening() -> void:
 
 
 func _test_threshold_choices() -> void:
-	# 77 + 1 urunan menjadi 78 lalu pesta memakai 42 sisa 36.
-	var pair = make_state(91002, 77.0, 90.0)
+	# 85 + 1 urunan menjadi 86 lalu pesta memakai 50 sisa 36.
+	var pair = make_state(91002, 85.0, 90.0)
 	var state = pair[0]
 	var engine = pair[1]
 	var trust_before = float(state.trust_by_village["A"])
 	var msg = engine.do_action("urunan-pesta")
 	check(msg.contains("urunan"), "urunan diterima di alun-alun")
 	check(engine.festival.record_for("A").status == "berhasil",
-		"77 tambah 1 mencapai ambang pesta berhasil")
+		"85 tambah 1 mencapai ambang pesta berhasil")
 	check(absf(float(state.field_by_village["A"]) - 36.0) < 0.01,
 		"stok sesudah pesta sisa 36 cadangan aman")
 	check(float(state.trust_by_village["A"]) >= trust_before + 3.0 - 0.01,
@@ -126,19 +127,19 @@ func _test_threshold_choices() -> void:
 	check(villager.activity == "pesta panen"
 		and dest.distance_to(Geo.VILLAGE_A) < 8.0,
 		"warga kumpul di alun-alun sesudah pesta berhasil")
-	# 78 dikurangi 1 ambil jatah menjadi 77 lalu pesta batal.
-	pair = make_state(91003, 78.0, 90.0)
+	# 86 dikurangi 1 ambil jatah menjadi 85 lalu pesta batal.
+	pair = make_state(91003, 86.0, 90.0)
 	state = pair[0]
 	engine = pair[1]
 	msg = engine.do_action("ambil-jatah")
 	check(msg.contains("ambil jatah"), "ambil jatah diterima")
 	check(engine.festival.record_for("A").status == "batal"
-		and absf(float(state.field_by_village["A"]) - 77.0) < 0.01,
-		"78 kurang 1 di bawah ambang pesta batal stok disimpan")
+		and absf(float(state.field_by_village["A"]) - 85.0) < 0.01,
+		"86 kurang 1 di bawah ambang pesta batal stok disimpan")
 	check(chronicle_has(state, "Pesta panen desa A batal"),
 		"alasan batal masuk kronik")
-	# 78 dibiarkan jadi 36.
-	pair = make_state(91004, 78.0, 10.0)
+	# 86 dibiarkan jadi 36, B 72 jadi 36, B 71 batal.
+	pair = make_state(91004, 86.0, 72.0)
 	state = pair[0]
 	engine = pair[1]
 	engine.do_action("abaikan-pesta")
@@ -146,9 +147,18 @@ func _test_threshold_choices() -> void:
 		engine.tick()
 	check(engine.festival.record_for("A").status == "berhasil"
 		and absf(float(state.field_by_village["A"]) - 36.0) < 0.01,
-		"78 dibiarkan pesta berhasil sisa 36")
-	check(engine.festival.record_for("B").status == "batal",
-		"desa B stok tipis batal sendiri")
+		"86 dibiarkan pesta berhasil sisa 36")
+	check(engine.festival.record_for("B").status == "berhasil"
+			and absf(float(state.field_by_village["B"]) - 36.0) < 0.01,
+		"ambang B 72 pesta berhasil sisa 36 di atas krisis 22")
+	pair = make_state(91014, 10.0, 71.0)
+	state = pair[0]
+	engine = pair[1]
+	for i in 2:
+		engine.tick()
+	check(engine.festival.record_for("B").status == "batal"
+			and absf(float(state.field_by_village["B"]) - 71.0) < 0.01,
+		"stok B 71 di bawah ambang 72 batal stok disimpan")
 
 
 func _test_tension_and_limits() -> void:
@@ -196,7 +206,7 @@ func _test_tension_and_limits() -> void:
 
 func _test_witness_and_death() -> void:
 	# Tanpa saksi tidak ada nama baik.
-	var pair = make_state(91007, 77.0, 90.0)
+	var pair = make_state(91007, 85.0, 90.0)
 	var state = pair[0]
 	var engine = pair[1]
 	for p in state.persons:
@@ -210,7 +220,7 @@ func _test_witness_and_death() -> void:
 	check(rep_after == rep_before,
 		"urunan tanpa saksi tidak memberi nama baik")
 	# Dengan saksi nama baik datang.
-	pair = make_state(91008, 77.0, 90.0)
+	pair = make_state(91008, 85.0, 90.0)
 	state = pair[0]
 	engine = pair[1]
 	state.persons[1].pos = state.player().pos + Vector2(2.0, 0)
@@ -256,7 +266,7 @@ func _test_load_and_catchup() -> void:
 	engine.tick()
 	engine.tick()
 	check(engine.festival.record_for("A").status == "berhasil"
-		and absf(float(restored.field_by_village["A"]) - 48.0) < 0.01,
+		and absf(float(restored.field_by_village["A"]) - 40.0) < 0.01,
 		"load 17.59 penyelesaian 18.00 debit sekali")
 	# Catch-up melintasi 18.00 tanpa debit ganda.
 	pair = make_state(91011, 90.0, 90.0)
@@ -270,14 +280,14 @@ func _test_load_and_catchup() -> void:
 		1000 + 7200, path_save)
 	check(applied == 120
 		and engine.festival.record_for("A").status == "berhasil"
-		and absf(float(restored.field_by_village["A"]) - 48.0) < 0.01,
+		and absf(float(restored.field_by_village["A"]) - 40.0) < 0.01,
 		"catch-up melintasi 18.00 debit tepat sekali")
 	var again = SimState.restore(SaveManager.load_dict(path_save),
 		occupied())
 	var engine2 = SimEngine.new(again)
 	for i in 60:
 		engine2.tick()
-	check(absf(float(again.field_by_village["A"]) - 48.0) < 0.01,
+	check(absf(float(again.field_by_village["A"]) - 40.0) < 0.01,
 		"buka ulang tidak memotong stok lagi")
 
 
@@ -334,6 +344,9 @@ func _test_sim30() -> void:
 			"Sim30 seed %d tepat satu hasil per desa" % seed_v)
 		check(alive == 25 and state.deaths == 0,
 			"Sim30 seed %d desa tidak kolaps sesudah festival" % seed_v)
+		check(float(stock_at_close.get("A", 999.0)) < 100.0
+				and float(stock_at_close.get("B", 999.0)) < 100.0,
+			"Sim30 seed %d stok alami penutupan tidak mentok cap" % seed_v)
 		# Besoknya kerja jalan lagi.
 		state.minute_of_day = 600.0
 		var worker = state.persons[1]

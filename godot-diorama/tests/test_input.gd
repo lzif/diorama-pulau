@@ -380,6 +380,29 @@ func _test_contextual_ui() -> void:
 		str(heir_rows))
 	hud.set_follower_state("")
 	hud._close_sheet()
+	# Festival plus konteks warga pengikut: tidak ada baris
+	# ganda, baris pengikut hanya dari konteks warga.
+	hud.set_context_kind("warga", "Sari · Petani")
+	hud.set_festival_active(true)
+	hud.set_follower_state("pengikut")
+	hud.set_healer_near(true)
+	hud._toggle_sheet("Lainnya")
+	var labels: Dictionary = {}
+	var dupes := 0
+	for child in hud._sheet_list.get_children():
+		if child is Button:
+			var first_line = String(child.text).split("\n")[0]
+			if labels.has(first_line):
+				dupes += 1
+			labels[first_line] = true
+	_check("sheet festival warga nol baris ganda",
+		dupes == 0 and labels.has("Urunan Pesta")
+			and labels.has("Minta Bekal"),
+		str(dupes) + " ganda")
+	hud.set_festival_active(false)
+	hud.set_follower_state("")
+	hud.set_healer_near(false)
+	hud._close_sheet()
 	# Sheet kategori membuka kata kerja, debug di luar zona joystick.
 	hud._toggle_sheet("Bangun")
 	_check("sheet Bangun terbuka", hud._sheet.visible

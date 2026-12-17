@@ -37,7 +37,10 @@ var workshop_running: bool:
 	set(v): workshop_by_village["A"] = v
 ## Ekonomi empat aliran per desa: pangan, kayu, batu bara,
 ## kepercayaan. field_food dan temple_trust alias desa A.
-var field_by_village: Dictionary = {"A": 60.0, "B": 48.0}
+## Stok awal A lebih besar dari B sesuai ukuran desa. Dengan
+## inflow fix round 0.3.1 stok penutupan festival alami ada di
+## sekitar ambang, bukan mentok cap.
+var field_by_village: Dictionary = {"A": 68.0, "B": 40.0}
 var wood_by_village: Dictionary = {"A": 24.0, "B": 18.0}
 var trust_by_village: Dictionary = {"A": 55.0, "B": 48.0}
 var field_food: float:
@@ -540,6 +543,11 @@ static func from_dict(d: Dictionary,
 	# Tautan pengikut tidak sah dibuang tanpa mengembalikan
 	# barang: panutan hilang, mati, diri sendiri, rantai, atau
 	# melebihi tiga pengikut per panutan.
+	# Potret follows_id asli: rantai A ikut B ikut C ditolak
+	# utuh, bukan dilipat jadi A ikut B sesudah B dibuang.
+	var follows_snapshot: Dictionary = {}
+	for person in s.persons:
+		follows_snapshot[person.person_id] = person.follows_id
 	var follower_counts: Dictionary = {}
 	for person in s.persons:
 		if person.follows_id < 0:
@@ -547,7 +555,7 @@ static func from_dict(d: Dictionary,
 		var leader = s.person_by_id(person.follows_id)
 		var valid = leader != null and leader.alive and person.alive \
 			and leader.person_id != person.person_id \
-			and leader.follows_id != person.person_id
+			and int(follows_snapshot.get(leader.person_id, -1)) < 0
 		if valid:
 			var count = int(follower_counts.get(leader.person_id, 0))
 			if count >= 3:

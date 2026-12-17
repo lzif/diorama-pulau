@@ -8,12 +8,18 @@ extends RefCounted
 const Geo = preload("res://scripts/geo.gd")
 const FestivalRecord = preload("res://scripts/sim/festival_record.gd")
 
-## Stok alami penutupan terukur 118 sampai 120 di dua seed, jauh di
-## atas ambang awal plan. Sesuai klausul plan, biaya disesuaikan:
-## pesta memakai 42, ambang 78, sisa minimal 36 tetap menjaga
-## cadangan di atas ambang krisis 22.
-const FESTIVAL_COST = 42.0
-const FESTIVAL_THRESHOLD = 78.0
+## Ambang dan biaya per desa skala populasi: A 16 warga ambang
+## 86 biaya 50, B 8 warga ambang 72 biaya 36. Sisa minimal 36
+## di kedua desa tetap menjaga cadangan di atas ambang krisis
+## 22. Inflow lumbung diturunkan di sim_engine (panen 0,45 per
+## kapita, hasil petani 0,5, makan dari lumbung 0,36) supaya
+## stok alami penutupan tidak lagi mentok cap 118 sampai 120.
+## Probe alami dua seed sesudah fix: tutup hari 15 seed
+## 20261216 A 85,6 B 75,3 dan seed 777 A 82,8 B 47,7. Jadi
+## pesta tidak selalu jadi, dan di A seed pertama urunan 1
+## porsi persis menentukan 85,6 ke ambang 86.
+const FESTIVAL_COST = {"A": 50.0, "B": 36.0}
+const FESTIVAL_THRESHOLD = {"A": 86.0, "B": 72.0}
 const RESOLVE_MINUTE = 1080.0
 const GATHER_END_MINUTE = 1200.0
 
@@ -77,21 +83,21 @@ func _resolve(village: String, record) -> void:
 	var stock = float(state.field_by_village[village])
 	var tension_here = state.tension_food \
 		and state.tension_village == village
-	if stock >= FESTIVAL_THRESHOLD and not tension_here:
-		state.field_by_village[village] = stock - FESTIVAL_COST
+	if stock >= float(FESTIVAL_THRESHOLD[village]) and not tension_here:
+		state.field_by_village[village] = stock - float(FESTIVAL_COST[village])
 		state.trust_by_village[village] = clampf(
 			float(state.trust_by_village[village]) + 3.0, 0.0, 100.0)
 		record.status = "berhasil"
 		state.add_chronicle("pesta",
 			"Pesta panen desa %s berhasil, %.0f pangan dipakai, sisa %.0f." % [
-				village, FESTIVAL_COST,
+				village, float(FESTIVAL_COST[village]),
 				float(state.field_by_village[village])])
 		state.emit("festival",
 			"Pesta panen desa %s jadi, warga kumpul di alun-alun sampai pukul 20.00." % village)
 		return
 	record.status = "batal"
 	var reason = "lumbung sedang genting" if tension_here \
-		else "stok %.0f di bawah ambang %.0f" % [stock, FESTIVAL_THRESHOLD]
+		else "stok %.0f di bawah ambang %.0f" % [stock, float(FESTIVAL_THRESHOLD[village])]
 	state.add_chronicle("pesta",
 		"Pesta panen desa %s batal, %s, sisa stok %.0f." % [
 			village, reason, stock])
@@ -122,7 +128,7 @@ func invite_text(village: String) -> String:
 	if record.status != "berlangsung":
 		return ""
 	return " Warga mengundangmu ke pesta panen di alun-alun sampai pukul 18.00, stok lumbung %.0f dari ambang %.0f." % [
-		float(state.field_by_village[village]), FESTIVAL_THRESHOLD]
+		float(state.field_by_village[village]), float(FESTIVAL_THRESHOLD[village])]
 
 
 ## Pilihan pemain di alun-alun: urunan, ambil jatah dulu, abaikan.

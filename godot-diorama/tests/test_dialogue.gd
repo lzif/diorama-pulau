@@ -262,8 +262,9 @@ func _test_rayu() -> void:
 	msg = engine.do_action("rayu")
 	check(me.food == 0 and victim.food == 3,
 		"rayu diterima warga lapar pangan berpindah")
-	check(not memory_of(victim, "beri", me.person_id).is_empty(),
-		"penerima rayu mengingat kebaikan terpisah")
+	check(not memory_of(victim, "rayu", me.person_id).is_empty()
+			and memory_of(victim, "beri", me.person_id).is_empty(),
+		"penerima rayu mengingat kind rayu sendiri, bukan beri")
 	check(not engine.dialogue.accusation_for(victim, me.person_id).is_empty(),
 		"bukti pengambilan tetap ada sesudah rayu")
 	# Tidak cukup lapar menolak, pangan tetap di tas.

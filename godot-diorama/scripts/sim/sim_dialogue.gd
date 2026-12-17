@@ -101,7 +101,9 @@ func answer(action: String, speaker, listener) -> String:
 				listener.food += 1
 				listener.hunger = clampf(listener.hunger - 18.0,
 					0.0, 100.0)
-				state.remember(listener, "beri", speaker.person_id, 2.0,
+				# Kind rayu sendiri, bukan beri: pangan penenang
+				# tuduhan tidak membuka pintu pengikut fase 11.
+				state.remember(listener, "rayu", speaker.person_id, 2.0,
 					"Pendatang memberi makanan saat aku lapar.")
 				return "%s menerima panganmu dan mengingat kebaikan itu. Bukti pengambilan tetap ada." \
 					% listener.display_name

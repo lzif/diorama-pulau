@@ -10,6 +10,13 @@ const MAX_FOLLOWERS = 3
 const MIN_LOYALTY = 0.55
 const MIN_MEMORY = 2.0
 const AID_DIST = 4.2
+## Bekal lahir dari lumbung desa pengikut sendiri, bukan dari
+## udara: tas diisi sampai dua porsi, tiap porsi memotong stok
+## desa 1. Lantai stok 30 menjaga cadangan di atas ambang
+## krisis 22, desa krisis tidak mengisi tas. Aid tetap sekali
+## sehari, jadi ini bukan loop farming tak terbatas.
+const RESTOCK_FOOD_CAP = 2
+const RESTOCK_STOCK_FLOOR = 30.0
 
 var e: RefCounted
 var state: RefCounted
@@ -33,6 +40,19 @@ func direct_good_memory(person, leader_id: int) -> float:
 			continue
 		best = maxf(best, float(m.get("strength", 0.0)))
 	return best
+
+
+## Ingatan langsung pengambilan yang masih hidup memblokir
+## ajakan, walau kekuatannya belum -3. Tanpa ini korban curi
+## bisa dirayu pakai pangan curiannya lalu diajak ikut.
+func has_live_theft_memory(person, leader_id: int) -> bool:
+	for m in person.memories:
+		if int(m.get("actor", -1)) == leader_id \
+				and String(m.get("origin_kind", "langsung")) == "langsung" \
+				and String(m.get("kind", "")) == "ambil" \
+				and float(m.get("strength", 0.0)) < 0.0:
+			return true
+	return false
 
 
 func has_bad_direct_memory(person, leader_id: int) -> bool:
@@ -67,6 +87,8 @@ func can_follow(person, leader) -> bool:
 		return false
 	if has_bad_direct_memory(person, leader.person_id):
 		return false
+	if has_live_theft_memory(person, leader.person_id):
+		return false
 	# Tanpa rantai atau lingkaran: panutan tidak mengikuti siapa
 	# pun, dan calon pengikut tidak sedang diikuti calon panutan.
 	if leader.follows_id >= 0:
@@ -88,7 +110,8 @@ func invite(me, near) -> String:
 	if near.loyalty < MIN_LOYALTY:
 		return "%s belum cukup setia untuk ikut siapa pun." \
 			% near.display_name
-	if has_bad_direct_memory(near, me.person_id):
+	if has_bad_direct_memory(near, me.person_id) \
+			or has_live_theft_memory(near, me.person_id):
 		return "%s masih mengingat perbuatan burukmu, dia menolak ikut." \
 			% near.display_name
 	if direct_good_memory(near, me.person_id) < MIN_MEMORY:
@@ -104,12 +127,31 @@ func invite(me, near) -> String:
 		% near.display_name
 
 
-## Alasan penolakan bekal, kosong kalau boleh memberi.
+## Isi tas pengikut dari lumbung desanya sendiri sampai dua
+## porsi. Dipanggil saat kumpul sore dan saat bekal diminta
+## tapi tas kurang. Krisis dan lantai stok menahan isi ulang.
+func restock_from_lumbung(follower) -> bool:
+	var moved = false
+	while follower.food < RESTOCK_FOOD_CAP:
+		if state.tension_food \
+				and state.tension_village == follower.village:
+			break
+		var stock = float(state.field_by_village[follower.village])
+		if stock <= RESTOCK_STOCK_FLOOR:
+			break
+		state.field_by_village[follower.village] = stock - 1.0
+		follower.food += 1
+		moved = true
+	return moved
+
+
+## Alasan penolakan bekal, kosong kalau boleh memberi. Urutan:
+## sudah memberi, lapar sendiri, krisis, faksi, baru bekal,
+## supaya isi ulang lumbung tidak jalan sebelum penolakan
+## yang lebih mendasar diputuskan.
 func aid_refusal(follower, leader) -> String:
 	if follower.last_aid_day == state.day:
 		return "hari ini"
-	if follower.food < 2:
-		return "bekal"
 	if follower.hunger > 70.0:
 		return "lapar"
 	if state.tension_food and state.tension_village == follower.village:
@@ -118,6 +160,8 @@ func aid_refusal(follower, leader) -> String:
 		follower.faction + ":" + str(leader.person_id), [0, 0, 0, 0])
 	if float(rep[1]) < 0.0:
 		return "faksi"
+	if follower.food < 2:
+		return "bekal"
 	return ""
 
 
@@ -136,6 +180,8 @@ func request_aid(me, near) -> String:
 	if me.hunger <= 70.0:
 		return "Perutmu belum cukup lapar untuk minta bekal %s." \
 			% near.display_name
+	if aid_refusal(near, me) == "bekal":
+		restock_from_lumbung(near)
 	match aid_refusal(near, me):
 		"hari ini":
 			return "%s sudah memberimu bekal hari ini." % near.display_name
@@ -152,7 +198,7 @@ func request_aid(me, near) -> String:
 			return "Faksi %s memusuhimu, %s menolak membantumu." % [
 				near.faction, near.display_name]
 	_give_aid(near, me)
-	return "%s memberimu seporsi bekal dari tasnya." % near.display_name
+	return "%s memberimu seporsi bekal dari tasnya, diisi dari lumbung desanya." % near.display_name
 
 
 ## Cek saat kumpul sore: putus ikatan buruk, pemilihan mandiri
@@ -199,6 +245,11 @@ func gather_check() -> void:
 			state.emit("follower", "%s memilih mengikuti %s." % [
 				p.display_name, best.display_name],
 				p.person_id, p.pos)
+	# Tas pengikut diisi dari lumbung desanya saat kumpul,
+	# supaya bekal besok lahir dari ekonomi desa.
+	for p in state.persons:
+		if p.alive and p.follows_id >= 0:
+			restock_from_lumbung(p)
 	# Bantuan otomatis ke panutan NPC yang lapar dan dekat.
 	for p in state.persons:
 		if not p.alive or p.follows_id < 0:
@@ -211,6 +262,8 @@ func gather_check() -> void:
 			continue
 		if p.pos.distance_to(leader.pos) >= AID_DIST:
 			continue
+		if aid_refusal(p, leader) == "bekal":
+			restock_from_lumbung(p)
 		if aid_refusal(p, leader) != "":
 			continue
 		_give_aid(p, leader)

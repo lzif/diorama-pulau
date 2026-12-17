@@ -2,13 +2,16 @@
 
 v2.3: UI kontekstual port demo yang disetujui pemilik. Layar bersih tanpa grid tombol, satu aksi utama berubah per konteks terdekat, sheet Lainnya dan kategori Bangun/Kuasa/Dunia menampung semua kata kerja, panel Kronik/Gelar/Faksi geser dari kanan.
 
-Prototipe uji tampilan, kamera, dan performa Android native untuk konsep
-game sandbox pulau: 3D diorama low-poly cozy, dua desa campur medieval +
+Game sandbox pulau 3D diorama low-poly cozy, dua desa campur medieval +
 magic + steampunk, makhluk kuno raksasa mengelilingi pulau, kamera zoom
 dari pandangan dewa turun ke belakang karakter dengan tabrakan kamera
 (raycast fisika + lantai minimum terrain + fade atap penghalang).
-
-Belum ada quest, combat, bangun/hancurkan, spawn, atau edit terrain.
+Warga bernama hidup dengan ingatan, rumor, faksi, ekonomi lumbung,
+festival panen, murid Sembuh, pengikut, dan suksesi. Pemain bisa
+bangun dan hancurkan struktur, ubah terrain skala kecil, memakai
+magic dan mesin uap, mati dan bangkit sebagai wajah baru.
+Yang belum ada: quest terstruktur, combat senjata, spawn bebas,
+dan kuasa dewa penuh, semuanya named limit keputusan pemilik.
 
 ## Isi
 
@@ -614,3 +617,61 @@ dibiarkan sebagai sejarah. Isi 0.3.0 fase 7 sampai 12S:
 lanjut dari dunia yang sama, menjawab tuduhan, festival
 panen, warga belajar Sembuh, orang yang memilih ikut,
 suksesi pengikut.
+
+## v0.3.1 (code 16) fix round review fase 7 sampai 12S
+
+- M1 rayu tidak membuka pintu pengikut. Ingatan rayu sekarang
+  kind sendiri, tidak dihitung syarat ingatan beri atau sembuh
+  fase 11. Ingatan langsung ambil yang masih hidup juga
+  memblokir ajakan, walau beri biasa sudah tercatat. Tes
+  regresi rangkaian curi pangan warga lapar, rayu pakai pangan
+  yang sama, ajak ikut gagal, beri biasa tetap gagal selama
+  ingatan ambil hidup, berhasil lagi sesudah ingatan itu hilang.
+- M2 bekal pengikut lahir dari lumbung desanya sendiri. Tas
+  pengikut diisi sampai dua porsi saat kumpul sore dan saat
+  bekal diminta, tiap porsi memotong stok desa 1. Lantai stok
+  30 menjaga cadangan di atas ambang krisis 22, desa krisis
+  tidak mengisi tas, aid tetap sekali sehari dan penolakan
+  lapar, krisis, faksi tetap jalan sebelum isi ulang. Tes
+  alami tanpa menyuntik follower.food: food awal 0, tas penuh
+  dua porsi 6 dari 6 hari kumpul, bekal bisa diminta nyata,
+  permintaan kedua hari sama ditolak.
+- M3 festival tidak selalu jadi alami. Inflow lumbung
+  diturunkan: panen pagi 0,45 per warga kali faktor musim
+  (dulu 20 rata per desa), hasil kerja petani 0,5 (dulu 1,6),
+  makan dari lumbung 0,36 (dulu 0,3), stok awal A 68 B 40.
+  Ambang dan biaya per desa skala populasi: A ambang 86 biaya
+  50, B ambang 72 biaya 36, sisa minimal 36 tetap di atas
+  ambang krisis 22, desa krisis tidak berpesta. Probe alami
+  Sim30 dua seed stok penutupan hari 15: seed 20261216 A 85,6
+  B 75,3, seed 777 A 82,8 B 47,7. Dulu 118 sampai 120 mentok
+  cap. Di A seed pertama urunan 1 porsi persis menentukan
+  85,6 ke ambang 86. Fixture batas 85 tambah 1 berhasil sisa
+  36, 86 kurang 1 batal, B 72 berhasil sisa 36, B 71 batal.
+- M4 save rusak semantik jatuh ke backup. Validator
+  save_manager sekarang cek tipe semua field bersarang yang
+  dibaca from_dict: dictionary per desa, reputasi, festival,
+  rumor, gelar, kronik, klaim, height deltas, ingatan, path,
+  dan field person serta building. Tes 14 korupsi semantik,
+  termasuk field_by_village string, semuanya pulih dari
+  backup, restore nol crash, autosave sesudah pulih tidak
+  menimpa backup bagus dengan file rusak.
+- Minor: sheet festival hanya tiga pilihan pesta, baris
+  ajak bekal rawat hanya dari konteks warga, sheet didedupe
+  nol baris ganda. Rantai pengikut A ikut B ikut C di save
+  ditolak saat load, tautan B ke C tetap sah. Pembuka README
+  ini diperbarui, bangun dan hancurkan sudah ada sejak fase 5.
+- Uji: test_sim 144, test_input semua lulus, test_dialogue 44,
+  test_festival 41, test_apprentice 41, test_followers 51,
+  test_succession 30, test_resume 79, semua nol FAIL, Sim30
+  dua seed 20261216 dan 777 bersih. Screenshot warga dan
+  sheet kuil v0.3.1 dilihat sendiri. Render software bukan
+  bukti performa HP.
+- Named limit tersisa: spawn warga dan makhluk bebas, kuasa
+  dewa penuh, warga membangun mesin, kesetaraan NPC penuh,
+  perseteruan keluarga, politik kuil bengkel penuh, kalender
+  pesta, percakapan panjang di luar tuduhan Ambil, pose
+  keseharian, kultus berkubu dan balas dendam, autosave satu
+  slot satu backup tanpa muat mundur catch-up maksimal satu
+  hari, gerbang konten NSFW keputusan terpisah pemilik tidak
+  dibangun. Status menunggu uji HP fisik.

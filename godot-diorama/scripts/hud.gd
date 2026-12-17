@@ -491,26 +491,32 @@ func _toggle_sheet(which: String) -> void:
 		child.queue_free()
 	var actions: Array = CONTEXTS[_context_kind][2] if which == "Lainnya" \
 		else CATEGORIES[which]
+	# Baris kontekstual dikumpulkan dulu lalu didedupe: pesta
+	# hanya tiga pilihan pesta, ajak bekal rawat hanya saat
+	# konteks warga, tidak ada baris ganda di sheet.
+	var contextual: Array = []
 	if which == "Lainnya" and _festival_active:
-		for a in ["urunan-pesta", "ambil-jatah", "abaikan-pesta",
-			"minta-rawat", "ajak-ikut", "minta-bekal",
-			"titip-penerus"]:
-			_sheet_list.add_child(_verb_row(a))
-	if which == "Lainnya" and _context_kind == "warga" \
-			and _follower_state == "bisa-diajak":
-		_sheet_list.add_child(_verb_row("ajak-ikut"))
-	if which == "Lainnya" and _context_kind == "warga" \
-			and _follower_state == "pengikut":
-		_sheet_list.add_child(_verb_row("minta-bekal"))
-		_sheet_list.add_child(_verb_row("titip-penerus"))
-	if which == "Lainnya" and _context_kind == "warga" \
-			and _healer_near:
-		_sheet_list.add_child(_verb_row("minta-rawat"))
+		contextual.append_array(
+			["urunan-pesta", "ambil-jatah", "abaikan-pesta"])
+	if which == "Lainnya" and _context_kind == "warga":
+		if _follower_state == "bisa-diajak":
+			contextual.append("ajak-ikut")
+		if _follower_state == "pengikut":
+			contextual.append_array(["minta-bekal", "titip-penerus"])
+		if _healer_near:
+			contextual.append("minta-rawat")
+	var seen: Dictionary = {}
+	for a in contextual:
+		seen[String(a)] = true
+		_sheet_list.add_child(_verb_row(String(a)))
 	if which == "Lainnya" and _context_kind == "warga":
 		for row in DialogueSheet.rows_for(_dialogue_origin):
 			_sheet_list.add_child(_dialogue_row(row))
-	for action in actions:
-		_sheet_list.add_child(_verb_row(String(action)))
+	for a in actions:
+		if seen.has(String(a)):
+			continue
+		seen[String(a)] = true
+		_sheet_list.add_child(_verb_row(String(a)))
 
 func _dialogue_row(row: Dictionary) -> Button:
 	var b := _verb_row(String(row["action"]))

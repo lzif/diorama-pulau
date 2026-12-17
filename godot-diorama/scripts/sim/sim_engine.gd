@@ -80,9 +80,19 @@ func _new_day() -> void:
 	# Musim menggeser panen dan kebutuhan kayu bakar.
 	var season_factor = {"semi": 1.15, "panas": 1.0,
 		"gugur": 1.3, "dingin": 0.45}[state.season()]
+	# Panen pagi per kapita warga desa, bukan 20 rata: inflow
+	# lama bikin lumbung mentok cap dan festival selalu jadi.
+	# 0,45 per warga kali faktor musim, ditambah hasil petani
+	# kecil di _update_needs, membuat stok bisa tipis alami.
 	for v in ["A", "B"]:
+		var pop = 0
+		for person in state.persons:
+			if person.alive and person.village == v \
+					and person.person_id != state.player_person_id:
+				pop += 1
 		state.field_by_village[v] = clampf(
-			float(state.field_by_village[v]) + 20.0 * season_factor,
+			float(state.field_by_village[v])
+			+ 0.45 * float(pop) * season_factor,
 			0.0, 120.0)
 		state.wood_by_village[v] = clampf(
 			float(state.wood_by_village[v]) + 2.0
@@ -177,7 +187,7 @@ func _update_needs(p, minutes: float) -> void:
 			p.hunger = clampf(p.hunger - 48.0, 0.0, 100.0)
 			p.activity = "makan"
 		elif float(state.field_by_village[p.village]) > 1.0:
-			state.field_by_village[p.village] = float(state.field_by_village[p.village]) - 0.3
+			state.field_by_village[p.village] = float(state.field_by_village[p.village]) - 0.36
 			p.hunger = clampf(p.hunger - 42.0, 0.0, 100.0)
 			p.activity = "makan"
 		elif float(state.trust_by_village[p.village]) >= 60.0:
@@ -194,7 +204,7 @@ func _update_needs(p, minutes: float) -> void:
 	# Hasil kerja masuk ekonomi kecil desa.
 	if p.activity == "kerja" and state.rng.randf() < 0.06:
 		if p.job == "petani":
-			state.field_by_village[p.village] = clampf(float(state.field_by_village[p.village]) + 1.6, 0.0, 120.0)
+			state.field_by_village[p.village] = clampf(float(state.field_by_village[p.village]) + 0.5, 0.0, 120.0)
 		elif p.job == "tukang bengkel" and bool(state.workshop_by_village.get(p.village, false)):
 			p.wood += 1
 		elif p.job == "tukang kayu":
@@ -298,7 +308,7 @@ func _player_needs() -> void:
 			var v = "A" if p.pos.distance_to(Geo.VILLAGE_A) \
 				<= p.pos.distance_to(Geo.VILLAGE_B) else "B"
 			if float(state.field_by_village[v]) > 1.0:
-				state.field_by_village[v] = float(state.field_by_village[v]) - 0.3
+				state.field_by_village[v] = float(state.field_by_village[v]) - 0.36
 				p.hunger = clampf(p.hunger - 42.0, 0.0, 100.0)
 				p.activity = "makan"
 	if not state.player_sleeping and p.fatigue > 88.0:

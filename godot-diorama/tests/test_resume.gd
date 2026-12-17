@@ -93,6 +93,7 @@ func _run() -> void:
 	await process_frame
 	await _test_app_path_resume()
 	_test_load_statuses()
+	_test_semantic_corruption()
 	_test_migrations()
 	_test_creature_dead_and_repath()
 	_test_resume_equivalence()
@@ -239,6 +240,72 @@ func _test_load_statuses() -> void:
 	check(SaveManager.save(state, fresh_path) == ERR_UNAVAILABLE,
 		"state terblokir menolak save ke jalur mana pun")
 	state.save_blocked = false
+
+
+## Regresi M4: save rusak semantik di field bersarang yang
+## dibaca from_dict harus jatuh ke backup, bukan lolos lalu
+## crash restore. Autosave sesudah pulih tidak menimpa
+## backup bagus dengan file utama yang rusak.
+func _test_semantic_corruption() -> void:
+	var state = SimState.create(occupied(), 70708)
+	var path_save = "user://test-resume-semantik.json"
+	var backup_path = path_save.get_basename() + ".bak.json"
+	SaveManager.save(state, path_save)
+	SaveManager.save(state, path_save)
+	var good_backup = FileAccess.get_file_as_string(backup_path)
+	var corruptions = [
+		["field_by_village string", "field_by_village", "penuh"],
+		["trust_by_village nilai string", "trust_by_village",
+			{"A": "tinggi", "B": 40.0}],
+		["reputation string", "reputation", "baik"],
+		["festival string", "festival", "pesta"],
+		["rumors dictionary", "rumors", {"a": 1}],
+		["claimed_identity_by array", "claimed_identity_by", [1, 2]],
+		["height_deltas string", "height_deltas", "naik"],
+		["workshop_by_village nilai string", "workshop_by_village",
+			{"A": "jalan", "B": true}],
+		["schema_version string", "schema_version", "sembilan"],
+	]
+	for case in corruptions:
+		var bad = state.to_dict(0)
+		bad[case[1]] = case[2]
+		_write_file(path_save, JSON.stringify(bad))
+		var r = SaveManager.load_with_status(path_save)
+		check(r["status"] == "dari-backup",
+			"rusak semantik " + case[0] + " jatuh ke backup")
+		var restored = SimState.restore(r["dict"], occupied())
+		check(restored != null and restored.persons.size() == 25
+				and restored.player() != null,
+			"restore sesudah " + case[0] + " nol crash")
+	# Field bersarang di dalam person dan building.
+	var nested = [
+		["memories string", "persons", "memories", "ingat"],
+		["path string", "persons", "path", "jalan"],
+		["hunger string", "persons", "hunger", "lapar"],
+		["alive string", "persons", "alive", "hidup"],
+	]
+	for case in nested:
+		var bad = state.to_dict(0)
+		bad[case[1]][1][case[2]] = case[3]
+		_write_file(path_save, JSON.stringify(bad))
+		var r = SaveManager.load_with_status(path_save)
+		check(r["status"] == "dari-backup",
+			"rusak semantik " + case[0] + " jatuh ke backup")
+	var bad_b = state.to_dict(0)
+	bad_b["buildings"][0]["x"] = "timur"
+	_write_file(path_save, JSON.stringify(bad_b))
+	var rb = SaveManager.load_with_status(path_save)
+	check(rb["status"] == "dari-backup",
+		"rusak semantik buildings x string jatuh ke backup")
+	# Autosave sesudah pulih: utama sehat lagi, backup bagus
+	# tidak tertimpa file utama yang rusak.
+	var restored2 = SimState.restore(rb["dict"], occupied())
+	check(SaveManager.save(restored2, path_save) == OK,
+		"autosave sesudah pulih dari backup berhasil")
+	check(FileAccess.get_file_as_string(backup_path) == good_backup,
+		"autosave tidak menimpa backup bagus dengan save rusak")
+	check(SaveManager.load_with_status(path_save)["status"] == "ok",
+		"file utama sehat lagi sesudah autosave pulih")
 
 
 func _test_migrations() -> void:
