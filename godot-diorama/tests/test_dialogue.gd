@@ -380,8 +380,8 @@ func _test_migration() -> void:
 	f.close()
 	var r = SaveManager.load_with_status(path_save)
 	check(r["status"] == "ok"
-		and int(r["dict"]["schema_version"]) == 6,
-		"save v4 termigrasi ke v6")
+		and int(r["dict"]["schema_version"]) == 7,
+		"save v4 termigrasi ke v7")
 	check(int(r["dict"]["rumors"][0]["rumor_id"]) == 1
 		and int(r["dict"]["rumors"][1]["rumor_id"]) == 2
 		and int(r["dict"]["next_rumor_id"]) == 3,

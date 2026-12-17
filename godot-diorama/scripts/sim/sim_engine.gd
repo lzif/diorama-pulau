@@ -12,6 +12,7 @@ const SimSandbox = preload("res://scripts/sim/sim_sandbox.gd")
 const SimPowers = preload("res://scripts/sim/sim_powers.gd")
 const SimDialogue = preload("res://scripts/sim/sim_dialogue.gd")
 const SimFestival = preload("res://scripts/sim/sim_festival.gd")
+const SimApprentice = preload("res://scripts/sim/sim_apprentice.gd")
 
 var state: RefCounted
 var nav = NavGrid.new()
@@ -23,6 +24,7 @@ var sandbox: RefCounted
 var powers: RefCounted
 var dialogue: RefCounted
 var festival: RefCounted
+var apprentice: RefCounted
 
 
 func _init(state_v: RefCounted) -> void:
@@ -35,6 +37,7 @@ func _init(state_v: RefCounted) -> void:
 	powers = SimPowers.new(self)
 	dialogue = SimDialogue.new(self)
 	festival = SimFestival.new(self)
+	apprentice = SimApprentice.new(self)
 
 
 ## Satu tick = 1 menit game. Hari game 720 tick di kecepatan main
@@ -66,6 +69,7 @@ func tick() -> void:
 		death.die_and_respawn("badan tidak kuat lagi")
 	_hourly_rules()
 	festival.tick_check()
+	apprentice.tick_check()
 
 
 func _new_day() -> void:
@@ -240,6 +244,8 @@ func _schedule_target(p) -> Vector2:
 
 
 func _move_person(p) -> void:
+	if state.tick_count < p.busy_until_tick:
+		return
 	# Reaksi sifat dan ingatan: warga yang mengingat perbuatan buruk
 	# pemain menjaga jarak saat pemain mendekat.
 	var me = state.player()
@@ -338,6 +344,7 @@ const ACTION_MINUTES = {
 	"bangun-rumah": 120, "bangun-alat": 60, "luruskan": 10, "mengaku": 15, "tanah-naik": 45, "tanah-turun": 45,
 	"bohong": 5, "rayu": 5, "ancam": 5,
 	"urunan-pesta": 5, "ambil-jatah": 5, "abaikan-pesta": 0,
+	"minta-rawat": 30,
 	"bangun-gudang": 90, "ritual": 60, "bangun-mesin": 120, "bangun-tambang": 120,
 	"uap": 5, "buru": 45, "sembah": 30, "beri-makhluk": 15, "sembuh": 30, "ramal": 20, "bangun-menara": 90, "bangun-tembok": 45,
 }
@@ -386,6 +393,10 @@ func do_action(action: String) -> String:
 			if not mem.is_empty():
 				extra += " Dia ingat: " + String(mem["text"])
 			extra += festival.invite_text(near.village)
+			if near.heal_progress >= 2:
+				extra += " Dia sudah belajar Sembuh, minta dirawat lewat Lainnya."
+			elif near.heal_progress == 1:
+				extra += " Dia sedang belajar Sembuh di kuil."
 			var accusation = dialogue.accusation_for(near, me.person_id)
 			if not accusation.is_empty():
 				extra += " Dia menuduhmu mengambil barang, %s. Jawab lewat Lainnya." % (
@@ -407,6 +418,17 @@ func do_action(action: String) -> String:
 					or msg.begins_with("Kamu sudah memilih") \
 					or msg.begins_with("Tasmu kosong") \
 					or msg.begins_with("Lumbung desa"):
+				return msg
+		"minta-rawat":
+			msg = apprentice.request_heal(me, near)
+			if msg.begins_with("Dekati") \
+					or msg.contains("belum belajar") \
+					or msg.contains("terlalu lelah") \
+					or msg.contains("terlalu lemah") \
+					or msg.contains("baru bekerja") \
+					or msg.contains("sudah merawat hari ini") \
+					or msg.contains("cukup sehat") \
+					or msg.contains("baru dirawat"):
 				return msg
 		"beri-makanan", "ambil-makanan", "beri-kayu", "ambil-kayu":
 			msg = actions._give_take(action, me, near)

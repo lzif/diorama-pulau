@@ -497,3 +497,41 @@ hidup kasar. Total 25 person termasuk pemain.
   NSFW, kesetaraan NPC penuh, kalender pesta, perseteruan
   keluarga, politik faksi penuh, animasi prosedural,
   percakapan panjang. Status menunggu uji HP.
+
+## Fase 10, warga belajar Sembuh (skema save v7)
+
+- Satu pemeriksaan pukul 19.00 per desa. Di kuil utuh dengan
+  kepercayaan minimal 45, satu warga belum mahir yang hadir
+  bersama pendeta hidup belajar. Dua hari belajar berbeda
+  membuatnya bisa menyembuhkan. Prioritas murid yang sudah
+  mulai, lalu loyalitas tertinggi, lalu ID terkecil. Pemain
+  tidak perlu hadir, pesta atau tidur bisa membuat pelajaran
+  terlewat.
+- Satu perawatan murid mahir per desa per hari termasuk
+  permintaan pemain. Penyembuh dipilih dari yang sudah mahir
+  sebelum cek dimulai, sehat di atas 3, lelah di bawah 92.
+  Pasien lain jarak 5 kesehatan terendah di bawah 85. Satu
+  fungsi efek Sembuh untuk pemain dan NPC: biaya 3 kesehatan
+  12 lelah, pulih sampai 25, cooldown pasien 360 menit.
+  Pemain membayar 30 menit saat minta dirawat, NPC sibuk
+  30 menit tanpa tick bersarang. Perawatan kuil harian lama
+  tetap anonim. Badan pemain tidak dirawat otomatis catch-up.
+- Pasien dan saksi mengenal penyembuh, hormat kuil naik 3
+  per perawatan bersaksi untuk pelaku termasuk pemain. Lima
+  perawatan cukup ambang Tangan Berkah atas nama NPC sendiri,
+  kronik menyebut namanya, gelar tidak masuk panel pemain.
+- Nabi Lumbung tidak lagi bocor: syarat ketergantungan dunia
+  dan kontribusi mukjizat pribadi pelaku keduanya di atas 75.
+  Ritual bersaksi mencatat 6, Sembuh mencatat 3, sekali per
+  tindakan termasuk saat nilai global mentok. Gelar lama
+  dipertahankan, wajah baru mulai nol.
+- Uji: test_apprentice 41 PASS termasuk kuil hancur guru mati
+  murid absen pasien pulih tabrakan permintaan dua desa satu
+  tick, migrasi v6 ke v7, dan Sim30 skenario jadwal kumpul
+  alami di kuil: belajar dua malam, lima perawatan bersaksi
+  tanpa input pemain, NPC bergelar Tangan Berkah, load di
+  antara pelajaran ID sama. Kontrol seed 20261216 bersih.
+- Named limit tersisa: spawn bebas dan kuasa dewa penuh,
+  NSFW, kesetaraan NPC penuh, warga membangun mesin, kalender
+  pesta, politik faksi penuh, animasi prosedural, percakapan
+  panjang. Status menunggu uji HP.

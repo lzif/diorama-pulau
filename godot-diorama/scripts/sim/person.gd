@@ -25,6 +25,13 @@ var coarse: bool = false
 ## Ingatan terbatas: maksimal 8 peristiwa terkuat, decay harian.
 var memories: Array = []
 var death_day: int = 0
+## Fase 10: belajar Sembuh 0 sampai 2, hari belajar terakhir,
+## tick selesai bekerja merawat, kontribusi mukjizat pribadi
+## untuk hak Nabi Lumbung. Wajah baru mulai dari nol.
+var heal_progress: int = 0
+var heal_last_learn_day: int = -1
+var busy_until_tick: int = 0
+var miracle_contrib: float = 0.0
 
 
 func to_dict() -> Dictionary:
@@ -40,6 +47,10 @@ func to_dict() -> Dictionary:
 		# aktivitas, target, dan sisa rute yang sama sesudah load.
 		"activity": activity, "target_x": target.x, "target_z": target.y,
 		"path": _path_to_array(),
+		"heal_progress": heal_progress,
+		"heal_last_learn_day": heal_last_learn_day,
+		"busy_until_tick": busy_until_tick,
+		"miracle_contrib": miracle_contrib,
 	}
 
 
@@ -82,4 +93,8 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	p.coarse = bool(d.get("coarse", false))
 	p.memories = d.get("memories", [])
 	p.death_day = int(d.get("death_day", 0))
+	p.heal_progress = int(d.get("heal_progress", 0))
+	p.heal_last_learn_day = int(d.get("heal_last_learn_day", -1))
+	p.busy_until_tick = int(d.get("busy_until_tick", 0))
+	p.miracle_contrib = float(d.get("miracle_contrib", 0.0))
 	return p

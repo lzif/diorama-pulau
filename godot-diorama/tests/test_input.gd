@@ -223,7 +223,7 @@ func _test_contextual_ui() -> void:
 		"pompa", "luruskan", "mengaku", "tanah-naik", "tanah-turun",
 		"ritual", "sembuh", "ramal", "uap", "buru", "sembah",
 		"beri-makhluk", "bohong", "rayu", "ancam",
-		"urunan-pesta", "ambil-jatah", "abaikan-pesta"]
+		"urunan-pesta", "ambil-jatah", "abaikan-pesta", "minta-rawat"]
 	var reachable = HudScript.all_reachable_actions()
 	var missing: Array = []
 	for v in engine_verbs:
@@ -331,6 +331,24 @@ func _test_contextual_ui() -> void:
 			festival_after += 1
 	_check("pesta selesai baris pilihan hilang dari sheet terbuka",
 		festival_after == 0, str(festival_after))
+	hud._close_sheet()
+	# Sheet warga: minta dirawat hanya dekat penyembuh mahir.
+	hud.set_context_kind("warga", "Sari · Petani")
+	hud.set_healer_near(true)
+	hud._toggle_sheet("Lainnya")
+	var healer_rows := 0
+	for child in hud._sheet_list.get_children():
+		if child is Button and String(child.text).begins_with("Minta Dirawat"):
+			healer_rows += 1
+	_check("sheet warga menampilkan minta dirawat dekat penyembuh",
+		healer_rows == 1, str(healer_rows))
+	hud.set_healer_near(false)
+	var healer_after := 0
+	for child in hud._sheet_list.get_children():
+		if child is Button and String(child.text).begins_with("Minta Dirawat"):
+			healer_after += 1
+	_check("target berubah baris minta dirawat hilang",
+		healer_after == 0, str(healer_after))
 	hud._close_sheet()
 	# Sheet kategori membuka kata kerja, debug di luar zona joystick.
 	hud._toggle_sheet("Bangun")

@@ -41,11 +41,52 @@ func _magic_daily() -> void:
 		for v in ["A", "B"]:
 			state.field_by_village[v] = maxf(0.0,
 				float(state.field_by_village[v]) - 1.0)
-	if state.dependence > 75.0 and not state.has_title(
-			"kuil", "Nabi Lumbung", state.player_person_id):
-		state.titles.append({"faction": "kuil", "title": "Nabi Lumbung",
-			"person_id": state.player_person_id, "day": state.day})
-		state.add_chronicle("gelar", "Pengikut menyebut %s Nabi Lumbung." % state.player().display_name)
+	# Nabi Lumbung tidak lagi diberikan dari ketergantungan global
+	# ke wajah pemain saat itu. Haknya dicek per pelaku di
+	# _check_nabi saat kontribusi mukjizatnya bertambah.
+
+
+## Hak Nabi Lumbung: ketergantungan dunia dan kontribusi pribadi
+## pelaku keduanya di atas 75. Gelar lama dipertahankan, wajah
+## baru mulai dari nol dan tidak mewarisi gelar ini.
+func _check_nabi(actor) -> void:
+	if actor == null or state.dependence <= 75.0 \
+			or actor.miracle_contrib <= 75.0:
+		return
+	if state.has_title("kuil", "Nabi Lumbung", actor.person_id):
+		return
+	state.titles.append({"faction": "kuil", "title": "Nabi Lumbung",
+		"person_id": actor.person_id, "day": state.day})
+	state.add_chronicle("gelar",
+		"Pengikut menyebut %s Nabi Lumbung." % actor.display_name)
+	state.emit("title", "Gelar baru dari kuil: Nabi Lumbung",
+		actor.person_id)
+
+
+## Satu fungsi efek Sembuh untuk pemain dan murid warga.
+## Biaya 3 kesehatan dan 12 lelah, pemulihan sampai 25,
+## cooldown pasien 360 menit. Pasien dan saksi mengenal
+## penyembuh, hormat kuil naik untuk pelaku bila bersaksi.
+func apply_heal(healer, patient) -> int:
+	healer.fatigue = clampf(healer.fatigue + 12.0, 0.0, 100.0)
+	healer.health = clampf(healer.health - 3.0, 0.0, 100.0)
+	patient.health = clampf(patient.health + 25.0, 0.0, 100.0)
+	state.action_cooldowns["sembuh:" + str(patient.person_id)] = \
+		state.tick_count + 360
+	state.remember(patient, "sembuh", healer.person_id, 3.5,
+		"%s menyembuhkanku." % healer.display_name)
+	var witnesses = state.witness(healer.pos, "sembuh",
+		healer.person_id, 2.0,
+		"%s menyembuhkan %s." % [healer.display_name,
+			patient.display_name])
+	state.belief_by_village[patient.village] = clampf(
+		float(state.belief_by_village[patient.village]) + 4.0, 0.0, 100.0)
+	state.dependence = clampf(state.dependence + 3.0, 0.0, 100.0)
+	healer.miracle_contrib += 3.0
+	if witnesses > 0:
+		state.add_reputation("kuil", healer.person_id, 0, 3.0, 0, 0)
+	_check_nabi(healer)
+	return witnesses
 
 
 func _magic_action(action: String, me, near) -> String:
@@ -63,16 +104,7 @@ func _magic_action(action: String, me, near) -> String:
 			return "Tidak ada yang sakit cukup dekat untuk disembuhkan."
 		if e._cooldown_blocked("sembuh", str(patient.person_id), 360):
 			return "Tidak ada yang sakit yang bisa disembuhkan lagi sekarang, badanmu butuh jeda."
-		me.fatigue = clampf(me.fatigue + 12.0, 0.0, 100.0)
-		me.health = clampf(me.health - 3.0, 0.0, 100.0)
-		patient.health = clampf(patient.health + 25.0, 0.0, 100.0)
-		state.remember(patient, "sembuh", me.person_id, 3.5,
-			"Pendatang menyembuhkanku.")
-		state.witness(me.pos, "sembuh", me.person_id, 2.0,
-			"Pendatang menyembuhkan %s." % patient.display_name)
-		state.belief_by_village[patient.village] = clampf(
-			float(state.belief_by_village[patient.village]) + 4.0, 0.0, 100.0)
-		state.dependence = clampf(state.dependence + 3.0, 0.0, 100.0)
+		apply_heal(me, patient)
 		return "Kamu menyembuhkan %s, badanmu ikut lelah." % patient.display_name
 	var temple = state.world.nearest(me.pos, ["kuil"], 7.0)
 	if temple == null:
@@ -101,8 +133,10 @@ func _magic_action(action: String, me, near) -> String:
 	state.trust_by_village[v] = clampf(
 		float(state.trust_by_village[v]) + 4.0, 0.0, 100.0)
 	state.dependence = clampf(state.dependence + 6.0, 0.0, 100.0)
-	state.witness(temple.pos, "ritual", me.person_id, 2.5,
-		"Pendatang memimpin ritual panen.")
+	if state.witness(temple.pos, "ritual", me.person_id, 2.5,
+			"Pendatang memimpin ritual panen.") > 0:
+		me.miracle_contrib += 6.0
+		_check_nabi(me)
 	if state.rng.randf() < 0.4 + float(state.belief_by_village[v]) / 250.0:
 		state.field_by_village[v] = clampf(
 			float(state.field_by_village[v]) + 6.0, 0.0, 120.0)

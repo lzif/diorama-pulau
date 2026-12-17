@@ -47,6 +47,7 @@ const VERBS := {
 	"urunan-pesta": ["Urunan Pesta", "Kasih 1 pangan ke lumbung pesta", "1 pangan", false],
 	"ambil-jatah": ["Ambil Jatah Dulu", "Ambil 1 pangan dari lumbung pesta", "5 mnt", true],
 	"abaikan-pesta": ["Abaikan Pesta", "Biarkan warga memutuskan", "gratis", false],
+	"minta-rawat": ["Minta Dirawat", "Dia sudah belajar Sembuh", "30 mnt", false],
 	"makan": ["Makan", "Isi perut dari tas", "1 pangan", false],
 	"tidur": ["Tidur", "Istirahat sampai pagi", "semalam", false],
 	"kuasa": ["Ubah Cuaca", "Kuasa kecil, badan ikut kena", "15 mnt", true],
@@ -115,7 +116,8 @@ static func all_reachable_actions() -> Array:
 		for a in cat:
 			if not out.has(a):
 				out.append(a)
-	for a in ["urunan-pesta", "ambil-jatah", "abaikan-pesta"]:
+	for a in ["urunan-pesta", "ambil-jatah", "abaikan-pesta",
+			"minta-rawat"]:
 		if not out.has(a):
 			out.append(a)
 	for a in DialogueSheet.ACTIONS:
@@ -179,6 +181,7 @@ var _cat_btns: Dictionary = {}
 ## Diisi main tiap tick, baris jawaban hanya muncul saat ada tuduhan.
 var _dialogue_origin := ""
 var _festival_active := false
+var _healer_near := false
 
 func _card_style(radius: int = 26) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -483,8 +486,12 @@ func _toggle_sheet(which: String) -> void:
 	var actions: Array = CONTEXTS[_context_kind][2] if which == "Lainnya" \
 		else CATEGORIES[which]
 	if which == "Lainnya" and _festival_active:
-		for a in ["urunan-pesta", "ambil-jatah", "abaikan-pesta"]:
+		for a in ["urunan-pesta", "ambil-jatah", "abaikan-pesta",
+			"minta-rawat"]:
 			_sheet_list.add_child(_verb_row(a))
+	if which == "Lainnya" and _context_kind == "warga" \
+			and _healer_near:
+		_sheet_list.add_child(_verb_row("minta-rawat"))
 	if which == "Lainnya" and _context_kind == "warga":
 		for row in DialogueSheet.rows_for(_dialogue_origin):
 			_sheet_list.add_child(_dialogue_row(row))
@@ -817,6 +824,15 @@ func set_festival_active(active: bool) -> void:
 	if active == _festival_active:
 		return
 	_festival_active = active
+	if _sheet_open == "Lainnya":
+		_sheet_open = ""
+		_toggle_sheet("Lainnya")
+
+
+func set_healer_near(active: bool) -> void:
+	if active == _healer_near:
+		return
+	_healer_near = active
 	if _sheet_open == "Lainnya":
 		_sheet_open = ""
 		_toggle_sheet("Lainnya")

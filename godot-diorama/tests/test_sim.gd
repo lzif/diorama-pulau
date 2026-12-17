@@ -142,7 +142,7 @@ func _init() -> void:
 	check(not fallback.is_empty() and int(fallback.get("seed", 0)) == 424242,
 		"save rusak jatuh ke backup")
 	var migrated = SaveManager.migrate({"schema_version": 1, "seed": 7})
-	check(int(migrated["schema_version"]) == 6, "migrasi schema v1 ke v6")
+	check(int(migrated["schema_version"]) == 7, "migrasi schema v1 ke v7")
 	check(SaveManager.catchup_minutes(1000, 1000 + 86400 * 30) == 1440,
 		"catch-up dibatasi satu hari game")
 
@@ -196,7 +196,7 @@ func _init() -> void:
 		"saved_unix": 12345}))
 	vf.close()
 	var v1_loaded = SaveManager.load_dict(v1_path)
-	check(int(v1_loaded.get("schema_version", 0)) == 6
+	check(int(v1_loaded.get("schema_version", 0)) == 7
 		and int(v1_loaded.get("seed", 0)) == 99,
 		"save v1 termigrasi lewat load file")
 	var v1_state = SimState.restore(v1_loaded, occupied())
@@ -757,8 +757,17 @@ func _init() -> void:
 	f6a.dependence = 80.0
 	f6a.last_ritual_day = f6a.day - 5
 	e6a._magic_daily()
+	check(not f6a.has_title("kuil", "Nabi Lumbung", me6a.person_id),
+		"ketergantungan global saja tidak memberi Nabi Lumbung")
+	me6a.miracle_contrib = 80.0
+	e6a.powers._check_nabi(me6a)
 	check(f6a.has_title("kuil", "Nabi Lumbung", me6a.person_id),
-		"ketergantungan tinggi melahirkan gelar kultus")
+		"kontribusi pribadi dan ketergantungan melahirkan Nabi Lumbung")
+	e6a.debug_kill_player()
+	e6a._magic_daily()
+	check(not f6a.has_title("kuil", "Nabi Lumbung",
+			f6a.player_person_id),
+		"wajah baru tidak mewarisi Nabi Lumbung")
 	var s6a30 = SimState.create(occupied(), 20302)
 	var e6a30 = SimEngine.new(s6a30)
 	for i in 30 * 1440:
@@ -1054,9 +1063,9 @@ func _init() -> void:
 		"persons": [], "saved_unix": 999}))
 	v2f.close()
 	var v2_loaded = SaveManager.load_dict(v2_path)
-	check(int(v2_loaded.get("schema_version", 0)) == 6
+	check(int(v2_loaded.get("schema_version", 0)) == 7
 		and v2_loaded.has("claimed_old_person_ids"),
-		"save v2 termigrasi ke v6")
+		"save v2 termigrasi ke v7")
 
 
 	# --- Fix round v2.2 dari re-review v2.1 ---

@@ -336,6 +336,7 @@ func _tick_sim(delta: float) -> void:
 		_hud.set_dialogue_origin(String(accusation.get(
 			"origin_kind", "")))
 		_hud.set_festival_active(_engine.festival.active_near(me.pos))
+		_hud.set_healer_near(near != null and near.heal_progress >= 2)
 	var my_titles: Array[String] = []
 	for t in _sim.titles:
 		if int(t.get("person_id", -1)) == me.person_id:

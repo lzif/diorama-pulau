@@ -6,7 +6,7 @@ const WorldData = preload("res://scripts/sim/world_data.gd")
 const SimEvent = preload("res://scripts/sim/sim_event.gd")
 const Geo = preload("res://scripts/geo.gd")
 
-const SCHEMA_VERSION = 6
+const SCHEMA_VERSION = 7
 const NAMES_A = ["Sari", "Bimo", "Ratri", "Danu", "Wulan", "Agus",
 	"Intan", "Rudi", "Maya", "Eko", "Laras", "Joko", "Nia", "Bambang",
 	"Dewi", "Tono"]
@@ -93,6 +93,8 @@ var last_ritual_day: int = -10
 var save_blocked: bool = false
 ## Fase 9: record festival panen per desa, kunci A dan B.
 var festival_by_village: Dictionary = {}
+## Fase 10: hari layanan Sembuh murid terakhir per desa.
+var heal_service_day: Dictionary = {"A": -1, "B": -1}
 var creature_health: float = 300.0
 var creature_mood: float = 0.0
 var creature_alive: bool = true
@@ -417,6 +419,7 @@ func to_dict(saved_unix: int) -> Dictionary:
 		"action_cooldowns": action_cooldowns, "rumors": rumors,
 		"next_rumor_id": next_rumor_id,
 		"festival": _festival_to_dict(),
+		"heal_service_day": heal_service_day,
 		"pump_by_village": pump_by_village,
 		"next_building_id": next_building_id, "titles": titles, "next_person_id": next_person_id,
 		"deaths": deaths,
@@ -500,6 +503,10 @@ static func from_dict(d: Dictionary,
 	s.creature_mood = float(d.get("creature_mood", 0.0))
 	s.creature_alive = bool(d.get("creature_alive", true))
 	s.chronicle = d.get("chronicle", [])
+	if d.has("heal_service_day"):
+		for v in ["A", "B"]:
+			s.heal_service_day[v] = int(
+				d["heal_service_day"].get(v, -1))
 	const FestivalRecord = preload("res://scripts/sim/festival_record.gd")
 	for v in d.get("festival", {}).keys():
 		s.festival_by_village[v] = FestivalRecord.from_dict(

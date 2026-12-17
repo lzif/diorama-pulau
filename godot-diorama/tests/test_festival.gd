@@ -294,8 +294,8 @@ func _test_migration() -> void:
 	f.close()
 	var r = SaveManager.load_with_status(path_save)
 	check(r["status"] == "ok"
-		and int(r["dict"]["schema_version"]) == 6,
-		"save v5 termigrasi ke v6")
+		and int(r["dict"]["schema_version"]) == 7,
+		"save v5 termigrasi ke v7")
 	var restored = SimState.restore(r["dict"], occupied())
 	var engine = SimEngine.new(restored)
 	for i in 600:
