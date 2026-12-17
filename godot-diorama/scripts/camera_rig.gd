@@ -25,6 +25,15 @@ var _smooth_dist := 128.0
 var _touches: Dictionary = {}
 var _pinch_dist := 0.0
 var _dragging := false
+## True saat analog HUD dipegang: seret satu jari lain tidak
+## boleh memutar kamera liar, cubit dua jari tetap zoom.
+var joystick_active := false
+
+
+## Jarak preset dewa supaya seluruh garis pantai muat: layar
+## makin sempit relatif tinggi, kamera makin mundur.
+static func god_distance(aspect: float) -> float:
+	return 130.0 * clampf(1.7778 / maxf(aspect, 0.4), 1.0, 1.55)
 
 
 func _ready() -> void:
@@ -70,7 +79,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _pinch_dist > 0.0:
 				_zoom_goal = clampf(_zoom_goal + (d - _pinch_dist) * 0.0022, 0.0, 1.0)
 			_pinch_dist = d
-		elif _touches.size() == 1:
+		elif _touches.size() == 1 and not joystick_active:
 			yaw -= sd.relative.x * 0.0052
 			pitch_extra = clampf(pitch_extra + sd.relative.y * 0.0035, -0.42, 0.42)
 
@@ -85,7 +94,9 @@ func _process(delta: float) -> void:
 	var wanted_target := god_target.lerp(char_target, ease_t)
 	_smooth_target = _smooth_target.lerp(wanted_target, clampf(delta * 7.0, 0, 1))
 	# Pandangan dewa memuat seluruh pulau di 16:9, tidak terpotong HUD.
-	var wanted_dist := lerpf(130.0, 9.5, pow(ease_t, 0.85))
+	var vp := get_viewport().get_visible_rect().size
+	var aspect := vp.x / maxf(vp.y, 1.0)
+	var wanted_dist := lerpf(god_distance(aspect), 9.5, pow(ease_t, 0.85))
 	var pitch := lerpf(0.92, 0.50, ease_t) + pitch_extra
 	pitch = clampf(pitch, 0.16, 1.32)
 	var dir := Vector3(

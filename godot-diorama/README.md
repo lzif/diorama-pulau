@@ -1,5 +1,22 @@
 # Diorama Pulau — Godot 4 Android
 
+v0.5.0 Paket B: desa terbaca saat pemain berhenti menekan
+tombol, 18 Desember 2026. Pose aktivitas warga terlihat tanpa
+HUD (kerja mengayun, makan tangan ke mulut, pesta tangan ke
+atas, kumpul gestur, tidur tertunduk, menghindar condong).
+Siluet kuil menara rune dan panji teal, bengkel panji oranye
+dan pita kuningan cerobong, bubungan dan tepi atap rumah.
+Asap mengikuti keadaan bengkel dan pompa, roda gigi berhenti
+saat bengkel berhenti. Delapan rumah desa B tercatat benar
+dan warga B pulang ke rumah desanya. Posisi makhluk kuno
+dekat dermaga sama antara gambar dan interaksi. Preset dewa
+mundur mengikuti aspek layar, seret jari kedua saat analog
+dipegang tidak memutar kamera liar. Ciri badan pemain
+mengikuti ID wajah, mayat wajah lama tetap terlihat satu.
+Penolakan aksi terbaca cincin merah dan tanda silang tanpa
+HUD. Ambient ombak, mesin, dan kicau siang hasil sintesis
+kode tanpa aset eksternal, tombol Suara untuk mute, petunjuk
+visual tetap jalan saat mute.
 v0.4.2: grid ikon satu layar tanpa scroll dan aksi fisik
 berdurasi beranimasi, 18 Desember 2026. Sheet Lainnya,
 Bangun, Kuasa, Dunia jadi grid ikon padat maksimal 12 sel,

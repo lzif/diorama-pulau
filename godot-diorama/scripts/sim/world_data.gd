@@ -95,13 +95,15 @@ func load_footprints(occupied: Array) -> void:
 		next_id += 1
 		b.pos = entry["pos"]
 		b.radius = float(entry["radius"])
-		b.village = "B" if label.ends_with("B") or label.contains("B1") \
-			or label.contains("B2") or label.contains("ladangB") \
-			else "A"
 		for kind in ["rumah", "kuil", "bengkel", "pasar", "sumur",
 				"ladang", "dermaga", "perahu", "lampu", "pohon", "batu"]:
 			if label.begins_with(kind):
 				b.kind = kind
+				# Desa dari huruf persis sesudah nama jenis:
+				# rumahB3 desa B, rumahA3 desa A. Label tanpa
+				# huruf desa (dermaga, pohon12) dianggap A.
+				var rest := label.substr(kind.length(), 1)
+				b.village = "B" if rest == "B" else "A"
 				break
 		buildings.append(b)
 

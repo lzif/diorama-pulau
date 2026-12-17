@@ -14,6 +14,7 @@ var window_mats: Array[StandardMaterial3D] = []
 var roofs: Array[Dictionary] = []  # {node, center, half} untuk fade kamera
 var crystals: Array[Node3D] = []
 var gears: Array[Dictionary] = []
+var smokes: Array[Dictionary] = []  # {node, kind, village}
 var world_data: RefCounted = null
 var _terrain_mi: MeshInstance3D
 var _terrain_body: StaticBody3D
@@ -71,6 +72,7 @@ func build() -> Dictionary:
 		"roofs": roofs,
 		"crystals": crystals,
 		"gears": gears,
+		"smokes": smokes,
 		"occupied": occupied,
 	}
 func _ground_y(x: float, z: float) -> float:
@@ -576,7 +578,7 @@ func _build_village(center: Vector2, temple_heavy: bool) -> void:
 	var tag := "A" if temple_heavy else "B"
 	# Alun-alun mengikuti terrain, sumur atau pompa uap di tengah.
 	_plaza(village, center, 4.8)
-	_build_well(village, Vector3(center.x, base_y, center.y))
+	_build_well(village, Vector3(center.x, base_y, center.y), tag)
 	_register_occupied(center, 2.6, "sumur" + tag)
 	waypoints.append(Vector3(center.x + 3.6, base_y, center.y + 1.2))
 	waypoints.append(Vector3(center.x - 3.4, base_y, center.y - 1.6))
@@ -722,6 +724,7 @@ func _build_house(parent: Node3D, pos: Vector3, rot_y: float, s: float, idx: int
 	roof_mat.roughness = 1.0
 	Geo.prism(house, Vector3(0, 2.38, 0), Vector3(4.3, 1.7, 3.7),
 		roof_color, Vector3.ZERO, roof_mat)
+	Decor.house_ridge(house, roof_color)
 	# Pintu dan jendela menyala.
 	Geo.box(house, Vector3(-0.7, 0.95, 1.53), Vector3(0.85, 1.9, 0.1), WOOD_DARK)
 	var win_mat := Geo.emissive_mat(Color(1.0, 0.80, 0.45), 0.25)
@@ -793,6 +796,7 @@ func _build_temple(parent: Node3D, pos: Vector3, s: float) -> void:
 	cmi.mesh = cm
 	crystal.add_child(cmi)
 	crystals.append(crystal)
+	Decor.temple_silhouette(temple, rune_mat)
 	Decor.temple_pole(temple, rune_mats)
 	var collider = Geo.collider_box(parent, pos + Vector3(0, 2.4 * s, 0),
 		Vector3(7.0, 5.6, 6.0) * s, 0.0)
@@ -823,7 +827,7 @@ func _build_workshop(parent: Node3D, pos: Vector3, rot_y: float, s: float, villa
 	# Cerobong uap tinggi, pipa kuningan, tangki, roda gigi.
 	Geo.cyl(shop, Vector3(2.2, 4.6, -1.2), 0.42, 4.6, IRON, Vector3.ZERO, 12)
 	Geo.cyl(shop, Vector3(2.2, 6.95, -1.2), 0.58, 0.35, COPPER, Vector3.ZERO, 12)
-	_add_smoke(shop, Vector3(2.2, 7.3, -1.2), 1.15, 16)
+	_add_smoke(shop, Vector3(2.2, 7.3, -1.2), 1.15, 16, "bengkel", village_tag)
 	Geo.cyl(shop, Vector3(0.4, 3.1, 2.45), 0.17, 3.6, BRASS,
 		Vector3(0, 0, PI * 0.5), 10)
 	Geo.cyl(shop, Vector3(-1.35, 2.2, 2.45), 0.17, 1.9, BRASS, Vector3.ZERO, 10)
@@ -860,13 +864,14 @@ func _build_workshop(parent: Node3D, pos: Vector3, rot_y: float, s: float, villa
 		Geo.box(gear, Vector3(cos(ang) * 0.82, sin(ang) * 0.82, 0),
 			Vector3(0.26, 0.26, 0.2), BRASS, Vector3(0, 0, ang))
 	gears.append({"node": gear, "village": village_tag})
+	Decor.workshop_silhouette(shop)
 	Decor.workshop_pole(shop, lamp_mats)
 	var collider = Geo.collider_box(parent, pos + Vector3(0, 2.4 * s, 0),
 		Vector3(7.6, 5.8, 5.0) * s, rot_y)
 	_register_fadeable(shop, pos + Vector3(0, 2.6 * s, 0),
 		Vector3(4.2, 2.9, 3.0) * s, collider)
 
-func _build_well(parent: Node3D, pos: Vector3) -> void:
+func _build_well(parent: Node3D, pos: Vector3, village_tag: String = "A") -> void:
 	var well := Node3D.new()
 	well.position = pos
 	parent.add_child(well)
@@ -882,7 +887,7 @@ func _build_well(parent: Node3D, pos: Vector3) -> void:
 	Geo.cyl(parent, pos + Vector3(1.9, 1.75, 0.6), 0.16, 1.0, BRASS, Vector3.ZERO, 10)
 	Geo.cyl(parent, pos + Vector3(1.35, 0.85, 0.35), 0.11, 1.15, BRASS,
 		Vector3(0, 0.42, PI * 0.5), 8)
-	_add_smoke(parent, pos + Vector3(1.9, 2.4, 0.6), 0.4, 6)
+	_add_smoke(parent, pos + Vector3(1.9, 2.4, 0.6), 0.4, 6, "pompa", village_tag)
 	var collider = Geo.collider_box(parent, Vector3(0.4, 1.1, 0.2),
 		Vector3(3.4, 2.4, 2.4), 0.0)
 	_register_fadeable(well, well.position + Vector3(0.4, 1.6, 0.2),
@@ -951,7 +956,8 @@ func _build_market_stall(parent: Node3D, pos: Vector3, rot_y: float) -> void:
 	_register_fadeable(stall, pos + Vector3(0, 1.4, 0),
 		Vector3(1.8, 1.5, 1.2), collider)
 
-func _add_smoke(parent: Node3D, pos: Vector3, scale_v: float, amount: int) -> void:
+func _add_smoke(parent: Node3D, pos: Vector3, scale_v: float, amount: int,
+		kind: String = "rumah", village_tag: String = "") -> void:
 	var particles := CPUParticles3D.new()
 	particles.position = pos
 	particles.amount = amount
@@ -977,5 +983,7 @@ func _add_smoke(parent: Node3D, pos: Vector3, scale_v: float, amount: int) -> vo
 	puff.material = m
 	particles.mesh = puff
 	parent.add_child(particles)
+	smokes.append({"node": particles, "kind": kind,
+		"village": village_tag})
 
 # -------------------------------------------------------------- ladang dll

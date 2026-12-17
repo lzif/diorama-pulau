@@ -181,3 +181,37 @@ static func well_top(well: Node3D) -> void:
 		Vector3(0, 0, 0.42), 6)
 	Geo.cyl(well, Vector3(0.62, 1.12, 0), 0.22, 0.32, WOOD,
 		Vector3.ZERO, 10, null, 0.17)
+
+
+## Menara rune dan panji teal: siluet kuil terbaca dari jauh.
+static func temple_silhouette(temple: Node3D, rune_mat: Material) -> void:
+	Geo.cyl(temple, Vector3(0, 6.4, 0), 0.34, 3.4,
+		STONE.lightened(0.06), Vector3.ZERO, 10)
+	Geo.cone(temple, Vector3(0, 8.7, 0), 0.85, 1.7, TEAL, 10)
+	Geo.sphere(temple, Vector3(0, 9.75, 0), 0.30,
+		Color(0.4, 1, 0.95), Vector3.ONE, rune_mat)
+	for sx in [-3.15, 3.15]:
+		Geo.box(temple, Vector3(sx, 2.9, 2.95),
+			Vector3(0.55, 1.9, 0.08), Color(0.16, 0.55, 0.52))
+		Geo.box(temple, Vector3(sx, 2.9, 3.01),
+			Vector3(0.30, 0.30, 0.05), Color(0.4, 1, 0.95),
+			Vector3(0, 0, PI / 4.0), rune_mat)
+
+
+## Pita kuningan cerobong dan panji oranye bengkel.
+static func workshop_silhouette(shop: Node3D) -> void:
+	Geo.cyl(shop, Vector3(2.2, 5.9, -1.2), 0.50, 0.34, BRASS,
+		Vector3.ZERO, 12)
+	Geo.cyl(shop, Vector3(-2.6, 4.9, 1.9), 0.06, 2.6, WOOD_DARK,
+		Vector3.ZERO, 7)
+	Geo.box(shop, Vector3(-2.05, 5.75, 1.9),
+		Vector3(1.05, 0.62, 0.07), Color(0.90, 0.52, 0.20))
+
+
+## Bubungan dan tepi atap gelap rumah.
+static func house_ridge(house: Node3D, roof_color: Color) -> void:
+	Geo.box(house, Vector3(0, 4.12, 0), Vector3(0.30, 0.20, 3.85),
+		roof_color.darkened(0.28))
+	for sx in [-2.08, 2.08]:
+		Geo.box(house, Vector3(sx, 2.42, 0),
+			Vector3(0.22, 0.26, 3.85), WOOD_DARK)

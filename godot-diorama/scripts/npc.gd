@@ -130,6 +130,10 @@ func _process(delta: float) -> void:
 				atan2(step.x, step.z), clampf(delta * 8.0, 0, 1))
 		Factory.animate_walk(_parts, _phase,
 			walk_amplitude(speed) if moving else 0.0)
+		if moving:
+			_reset_pose()
+		else:
+			_activity_pose()
 		return
 	if _pause > 0.0:
 		_pause -= delta
@@ -164,3 +168,56 @@ func _process(delta: float) -> void:
 	root.rotation.y = lerp_angle(root.rotation.y, target_facing, clampf(delta * 8.0, 0, 1))
 	(_parts["head"] as Node3D).rotation.y = lerpf(
 		(_parts["head"] as Node3D).rotation.y, 0.0, clampf(delta * 6.0, 0, 1))
+
+
+## Pose aktivitas terbaca tanpa HUD: kerja mengayun, makan tangan
+## ke mulut, pesta tangan ke atas sambil melompat kecil, kumpul
+## gestur ngobrol, tidur kepala tertunduk, menghindar condong
+## menjauh. Hanya saat berhenti, jalan tetap animasi langkah.
+func _reset_pose() -> void:
+	(_parts["body"] as Node3D).rotation = Vector3.ZERO
+	(_parts["arm_l"] as Node3D).rotation.z = 0.0
+	(_parts["arm_r"] as Node3D).rotation.z = 0.0
+	(_parts["head"] as Node3D).rotation = Vector3.ZERO
+
+
+func _activity_pose() -> void:
+	var t := Time.get_ticks_msec() * 0.001 \
+		+ float(person.person_id) * 0.7
+	var body := _parts["body"] as Node3D
+	var arm_l := _parts["arm_l"] as Node3D
+	var arm_r := _parts["arm_r"] as Node3D
+	var head := _parts["head"] as Node3D
+	_reset_pose()
+	match String(person.activity):
+		"kerja":
+			body.rotation.x = 0.20 + sin(t * 5.2) * 0.09
+			arm_r.rotation.x = -0.95 + sin(t * 5.2) * 0.60
+			arm_l.rotation.x = -0.45 + cos(t * 5.2) * 0.25
+		"makan", "sarapan", "makan siang", "makan di kuil":
+			arm_r.rotation.x = -1.95 + sin(t * 2.6) * 0.28
+			arm_l.rotation.x = -0.55
+			head.rotation.x = 0.16 + sin(t * 2.6) * 0.08
+		"pesta panen":
+			body.position.y = absf(sin(t * 6.0)) * 0.16
+			arm_l.rotation.z = 2.35 + sin(t * 6.0) * 0.25
+			arm_r.rotation.z = -2.35 - cos(t * 6.0) * 0.25
+			head.rotation.z = sin(t * 3.0) * 0.10
+		"kumpul", "kumpul di kuil":
+			head.rotation.y = sin(t * 0.9) * 0.50
+			arm_r.rotation.x = -0.70 + sin(t * 2.2) * 0.35
+			arm_l.rotation.x = -0.25 + cos(t * 1.7) * 0.20
+		"tidur":
+			head.rotation.x = 0.42
+			body.rotation.x = 0.10
+		"menghindar":
+			body.rotation.x = -0.16
+			arm_l.rotation.z = 0.85
+			arm_r.rotation.z = -0.85
+		"belajar sembuh", "merawat warga", "disembuhkan pendeta":
+			body.rotation.x = 0.14
+			arm_r.rotation.x = -0.85 + sin(t * 1.8) * 0.12
+			head.rotation.x = 0.22
+		"istirahat":
+			body.rotation.z = sin(t * 0.8) * 0.04
+			head.rotation.y = sin(t * 0.5) * 0.30

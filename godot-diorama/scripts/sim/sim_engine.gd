@@ -591,6 +591,10 @@ func creature_radius() -> float:
 func creature_pos() -> Vector2:
 	var radius = creature_radius()
 	var angle = 2.793 + TAU * (float(state.minute_of_day) - 540.0) / 1440.0
+	# Radius menyempit dekat dermaga selatan persis seperti view,
+	# supaya gambar dan titik interaksi tidak pernah beda tempat.
+	var dock_diff := absf(wrapf(angle - 1.48, -PI, PI))
+	radius -= 7.5 * exp(-(dock_diff * dock_diff) / 0.045)
 	return Vector2(cos(angle), sin(angle)) * radius
 
 

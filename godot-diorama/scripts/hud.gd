@@ -8,8 +8,17 @@ signal debug_action(action: String)
 signal sheet_changed(which: String)
 signal panel_changed(open: bool)
 signal guide_dismissed
+signal mute_changed(muted: bool)
 const DialogueSheet = preload("res://scripts/dialogue_sheet.gd")
 var joystick_vector := Vector2.ZERO
+var _muted := false
+var _mute_btn: Button = null
+
+
+func set_muted_label(value: bool) -> void:
+	_muted = value
+	if _mute_btn != null:
+		_mute_btn.text = "✕" if _muted else "♪"
 const JOY_RADIUS := 62.0
 const JOY_DEADZONE := 0.10
 const JOY_BASE_SIZE := 200.0
@@ -361,7 +370,7 @@ func _build_top_buttons() -> void:
 	var row := HBoxContainer.new()
 	_top_row = row
 	row.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	row.offset_left = -384 - _safe.z
+	row.offset_left = -470 - _safe.z
 	row.offset_right = -20 - _safe.z
 	row.offset_top = 16 + _safe.y
 	row.offset_bottom = 128 + _safe.y
@@ -369,6 +378,7 @@ func _build_top_buttons() -> void:
 	row.add_theme_constant_override("separation", 10)
 	add_child(row)
 	for pair in [["Kronik", "Kronik", "▤"], ["Gelar", "Gelar", "★"],
+			["Suara", "suara", "♪"],
 			["Dewa", "", "◎"], ["Karakter", "", "◉"]]:
 		var col := VBoxContainer.new()
 		col.custom_minimum_size = Vector2(76, 0)
@@ -377,7 +387,14 @@ func _build_top_buttons() -> void:
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		var tab := String(pair[1])
 		var mode := String(pair[0]).to_lower()
-		if tab != "":
+		if tab == "suara":
+			_mute_btn = b
+			b.text = "✕" if _muted else "♪"
+			b.pressed.connect(func() -> void:
+				_muted = not _muted
+				b.text = "✕" if _muted else "♪"
+				mute_changed.emit(_muted))
+		elif tab != "":
 			b.pressed.connect(func() -> void: _open_panel(tab))
 		else:
 			b.pressed.connect(func() -> void: camera_preset.emit(mode))
@@ -793,7 +810,7 @@ func _on_viewport_resized() -> void:
 		_joy_origin = _joy_rest
 		_place_joystick(_joy_rest)
 	if _clock_pill != null:
-		var clock_w = clampf(size.x - 760.0, 300.0, 430.0)
+		var clock_w = clampf(size.x - 950.0, 280.0, 330.0)
 		_clock_pill.offset_left = -clock_w * 0.5
 		_clock_pill.offset_right = clock_w * 0.5
 	if _sheet != null:
@@ -808,6 +825,10 @@ func _on_viewport_resized() -> void:
 func _place_joystick(origin: Vector2) -> void:
 	_joy_base.position = origin - Vector2(JOY_BASE_SIZE, JOY_BASE_SIZE) * 0.5
 	_joy_knob.position = origin - Vector2(JOY_KNOB_SIZE, JOY_KNOB_SIZE) * 0.5
+func joystick_active() -> bool:
+	return _joy_touch != -1
+
+
 func begin_joystick(touch_id: int, pos: Vector2) -> bool:
 	if _joy_touch != -1:
 		return false

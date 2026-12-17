@@ -18,6 +18,8 @@ const FxLayer = preload("res://scripts/fx_layer.gd")
 const DynamicView = preload("res://scripts/dynamic_view.gd")
 const ShotMode = preload("res://scripts/shot_mode.gd")
 const WorkAction = preload("res://scripts/work_action.gd")
+const AmbientAudio = preload("res://scripts/ambient_audio.gd")
+const WorldSync = preload("res://scripts/world_sync.gd")
 
 ## Satu tick sim = 1 menit game, dipanggil tiap 0,5 detik nyata.
 ## Hari game 1440 menit = 720 detik = 12 menit nyata, sesuai plan.
@@ -63,6 +65,7 @@ var _fresh_world := false
 var _tap_pos := Vector2.ZERO
 var _tap_time := 0
 var _work: Node3D = null
+var _ambient: Node = null
 var _shot_work_hold := false
 
 const TIME_PRESETS := {
@@ -162,6 +165,11 @@ func _ready() -> void:
 	_hud.panel_changed.connect(func(open: bool) -> void:
 		if open:
 			_cancel_work("Batal, tidak ada biaya."))
+	_ambient = AmbientAudio.new()
+	add_child(_ambient)
+	_hud.set_muted_label(_ambient.muted)
+	_hud.mute_changed.connect(func(m: bool) -> void:
+		_ambient.set_muted(m))
 	_hud.guide_dismissed.connect(func() -> void:
 		_sim.onboarding_stage = 99
 		_sim.onboarding_done = {"bicara": true, "bantu": true,
@@ -281,6 +289,7 @@ func _process(delta: float) -> void:
 		_player.joystick_vector = Vector2.ZERO if _sheet_open != "" \
 			else _hud.joystick_vector
 		_player.camera_yaw = _camera_rig.yaw
+		_camera_rig.joystick_active = _hud.joystick_active()
 	if _player != null and _player.fall_impact > 0.0:
 		var fall_msg = _engine.hazard_fall(_player.fall_impact)
 		if fall_msg != "":
@@ -288,27 +297,23 @@ func _process(delta: float) -> void:
 		_player.fall_impact = 0.0
 	if _sim != null and _player != null \
 			and _sim.player_person_id != _known_player_id:
-		# Wajah baru: badan view pindah ke person sim yang baru.
-		var fresh = _sim.player()
-		_player.global_position = Vector3(fresh.pos.x,
-			_world_data.height_at(fresh.pos.x, fresh.pos.y) + 0.2,
-			fresh.pos.y)
-		_known_player_id = _sim.player_person_id
+		_known_player_id = WorldSync.sync_identity(self, _sim,
+			_known_player_id, _npc_nodes, _player, _world_data,
+			NpcScript)
 		SaveManager.save(_sim)
 	_update_work(delta)
 	_tick_sim(delta)
-	# Kristal melayang berputar, roda gigi bengkel berputar.
 	for crystal in _world.get("crystals", []):
 		var c := crystal as Node3D
 		c.rotation.y += delta * 0.9
 		c.position.y = 3.1 + sin(_elapsed * 1.7 + c.global_position.x) * 0.16
-	for entry in _world.get("gears", []):
-		if bool(_sim.workshop_by_village.get(entry["village"], false)):
-			(entry["node"] as Node3D).rotation.z += delta * 0.85
+	WorldSync.sync_machines(_world, _sim, delta)
 	if _creature != null:
 		_creature.sim_minute = _sim.minute_of_day
 		_creature.sim_radius = _engine.creature_radius()
 		_creature.visible = _sim.creature_alive
+	if _ambient != null and _player != null and _sim != null:
+		_ambient.update_from_sim(_sim, Vector2(_player.global_position.x, _player.global_position.z))
 	if _fx != null and _player != null:
 		_fx.set_player_pos(_player.global_position)
 		_update_marker_and_ghost()
@@ -704,6 +709,10 @@ func _on_game_action(action: String, person_id: int = -1,
 		use_building, facing, true, village)
 	if not bool(resolved["ok"]):
 		_hud.set_message(String(resolved["reason"]), 2)
+		_fx.spawn_ring(resolved.get("at", me.pos),
+			Color(0.98, 0.42, 0.36))
+		_fx.spawn_float(resolved.get("at", me.pos), "✕",
+			Color(0.98, 0.55, 0.48))
 		return
 	var building = resolved.get("building", null)
 	var target_kind := ""
@@ -804,6 +813,10 @@ func _commit_action(action: String, person_id: int = -1,
 		else _facing(), village)
 	var result = _engine.last_result
 	_hud.set_message(msg, 2)
+	if not bool(result.get("ok", false)):
+		var reject_at: Vector2 = result.get("at", me.pos)
+		_fx.spawn_ring(reject_at, Color(0.98, 0.42, 0.36))
+		_fx.spawn_float(reject_at, "✕", Color(0.98, 0.55, 0.48))
 	if bool(result.get("ok", false)):
 		var at: Vector2 = result.get("at", me.pos)
 		var from_pos: Vector2 = result.get("from", me.pos)

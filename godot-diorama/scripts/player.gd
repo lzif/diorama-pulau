@@ -32,6 +32,9 @@ static func input_to_wish(input_v: Vector2, yaw: float) -> Vector3:
 	return right * input_v.x - forward * input_v.y
 
 
+var _identity_id := -1
+
+
 func _ready() -> void:
 	collision_layer = 4
 	collision_mask = 2
@@ -42,11 +45,26 @@ func _ready() -> void:
 	shape.shape = capsule
 	shape.position.y = 0.72
 	add_child(shape)
+	set_face_identity(1)
+
+
+## Ciri badan mengikuti ID person: wajah baru sesudah mati
+## terlihat beda, ID yang sama sesudah load terlihat sama.
+func set_face_identity(person_id: int) -> void:
+	if person_id == _identity_id:
+		return
+	_identity_id = person_id
+	if _parts.has("root"):
+		(_parts["root"] as Node3D).queue_free()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 77
-	_parts = Factory.make_chibi(rng, true, Color(0.16, 0.55, 0.50))
+	rng.seed = 77 + person_id * 7919
+	var cloth: Color = Factory.CLOTHES[
+		abs(person_id * 5 + 2) % Factory.CLOTHES.size()]
+	_parts = Factory.make_chibi(rng, true, cloth, "", person_id)
 	add_child(_parts["root"])
 	_build_tools()
+	for key in _tools:
+		(_tools[key] as Node3D).visible = key == _work_tool
 
 
 func _build_tools() -> void:

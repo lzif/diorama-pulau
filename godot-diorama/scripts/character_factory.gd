@@ -16,8 +16,33 @@ const CLOTHES: Array[Color] = [
 ]
 
 
+## Warna tudung dan syal per wajah pemain. ID person yang sama
+## selalu memberi ciri yang sama sebelum mati, sesudah bangkit,
+## dan sesudah load, karena diturunkan dari ID, bukan acak sesi.
+const HOOD_COLORS: Array[Color] = [
+	Color(0.16, 0.55, 0.50), Color(0.72, 0.34, 0.30),
+	Color(0.32, 0.42, 0.78), Color(0.78, 0.58, 0.22),
+	Color(0.52, 0.36, 0.72), Color(0.30, 0.62, 0.34),
+	Color(0.80, 0.48, 0.62), Color(0.36, 0.58, 0.72),
+]
+const SCARF_COLORS: Array[Color] = [
+	Color(0.92, 0.72, 0.28), Color(0.30, 0.62, 0.64),
+	Color(0.86, 0.44, 0.36), Color(0.42, 0.66, 0.40),
+	Color(0.92, 0.82, 0.62), Color(0.62, 0.44, 0.78),
+]
+
+
+static func hood_color_for(person_id: int) -> Color:
+	return HOOD_COLORS[abs(person_id - 1) % HOOD_COLORS.size()]
+
+
+static func scarf_color_for(person_id: int) -> Color:
+	return SCARF_COLORS[abs(person_id + 5) % SCARF_COLORS.size()]
+
+
 static func make_chibi(rng: RandomNumberGenerator, hooded: bool = false,
-		cloth: Color = Color(0, 0, 0, 0), job: String = "") -> Dictionary:
+		cloth: Color = Color(0, 0, 0, 0), job: String = "",
+		identity_id: int = 1) -> Dictionary:
 	var root := Node3D.new()
 	var body := Node3D.new()
 	root.add_child(body)
@@ -72,14 +97,15 @@ static func make_chibi(rng: RandomNumberGenerator, hooded: bool = false,
 
 	if hooded:
 		# Tudung mencolok untuk pemain, plus syal dan ransel lentera.
-		var hood_color := Color(0.16, 0.55, 0.50)
+		var hood_color := hood_color_for(identity_id)
 		Geo.sphere(head, Vector3(0, 0.10, -0.06), 0.40, hood_color, Vector3(1.02, 0.95, 1.02))
 		Geo.cone(head, Vector3(0, 0.48, -0.10), 0.20, 0.42, hood_color.darkened(0.1))
 		# Wajah tetap terlihat: bola kulit sedikit di depan tudung.
 		Geo.sphere(head, Vector3(0, -0.02, 0.10), 0.31, skin, Vector3(0.92, 0.90, 0.92))
 		Geo.sphere(head, Vector3(-0.11, 0.02, 0.38), 0.045, Color(0.16, 0.13, 0.12))
 		Geo.sphere(head, Vector3(0.11, 0.02, 0.38), 0.045, Color(0.16, 0.13, 0.12))
-		Geo.cyl(body, Vector3(0, 1.16, 0), 0.30, 0.16, Color(0.92, 0.72, 0.28), Vector3.ZERO, 14)
+		Geo.cyl(body, Vector3(0, 1.16, 0), 0.30, 0.16,
+			scarf_color_for(identity_id), Vector3.ZERO, 14)
 		Geo.box(body, Vector3(0, 0.88, -0.32), Vector3(0.44, 0.52, 0.22), Color(0.55, 0.38, 0.24))
 		var lamp_mat := Geo.emissive_mat(Color(1.0, 0.72, 0.36), 2.6)
 		Geo.box(body, Vector3(0.38, 0.72, -0.34), Vector3(0.15, 0.20, 0.15),
