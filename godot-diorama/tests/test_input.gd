@@ -223,7 +223,8 @@ func _test_contextual_ui() -> void:
 		"pompa", "luruskan", "mengaku", "tanah-naik", "tanah-turun",
 		"ritual", "sembuh", "ramal", "uap", "buru", "sembah",
 		"beri-makhluk", "bohong", "rayu", "ancam",
-		"urunan-pesta", "ambil-jatah", "abaikan-pesta", "minta-rawat"]
+		"urunan-pesta", "ambil-jatah", "abaikan-pesta", "minta-rawat",
+		"ajak-ikut", "minta-bekal"]
 	var reachable = HudScript.all_reachable_actions()
 	var missing: Array = []
 	for v in engine_verbs:
@@ -349,6 +350,29 @@ func _test_contextual_ui() -> void:
 			healer_after += 1
 	_check("target berubah baris minta dirawat hilang",
 		healer_after == 0, str(healer_after))
+	hud._close_sheet()
+	# Sheet warga: ajak ikut dan minta bekal bergantian per hubungan.
+	hud.set_context_kind("warga", "Sari · Petani")
+	hud.set_follower_state("bisa-diajak")
+	hud._toggle_sheet("Lainnya")
+	var invite_rows := 0
+	for child in hud._sheet_list.get_children():
+		if child is Button and String(child.text).begins_with("Ajak Ikut"):
+			invite_rows += 1
+	_check("sheet warga menampilkan ajak ikut", invite_rows == 1,
+		str(invite_rows))
+	hud.set_follower_state("pengikut")
+	var aid_rows := 0
+	var invite_after := 0
+	for child in hud._sheet_list.get_children():
+		if child is Button and String(child.text).begins_with("Minta Bekal"):
+			aid_rows += 1
+		if child is Button and String(child.text).begins_with("Ajak Ikut"):
+			invite_after += 1
+	_check("pengikut menampilkan minta bekal bukan ajak ikut",
+		aid_rows == 1 and invite_after == 0,
+		str(aid_rows) + "/" + str(invite_after))
+	hud.set_follower_state("")
 	hud._close_sheet()
 	# Sheet kategori membuka kata kerja, debug di luar zona joystick.
 	hud._toggle_sheet("Bangun")

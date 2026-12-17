@@ -6,7 +6,7 @@ const WorldData = preload("res://scripts/sim/world_data.gd")
 const SimEvent = preload("res://scripts/sim/sim_event.gd")
 const Geo = preload("res://scripts/geo.gd")
 
-const SCHEMA_VERSION = 7
+const SCHEMA_VERSION = 8
 const NAMES_A = ["Sari", "Bimo", "Ratri", "Danu", "Wulan", "Agus",
 	"Intan", "Rudi", "Maya", "Eko", "Laras", "Joko", "Nia", "Bambang",
 	"Dewi", "Tono"]
@@ -537,4 +537,23 @@ static func from_dict(d: Dictionary,
 	for pd in d.get("persons", []):
 		s.persons.append(Person.from_dict(pd))
 	s.world.apply_height_deltas(d.get("height_deltas", {}))
+	# Tautan pengikut tidak sah dibuang tanpa mengembalikan
+	# barang: panutan hilang, mati, diri sendiri, rantai, atau
+	# melebihi tiga pengikut per panutan.
+	var follower_counts: Dictionary = {}
+	for person in s.persons:
+		if person.follows_id < 0:
+			continue
+		var leader = s.person_by_id(person.follows_id)
+		var valid = leader != null and leader.alive and person.alive \
+			and leader.person_id != person.person_id \
+			and leader.follows_id != person.person_id
+		if valid:
+			var count = int(follower_counts.get(leader.person_id, 0))
+			if count >= 3:
+				valid = false
+			else:
+				follower_counts[leader.person_id] = count + 1
+		if not valid:
+			person.follows_id = -1
 	return s

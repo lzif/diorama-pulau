@@ -535,3 +535,38 @@ hidup kasar. Total 25 person termasuk pemain.
   NSFW, kesetaraan NPC penuh, warga membangun mesin, kalender
   pesta, politik faksi penuh, animasi prosedural, percakapan
   panjang. Status menunggu uji HP.
+
+## Fase 11, orang yang memilih ikut (skema save v8)
+
+- Ajak ikut seorang warga atau minta bekal padanya. Satu warga
+  hidup satu panutan hidup pemain atau NPC, maksimal tiga
+  pengikut per panutan, tanpa rantai atau lingkaran. Syarat
+  loyalitas minimal 0,55 dan ingatan langsung minimal 2
+  tentang pemberian atau penyembuhan. Rumor gelar dan klaim
+  wajah tidak cukup. Pekerjaan rumah dan faksi tetap.
+- Saat kumpul sore warga tanpa panutan bisa memilih NPC dari
+  ingatan langsung terkuat, seri lewat ID. Panutan lapar di
+  atas 70 dan dekat: pengikut dengan minimal dua pangan
+  menyerahkan satu sekali sehari. Permintaan pemain 5 menit,
+  panutan NPC lewat cek kumpul.
+- Penolakan beralasan: pengikut juga lapar, desanya krisis,
+  hormat faksinya terhadap panutan negatif, bekal cuma untuk
+  diri sendiri, sudah memberi hari ini. Bantuan tidak menambah
+  reputasi lagi. Ingatan langsung -3 atau lebih buruk memutus
+  ikatan saat cek kumpul dan mencegah ajakan ulang selama
+  ingatan itu masih sekuat itu. Salah satu mati putus saat
+  itu juga, kelompok bubar sampai suksesi fase 12S.
+- Tautan tidak sah di save dibuang saat load tanpa
+  mengembalikan barang. Mengaku identitas tidak mengembalikan
+  pengikut.
+- Uji: test_followers 37 PASS termasuk kabar lawan ingatan
+  langsung kekuatan sama, rival kuil bengkel, orang keempat,
+  lingkaran, penolakan, dua permintaan, load sesudah
+  pemberian, kematian mengaku penghapusan mayat nol ikatan
+  yatim, migrasi v7 ke v8, Sim30 skenario memilih NPC bantuan
+  nyata penolakan krisis. Kontrol seed 20261216 bersih.
+- Named limit tersisa: spawn bebas dan kuasa dewa penuh,
+  NSFW, kesetaraan NPC penuh, warga membangun mesin, kalender
+  pesta, politik faksi penuh, kultus berkubu dan balas
+  dendam, animasi prosedural, percakapan panjang. Status
+  menunggu uji HP.

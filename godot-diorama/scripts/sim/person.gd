@@ -32,6 +32,10 @@ var heal_progress: int = 0
 var heal_last_learn_day: int = -1
 var busy_until_tick: int = 0
 var miracle_contrib: float = 0.0
+## Fase 11: panutan hidup yang dipilih warga ini dan hari
+## terakhir dia memberi bekal. -1 berarti tidak ada.
+var follows_id: int = -1
+var last_aid_day: int = -1
 
 
 func to_dict() -> Dictionary:
@@ -51,6 +55,7 @@ func to_dict() -> Dictionary:
 		"heal_last_learn_day": heal_last_learn_day,
 		"busy_until_tick": busy_until_tick,
 		"miracle_contrib": miracle_contrib,
+		"follows_id": follows_id, "last_aid_day": last_aid_day,
 	}
 
 
@@ -97,4 +102,6 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	p.heal_last_learn_day = int(d.get("heal_last_learn_day", -1))
 	p.busy_until_tick = int(d.get("busy_until_tick", 0))
 	p.miracle_contrib = float(d.get("miracle_contrib", 0.0))
+	p.follows_id = int(d.get("follows_id", -1))
+	p.last_aid_day = int(d.get("last_aid_day", -1))
 	return p

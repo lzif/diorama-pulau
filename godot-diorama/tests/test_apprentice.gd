@@ -354,8 +354,8 @@ func _test_migration() -> void:
 	f.close()
 	var r = SaveManager.load_with_status(path_save)
 	check(r["status"] == "ok"
-		and int(r["dict"]["schema_version"]) == 7,
-		"save v6 termigrasi ke v7")
+		and int(r["dict"]["schema_version"]) == 8,
+		"save v6 termigrasi ke v8")
 	var restored = SimState.restore(r["dict"], occupied())
 	check(restored.persons[1].heal_progress == 0
 		and restored.persons[1].miracle_contrib == 0.0,

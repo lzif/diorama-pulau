@@ -13,6 +13,7 @@ const SimPowers = preload("res://scripts/sim/sim_powers.gd")
 const SimDialogue = preload("res://scripts/sim/sim_dialogue.gd")
 const SimFestival = preload("res://scripts/sim/sim_festival.gd")
 const SimApprentice = preload("res://scripts/sim/sim_apprentice.gd")
+const SimFollowers = preload("res://scripts/sim/sim_followers.gd")
 
 var state: RefCounted
 var nav = NavGrid.new()
@@ -25,6 +26,7 @@ var powers: RefCounted
 var dialogue: RefCounted
 var festival: RefCounted
 var apprentice: RefCounted
+var followers: RefCounted
 
 
 func _init(state_v: RefCounted) -> void:
@@ -38,6 +40,7 @@ func _init(state_v: RefCounted) -> void:
 	dialogue = SimDialogue.new(self)
 	festival = SimFestival.new(self)
 	apprentice = SimApprentice.new(self)
+	followers = SimFollowers.new(self)
 
 
 ## Satu tick = 1 menit game. Hari game 720 tick di kecepatan main
@@ -70,6 +73,7 @@ func tick() -> void:
 	_hourly_rules()
 	festival.tick_check()
 	apprentice.tick_check()
+	followers.gather_check()
 
 
 func _new_day() -> void:
@@ -344,7 +348,7 @@ const ACTION_MINUTES = {
 	"bangun-rumah": 120, "bangun-alat": 60, "luruskan": 10, "mengaku": 15, "tanah-naik": 45, "tanah-turun": 45,
 	"bohong": 5, "rayu": 5, "ancam": 5,
 	"urunan-pesta": 5, "ambil-jatah": 5, "abaikan-pesta": 0,
-	"minta-rawat": 30,
+	"minta-rawat": 30, "ajak-ikut": 5, "minta-bekal": 5,
 	"bangun-gudang": 90, "ritual": 60, "bangun-mesin": 120, "bangun-tambang": 120,
 	"uap": 5, "buru": 45, "sembah": 30, "beri-makhluk": 15, "sembuh": 30, "ramal": 20, "bangun-menara": 90, "bangun-tembok": 45,
 }
@@ -393,6 +397,12 @@ func do_action(action: String) -> String:
 			if not mem.is_empty():
 				extra += " Dia ingat: " + String(mem["text"])
 			extra += festival.invite_text(near.village)
+			if near.follows_id == me.person_id:
+				extra += " Dia pengikutmu, minta bekal lewat Lainnya."
+			elif near.follows_id >= 0:
+				var leader = state.person_by_id(near.follows_id)
+				if leader != null:
+					extra += " Dia mengikuti %s." % leader.display_name
 			if near.heal_progress >= 2:
 				extra += " Dia sudah belajar Sembuh, minta dirawat lewat Lainnya."
 			elif near.heal_progress == 1:
@@ -429,6 +439,23 @@ func do_action(action: String) -> String:
 					or msg.contains("sudah merawat hari ini") \
 					or msg.contains("cukup sehat") \
 					or msg.contains("baru dirawat"):
+				return msg
+		"ajak-ikut":
+			msg = followers.invite(me, near)
+			if msg.begins_with("Dekati") or msg.contains("sudah mengikuti") \
+					or msg.contains("sudah mengikutimu") \
+					or msg.contains("belum cukup setia") \
+					or msg.contains("menolak ikut") \
+					or msg.contains("belum punya ingatan") \
+					or msg.contains("sudah tiga orang"):
+				return msg
+		"minta-bekal":
+			msg = followers.request_aid(me, near)
+			if msg.begins_with("Dekati") or msg.contains("bukan pengikutmu") \
+					or msg.contains("belum cukup lapar") \
+					or msg.contains("sudah memberimu") \
+					or msg.contains("cuma punya bekal") \
+					or msg.contains("menolak"):
 				return msg
 		"beri-makanan", "ambil-makanan", "beri-kayu", "ambil-kayu":
 			msg = actions._give_take(action, me, near)

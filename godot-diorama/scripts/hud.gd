@@ -48,6 +48,8 @@ const VERBS := {
 	"ambil-jatah": ["Ambil Jatah Dulu", "Ambil 1 pangan dari lumbung pesta", "5 mnt", true],
 	"abaikan-pesta": ["Abaikan Pesta", "Biarkan warga memutuskan", "gratis", false],
 	"minta-rawat": ["Minta Dirawat", "Dia sudah belajar Sembuh", "30 mnt", false],
+	"ajak-ikut": ["Ajak Ikut", "Minta dia jadi pengikutmu", "5 mnt", false],
+	"minta-bekal": ["Minta Bekal", "Seporsi dari pengikutmu", "5 mnt", false],
 	"makan": ["Makan", "Isi perut dari tas", "1 pangan", false],
 	"tidur": ["Tidur", "Istirahat sampai pagi", "semalam", false],
 	"kuasa": ["Ubah Cuaca", "Kuasa kecil, badan ikut kena", "15 mnt", true],
@@ -117,7 +119,7 @@ static func all_reachable_actions() -> Array:
 			if not out.has(a):
 				out.append(a)
 	for a in ["urunan-pesta", "ambil-jatah", "abaikan-pesta",
-			"minta-rawat"]:
+			"minta-rawat", "ajak-ikut", "minta-bekal"]:
 		if not out.has(a):
 			out.append(a)
 	for a in DialogueSheet.ACTIONS:
@@ -182,6 +184,8 @@ var _cat_btns: Dictionary = {}
 var _dialogue_origin := ""
 var _festival_active := false
 var _healer_near := false
+## Hubungan warga terdekat: kosong, bisa-diajak, pengikut.
+var _follower_state := ""
 
 func _card_style(radius: int = 26) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -487,8 +491,14 @@ func _toggle_sheet(which: String) -> void:
 		else CATEGORIES[which]
 	if which == "Lainnya" and _festival_active:
 		for a in ["urunan-pesta", "ambil-jatah", "abaikan-pesta",
-			"minta-rawat"]:
+			"minta-rawat", "ajak-ikut", "minta-bekal"]:
 			_sheet_list.add_child(_verb_row(a))
+	if which == "Lainnya" and _context_kind == "warga" \
+			and _follower_state == "bisa-diajak":
+		_sheet_list.add_child(_verb_row("ajak-ikut"))
+	if which == "Lainnya" and _context_kind == "warga" \
+			and _follower_state == "pengikut":
+		_sheet_list.add_child(_verb_row("minta-bekal"))
 	if which == "Lainnya" and _context_kind == "warga" \
 			and _healer_near:
 		_sheet_list.add_child(_verb_row("minta-rawat"))
@@ -833,6 +843,15 @@ func set_healer_near(active: bool) -> void:
 	if active == _healer_near:
 		return
 	_healer_near = active
+	if _sheet_open == "Lainnya":
+		_sheet_open = ""
+		_toggle_sheet("Lainnya")
+
+
+func set_follower_state(state_text: String) -> void:
+	if state_text == _follower_state:
+		return
+	_follower_state = state_text
 	if _sheet_open == "Lainnya":
 		_sheet_open = ""
 		_toggle_sheet("Lainnya")
