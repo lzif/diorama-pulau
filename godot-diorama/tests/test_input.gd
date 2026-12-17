@@ -222,7 +222,7 @@ func _test_contextual_ui() -> void:
 		"bangun-tembok", "bangun-mesin", "bangun-tambang", "hancurkan",
 		"pompa", "luruskan", "mengaku", "tanah-naik", "tanah-turun",
 		"ritual", "sembuh", "ramal", "uap", "buru", "sembah",
-		"beri-makhluk"]
+		"beri-makhluk", "bohong", "rayu", "ancam"]
 	var reachable = HudScript.all_reachable_actions()
 	var missing: Array = []
 	for v in engine_verbs:
@@ -281,6 +281,37 @@ func _test_contextual_ui() -> void:
 			hud._top_row.get_global_rect()),
 		str(hud._clock_pill.get_global_rect()) + " vs "
 		+ str(hud._top_row.get_global_rect()))
+	# Sheet Bicara: baris jawaban hanya saat ada tuduhan, target
+	# berubah barisnya hilang, pilih baris mengirim aksi.
+	hud.set_context_kind("warga", "Sari · Petani")
+	hud.set_dialogue_origin("langsung")
+	hud._toggle_sheet("Lainnya")
+	var dialogue_rows := 0
+	var bohong_btn: Button = null
+	for child in hud._sheet_list.get_children():
+		if child is Button and String(child.text).begins_with("Bohong"):
+			dialogue_rows += 1
+			bohong_btn = child
+		if child is Button and (String(child.text).begins_with("Rayu")
+				or String(child.text).begins_with("Ancam")):
+			dialogue_rows += 1
+	_check("sheet Bicara menampilkan tiga jawaban saat dituduh",
+		dialogue_rows == 3, str(dialogue_rows) + " baris jawaban")
+	var picked: Array = []
+	hud.game_action.connect(func(a: String) -> void: picked.append(a))
+	if bohong_btn != null:
+		bohong_btn.pressed.emit()
+	_check("pilih Bohong mengirim aksi dan sheet tertutup",
+		picked == ["bohong"] and not hud._sheet.visible, str(picked))
+	hud.set_dialogue_origin("")
+	hud._toggle_sheet("Lainnya")
+	var rows_after := 0
+	for child in hud._sheet_list.get_children():
+		if child is Button and String(child.text).begins_with("Bohong"):
+			rows_after += 1
+	_check("target tanpa tuduhan tidak ada baris jawaban",
+		rows_after == 0, str(rows_after))
+	hud._close_sheet()
 	# Sheet kategori membuka kata kerja, debug di luar zona joystick.
 	hud._toggle_sheet("Bangun")
 	_check("sheet Bangun terbuka", hud._sheet.visible

@@ -331,6 +331,10 @@ func _tick_sim(delta: float) -> void:
 	var near = _engine.nearest_person(me.pos, 4.2)
 	if not _shot_ctx:
 		_update_hud_context(me, near)
+		var accusation = _engine.dialogue.accusation_for(near,
+			me.person_id) if near != null else {}
+		_hud.set_dialogue_origin(String(accusation.get(
+			"origin_kind", "")))
 	var my_titles: Array[String] = []
 	for t in _sim.titles:
 		if int(t.get("person_id", -1)) == me.person_id:

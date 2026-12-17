@@ -428,3 +428,37 @@ hidup kasar. Total 25 person termasuk pemain.
 - Named limit tersisa: spawn bebas dan kuasa dewa penuh, NSFW,
   kesetaraan NPC penuh, festival dan politik faksi penuh,
   animasi prosedural, dialog satu baris. Status menunggu uji HP.
+
+## Fase 8, menjawab tuduhan (skema save v5)
+
+- Bicara tetap sapaan biasa. Saat lawan bicara punya ingatan
+  negatif soal Ambil oleh wajah ini, sheet Bicara menawarkan
+  Bohong, Rayu, Ancam dengan petunjuk aku lihat sendiri atau
+  aku dengar dari orang. Diam dan pergi selalu boleh.
+- Bohong: pembawa kabar ragu, ingatan dan sumber rumor tinggal
+  separuh. Saksi langsung mengingat kebohongan, hormat faksinya
+  turun, bukti pengambilan tidak melemah.
+- Rayu: satu pangan dari tas, warga lapar di atas 70 menerima
+  dan mengingat kebaikan terpisah, ditolak pangan tetap di tas.
+  Bukti pengambilan tetap ada.
+- Ancam: takut naik, sayang turun, ingatan -3 yang ikut perilaku
+  menjaga jarak. Tuduhan tetap hidup.
+- Jawaban 5 menit sekali, cooldown bersama 240 menit per lawan
+  bicara, batal tanpa biaya, membuka pilihan tidak memberi bonus
+  sapaan kedua. Pilihan terikat ID pembicara pendengar kejadian
+  dan dicek ulang saat tap. Respons pribadi tidak menyebar.
+- Sumber dan salinan ingatan membawa rumor_id, origin_kind, dan
+  jenis kejadian. Luruskan menyasar tepat satu sumber dan daftar
+  pendengarnya, tidak lagi melemahkan semua rumor sekaligus.
+  Sumber lama diberi ID menurut urutan tersimpan, ingatan lama
+  tanpa ID hanya klarifikasi lokal.
+- Uji: test_dialogue 44 PASS termasuk saksi lawan pembawa kabar,
+  dua sumber subjek sama, tas kosong, dua tap, target berpindah,
+  pendengar mati, migrasi v4 ke v5, Sim30 skenario ambil lalu
+  luruskan hari ke-14 tanpa sebar ulang dan kontrol seed
+  20261216 bersih. Sheet Bicara diuji buka pilih batal dan
+  target berubah di test_input.
+- Named limit tersisa: spawn bebas dan kuasa dewa penuh, NSFW,
+  kesetaraan NPC penuh, festival dan politik faksi penuh,
+  animasi prosedural, percakapan panjang di luar tuduhan Ambil.
+  Status menunggu uji HP.

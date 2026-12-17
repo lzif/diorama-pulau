@@ -11,7 +11,7 @@ const BACKUP_PATH = "user://diorama-pulau-save.bak.json"
 const TMP_PATH = "user://diorama-pulau-save.tmp.json"
 ## Catch-up maksimal satu hari game penuh, sesuai plan terkunci.
 const CATCHUP_CAP_MINUTES = 1440
-const CURRENT_SCHEMA = 4
+const CURRENT_SCHEMA = 5
 
 
 static func migrate(d: Dictionary) -> Dictionary:
@@ -20,6 +20,20 @@ static func migrate(d: Dictionary) -> Dictionary:
 		# Versi masa depan dikembalikan apa adanya. Pemanggil wajib
 		# berhenti aman, bukan menurunkannya jadi skema lama.
 		return d
+	if version < 5:
+		# v5: sumber rumor lama diberi ID menurut urutan tersimpan.
+		# Pasangan ingatan lama tidak ditebak, ingatan tanpa ID hanya
+		# bisa diluruskan lokal.
+		var rumors: Array = d.get("rumors", [])
+		var next_id = int(d.get("next_rumor_id", 1))
+		for rumor in rumors:
+			if rumor is Dictionary and not rumor.has("rumor_id"):
+				rumor["rumor_id"] = next_id
+				next_id += 1
+			elif rumor is Dictionary:
+				next_id = maxi(next_id, int(rumor["rumor_id"]) + 1)
+		d["rumors"] = rumors
+		d["next_rumor_id"] = next_id
 	if version < 4:
 		# v4: aktivitas, target, dan sisa rute warga. Save lama tidak
 		# punya field itu, person.from_dict memberi default posisi

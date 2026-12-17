@@ -6,7 +6,7 @@ const WorldData = preload("res://scripts/sim/world_data.gd")
 const SimEvent = preload("res://scripts/sim/sim_event.gd")
 const Geo = preload("res://scripts/geo.gd")
 
-const SCHEMA_VERSION = 4
+const SCHEMA_VERSION = 5
 const NAMES_A = ["Sari", "Bimo", "Ratri", "Danu", "Wulan", "Agus",
 	"Intan", "Rudi", "Maya", "Eko", "Laras", "Joko", "Nia", "Bambang",
 	"Dewi", "Tono"]
@@ -63,6 +63,10 @@ var catchup_mode: bool = false
 var player_sleeping: bool = false
 ## Rumor sederhana Fase 1b, distorsi penuh Fase 2.
 var rumors: Array = []
+## Fase 8: ID sumber rumor berikutnya. Sumber dan salinan ingatan
+## membawa rumor_id serta origin_kind langsung atau rumor, supaya
+## jawaban tuduhan dan Luruskan menyasar tepat satu kejadian.
+var next_rumor_id: int = 1
 ## Pompa uap per desa, kata kerja sandbox irisan pertama.
 var pump_by_village: Dictionary = {"A": false, "B": false}
 var next_building_id: int = 10000
@@ -244,10 +248,15 @@ func emit(kind: String, message: String, pid: int = -1,
 
 
 ## Catat ingatan ke seorang warga, dibatasi 8 terkuat.
+## origin_kind membedakan melihat sendiri dan dengar kabar.
+## event_kind mencatat jenis kejadian asal salinan rumor.
 func remember(person, kind: String, actor_id: int, strength: float,
-		text: String) -> void:
+		text: String, rumor_id: int = -1,
+		origin_kind: String = "langsung", event_kind: String = "") -> void:
 	person.memories.append({"kind": kind, "actor": actor_id,
-		"strength": strength, "day": day, "text": text})
+		"strength": strength, "day": day, "text": text,
+		"rumor_id": rumor_id, "origin_kind": origin_kind,
+		"event_kind": event_kind})
 	person.memories.sort_custom(func(a, b):
 		return absf(float(a["strength"])) > absf(float(b["strength"])))
 	while person.memories.size() > 8:
@@ -283,19 +292,23 @@ func witness(pos: Vector2, kind: String, actor_id: int,
 		action_cooldowns[key] = tick_count + 180
 	var village = "A" if pos.distance_to(Geo.VILLAGE_A) \
 		<= pos.distance_to(Geo.VILLAGE_B) else "B"
+	var rumor_id = next_rumor_id
+	next_rumor_id += 1
 	var count = 0
 	var heard_by: Array = []
 	for person in persons:
 		if person.person_id == actor_id or not person.alive:
 			continue
 		if person.pos.distance_to(pos) <= radius:
-			remember(person, kind, actor_id, strength, text)
+			remember(person, kind, actor_id, strength, text,
+				rumor_id, "langsung", kind)
 			heard_by.append(person.person_id)
 			count += 1
 	if count > 0 and absf(strength) >= 1.5:
 		# heard_by dan clarified_by membuat rumor tidak menyebar ulang
 		# ke warga yang ingatannya sudah decay atau sudah diluruskan.
-		rumors.append({"subject": actor_id, "text": text,
+		rumors.append({"rumor_id": rumor_id, "kind": kind,
+			"subject": actor_id, "text": text,
 			"strength": strength, "day": day, "village": village,
 			"heard_by": heard_by, "clarified_by": []})
 		while rumors.size() > 24:
@@ -400,6 +413,7 @@ func to_dict(saved_unix: int) -> Dictionary:
 		"workshop_by_village": workshop_by_village,
 		"height_deltas": world.height_deltas(),
 		"action_cooldowns": action_cooldowns, "rumors": rumors,
+		"next_rumor_id": next_rumor_id,
 		"pump_by_village": pump_by_village,
 		"next_building_id": next_building_id, "titles": titles, "next_person_id": next_person_id,
 		"deaths": deaths,
@@ -451,6 +465,10 @@ static func from_dict(d: Dictionary,
 				d["workshop_by_village"].get(v, true))
 	s.action_cooldowns = d.get("action_cooldowns", {})
 	s.rumors = d.get("rumors", [])
+	s.next_rumor_id = int(d.get("next_rumor_id", 1))
+	for rumor in s.rumors:
+		s.next_rumor_id = maxi(s.next_rumor_id,
+			int(rumor.get("rumor_id", 0)) + 1)
 	s.titles = d.get("titles", [])
 	s.next_person_id = int(d.get("next_person_id", 1000))
 	s.deaths = int(d.get("deaths", 0))

@@ -189,19 +189,23 @@ func _clarify_rumor(me, near) -> String:
 		return "%s sudah mendengar penjelasanmu hari ini." % near.display_name
 	var before = float(found["strength"])
 	found["strength"] = before * 0.35
-	# Warga yang sudah diluruskan tidak boleh kena sebar ulang rumor
-	# yang sama, dan sumber rumornya ikut mengecil.
-	for rumor in state.rumors:
-		if int(rumor.get("subject", -1)) == me.person_id:
-			var clarified: Array = rumor.get("clarified_by", [])
-			if near.person_id not in clarified:
-				clarified.append(near.person_id)
-			rumor["clarified_by"] = clarified
-			var heard: Array = rumor.get("heard_by", [])
-			if near.person_id not in heard:
-				heard.append(near.person_id)
-			rumor["heard_by"] = heard
-			rumor["strength"] = float(rumor.get("strength", 0.0)) * 0.7
+	# Tepat satu sumber yang diluruskan ikut mengecil, sumber lain
+	# tentang orang yang sama tidak disentuh. Ingatan lama tanpa
+	# rumor_id hanya klarifikasi lokal, pasangannya tidak ditebak.
+	var target_rumor_id = int(found.get("rumor_id", -1))
+	if target_rumor_id >= 0:
+		for rumor in state.rumors:
+			if int(rumor.get("rumor_id", -2)) == target_rumor_id:
+				var clarified: Array = rumor.get("clarified_by", [])
+				if near.person_id not in clarified:
+					clarified.append(near.person_id)
+				rumor["clarified_by"] = clarified
+				var heard: Array = rumor.get("heard_by", [])
+				if near.person_id not in heard:
+					heard.append(near.person_id)
+				rumor["heard_by"] = heard
+				rumor["strength"] = float(rumor.get("strength", 0.0)) * 0.7
+				break
 	state.add_reputation(near.faction, me.person_id, 0, 0.8, 0.4, 0)
 	return "Kamu meluruskan rumor ke %s, ceritanya mengecil." % near.display_name
 

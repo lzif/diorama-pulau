@@ -224,6 +224,11 @@ func _rumor_daily() -> void:
 				continue
 			var knows = false
 			for m in person.memories:
+				if int(m.get("rumor_id", -1)) >= 0 \
+						and int(m.get("rumor_id", -1)) \
+						== int(rumor.get("rumor_id", -2)):
+					knows = true
+					break
 				if int(m.get("actor", -1)) == subject and (
 						String(m.get("kind", "")) == "rumor"
 						or String(m.get("text", "")) == text):
@@ -235,7 +240,9 @@ func _rumor_daily() -> void:
 				else "Kata orang, " + text.substr(0, 1).to_lower() \
 					+ text.substr(1)
 			state.remember(person, "rumor", subject,
-				float(rumor.get("strength", 0.0)) * 0.8, distorted)
+				float(rumor.get("strength", 0.0)) * 0.8, distorted,
+				int(rumor.get("rumor_id", -1)), "rumor",
+				String(rumor.get("kind", "")))
 			var heard: Array = rumor.get("heard_by", [])
 			heard.append(person.person_id)
 			rumor["heard_by"] = heard

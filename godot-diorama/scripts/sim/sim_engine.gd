@@ -10,6 +10,7 @@ const SimDeath = preload("res://scripts/sim/sim_death.gd")
 const SimActions = preload("res://scripts/sim/sim_actions.gd")
 const SimSandbox = preload("res://scripts/sim/sim_sandbox.gd")
 const SimPowers = preload("res://scripts/sim/sim_powers.gd")
+const SimDialogue = preload("res://scripts/sim/sim_dialogue.gd")
 
 var state: RefCounted
 var nav = NavGrid.new()
@@ -19,6 +20,7 @@ var death: RefCounted
 var actions: RefCounted
 var sandbox: RefCounted
 var powers: RefCounted
+var dialogue: RefCounted
 
 
 func _init(state_v: RefCounted) -> void:
@@ -29,6 +31,7 @@ func _init(state_v: RefCounted) -> void:
 	actions = SimActions.new(self)
 	sandbox = SimSandbox.new(self)
 	powers = SimPowers.new(self)
+	dialogue = SimDialogue.new(self)
 
 
 ## Satu tick = 1 menit game. Hari game 720 tick di kecepatan main
@@ -325,6 +328,7 @@ const ACTION_MINUTES = {
 	"pukul": 2, "kuasa": 15, "bangun-pagar": 30, "bangun-peti": 30,
 	"bangun-pohon": 20, "hancurkan": 15, "pompa": 5,
 	"bangun-rumah": 120, "bangun-alat": 60, "luruskan": 10, "mengaku": 15, "tanah-naik": 45, "tanah-turun": 45,
+	"bohong": 5, "rayu": 5, "ancam": 5,
 	"bangun-gudang": 90, "ritual": 60, "bangun-mesin": 120, "bangun-tambang": 120,
 	"uap": 5, "buru": 45, "sembah": 30, "beri-makhluk": 15, "sembuh": 30, "ramal": 20, "bangun-menara": 90, "bangun-tembok": 45,
 }
@@ -372,8 +376,21 @@ func do_action(action: String) -> String:
 			var mem = state.strongest_memory(near, me.person_id)
 			if not mem.is_empty():
 				extra += " Dia ingat: " + String(mem["text"])
+			var accusation = dialogue.accusation_for(near, me.person_id)
+			if not accusation.is_empty():
+				extra += " Dia menuduhmu mengambil barang, %s. Jawab lewat Lainnya." % (
+					"aku lihat sendiri"
+					if String(accusation["origin_kind"]) == "langsung"
+					else "aku dengar dari orang")
 			msg = "%s (%s) lagi %s, sekarang %s.%s" % [
 				near.display_name, near.job, near.activity, mood, extra]
+		"bohong", "rayu", "ancam":
+			msg = dialogue.answer(action, me, near)
+			if msg.begins_with("Dekati") \
+					or msg.begins_with("Tidak ada tuduhan") \
+					or msg.begins_with("Tasmu kosong") \
+					or msg.contains("baru saja mendengar"):
+				return msg
 		"beri-makanan", "ambil-makanan", "beri-kayu", "ambil-kayu":
 			msg = actions._give_take(action, me, near)
 			if msg.begins_with("Dekati") or msg.contains("tidak membawa") \

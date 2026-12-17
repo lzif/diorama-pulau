@@ -11,6 +11,8 @@ signal time_preset(name: String)
 signal game_action(action: String)
 signal debug_action(action: String)
 
+const DialogueSheet = preload("res://scripts/dialogue_sheet.gd")
+
 var joystick_vector := Vector2.ZERO
 
 const JOY_RADIUS := 62.0
@@ -39,6 +41,9 @@ const VERBS := {
 	"luruskan": ["Luruskan Rumor", "Bantah cerita tentangmu", "10 mnt", false],
 	"mengaku": ["Mengaku Identitas", "Klaim wajah lamamu", "15 mnt", false],
 	"pukul": ["Pukul", "Saksi akan mengingat", "2 mnt", true],
+	"bohong": ["Bohong", "Sangkal tuduhan pengambilan", "5 mnt", false],
+	"rayu": ["Rayu", "Tawarkan 1 pangan dari tasmu", "1 pangan", false],
+	"ancam": ["Ancam", "Dia takut dan menjaga jarak", "5 mnt", true],
 	"makan": ["Makan", "Isi perut dari tas", "1 pangan", false],
 	"tidur": ["Tidur", "Istirahat sampai pagi", "semalam", false],
 	"kuasa": ["Ubah Cuaca", "Kuasa kecil, badan ikut kena", "15 mnt", true],
@@ -107,6 +112,9 @@ static func all_reachable_actions() -> Array:
 		for a in cat:
 			if not out.has(a):
 				out.append(a)
+	for a in DialogueSheet.ACTIONS:
+		if not out.has(a):
+			out.append(a)
 	return out
 
 static func joystick_vector_from(origin: Vector2, pos: Vector2) -> Vector2:
@@ -161,6 +169,9 @@ var _debug_panel: PanelContainer
 var _debug_text: Label
 var _debug_btn: Button
 var _cat_btns: Dictionary = {}
+## Asal tuduhan lawan bicara saat ini: langsung, rumor, atau kosong.
+## Diisi main tiap tick, baris jawaban hanya muncul saat ada tuduhan.
+var _dialogue_origin := ""
 
 func _card_style(radius: int = 26) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -460,11 +471,23 @@ func _toggle_sheet(which: String) -> void:
 	_sheet.visible = true
 	_sheet_title.text = _context_label if which == "Lainnya" else which
 	for child in _sheet_list.get_children():
+		_sheet_list.remove_child(child)
 		child.queue_free()
 	var actions: Array = CONTEXTS[_context_kind][2] if which == "Lainnya" \
 		else CATEGORIES[which]
+	if which == "Lainnya" and _context_kind == "warga":
+		for row in DialogueSheet.rows_for(_dialogue_origin):
+			_sheet_list.add_child(_dialogue_row(row))
 	for action in actions:
 		_sheet_list.add_child(_verb_row(String(action)))
+
+func _dialogue_row(row: Dictionary) -> Button:
+	var b := _verb_row(String(row["action"]))
+	b.text = "%s\n%s" % [row["label"], row["desc"]]
+	b.add_theme_color_override("font_color",
+		DANGER if bool(row["danger"]) else TEAL_LIGHT)
+	return b
+
 
 func _verb_row(action: String) -> Button:
 	var info: Array = VERBS[action]
@@ -768,6 +791,17 @@ func set_player(name_text: String, title_text: String, hunger: float,
 
 func set_clock(text: String) -> void:
 	_clock_label.text = text
+
+## Target tuduhan berubah: sheet Lainnya yang terbuka dibangun
+## ulang supaya jawaban tidak menempel ke warga yang salah.
+func set_dialogue_origin(origin: String) -> void:
+	if origin == _dialogue_origin:
+		return
+	_dialogue_origin = origin
+	if _sheet_open == "Lainnya":
+		_sheet_open = ""
+		_toggle_sheet("Lainnya")
+
 
 func set_context_kind(kind: String, label_text: String) -> void:
 	if kind == _context_kind and label_text == _context_label:
