@@ -14,6 +14,7 @@ const SimDialogue = preload("res://scripts/sim/sim_dialogue.gd")
 const SimFestival = preload("res://scripts/sim/sim_festival.gd")
 const SimApprentice = preload("res://scripts/sim/sim_apprentice.gd")
 const SimFollowers = preload("res://scripts/sim/sim_followers.gd")
+const SimResolve = preload("res://scripts/sim/sim_resolve.gd")
 
 var state: RefCounted
 var nav = NavGrid.new()
@@ -27,6 +28,7 @@ var dialogue: RefCounted
 var festival: RefCounted
 var apprentice: RefCounted
 var followers: RefCounted
+var resolver: RefCounted
 ## Hasil aksi terakhir terstruktur untuk HUD dan efek dunia:
 ## ok, text, at (koordinat penerima atau lokasi), float_text.
 var last_result: Dictionary = {}
@@ -44,6 +46,7 @@ func _init(state_v: RefCounted) -> void:
 	festival = SimFestival.new(self)
 	apprentice = SimApprentice.new(self)
 	followers = SimFollowers.new(self)
+	resolver = SimResolve.new(self)
 
 
 ## Satu tick = 1 menit game. Hari game 720 tick di kecepatan main
@@ -398,93 +401,86 @@ func _snapshot(me, near) -> Dictionary:
 		"hunger": me.hunger, "fatigue": me.fatigue,
 		"near_health": near.health if near != null else -1.0,
 		"near_food": near.food if near != null else -1,
+		"near_wood": near.wood if near != null else -1,
 		"near_name": near.display_name if near != null else "",
-		"near_pos": near.pos if near != null else me.pos}
+		"near_pos": near.pos if near != null else me.pos,
+		"pos": me.pos}
 
 
-## Bungkus hasil aksi: penerima, lokasi, dan perubahan angka
-## terbaca HUD tanpa menebak dari teks pesan.
-func _finish(action: String, me, near, msg: String,
-		before: Dictionary = {}) -> String:
-	var ok = msg != ""
-	for prefix in FAIL_PREFIXES:
-		if msg.begins_with(prefix):
-			ok = false
+## Bungkus hasil aksi terstruktur: ok, alasan gagal, biaya,
+## sasaran, lokasi saat aksi dimulai, dan angka perubahan
+## penerima. Gagal selalu nol efek, nol waktu, nol onboarding
+## karena resolver menolak sebelum modul efek dipanggil.
+func _finish(resolved: Dictionary, me, ok: bool, msg: String,
+		before: Dictionary, after: Dictionary) -> String:
+	var action = String(resolved["action"])
+	var near = resolved.get("person", null)
 	var parts: Array[String] = []
-	if not before.is_empty() and ok:
-		var dfood = me.food - int(before["food"])
-		var dwood = me.wood - int(before["wood"])
+	if ok:
+		var dfood = int(after["food"]) - int(before["food"])
+		var dwood = int(after["wood"]) - int(before["wood"])
 		if dfood != 0:
 			parts.append("%+d pangan" % dfood)
 		if dwood != 0:
 			parts.append("%+d kayu" % dwood)
-		var dhunger = int(round(me.hunger - float(before["hunger"])))
+		var dhunger = int(round(float(after["hunger"])
+			- float(before["hunger"])))
 		if action == "makan" and dhunger != 0:
 			parts.append("lapar %+d" % dhunger)
-		var dhealth = int(round(me.health - float(before["health"])))
-		if dhealth != 0 and action in ["sembuh", "minta-rawat", "kuasa", "buru"]:
+		var dhealth = int(round(float(after["health"])
+			- float(before["health"])))
+		if dhealth != 0 and action in ["sembuh", "minta-rawat",
+				"kuasa", "buru", "tidur"]:
 			parts.append("badanmu %+d" % dhealth)
 		if near != null and float(before["near_health"]) >= 0.0:
-			var dn = int(round(near.health - float(before["near_health"])))
+			var dn = int(round(float(after["near_health"])
+				- float(before["near_health"])))
 			if dn != 0:
 				parts.append("%s badan %+d" % [near.display_name, dn])
-	var at = me.pos
-	if near != null and action in PERSON_ACTIONS:
-		at = near.pos
-	elif action in ["beri-makhluk", "sembah", "buru"]:
-		at = creature_pos()
-	last_result = {"ok": ok, "text": msg, "at": at, "action": action,
+	last_result = {"ok": ok, "text": msg, "action": action,
+		"reason": "" if ok else String(resolved["reason"]),
+		"cost": String(resolved["cost_text"]),
+		"cost_text": String(resolved["cost_text"]),
+		"cost_minutes": int(resolved["cost_minutes"]),
+		"cost_resources": resolved["cost_resources"],
+		"at": resolved["at"], "from": before["pos"],
+		"to": resolved["at"],
 		"float_text": " · ".join(parts),
-		"person_id": near.person_id if near != null else -1}
+		"person_id": int(resolved["person_id"]),
+		"building_id": int(resolved["building_id"]),
+		"village": String(resolved["village"])}
 	return msg
 
-const PERSON_ACTIONS = ["bicara", "bohong", "rayu", "ancam",
-	"minta-rawat", "ajak-ikut", "minta-bekal", "titip-penerus",
-	"beri-makanan", "ambil-makanan", "beri-kayu", "ambil-kayu",
-	"pukul", "luruskan", "mengaku", "uap", "sembuh"]
-const BUILDING_ACTIONS = ["ritual", "ramal", "tidur", "pompa",
-	"hancurkan", "bantu"]
-const FAIL_PREFIXES = ["Batal", "Dekati", "Tidak ada", "Butuh",
-	"Cari rumah", "Tasmu kosong", "Kamu kosong", "Terlalu",
-	"Tanah di depanmu", "Makhluk terlalu", "Makhluk kuno sudah",
-	"Batu bara", "Bengkel kehabisan", "Langit baru", "Badanmu terlalu",
-	"Tidak ada pesta", "Kamu sudah memilih", "Lumbung desa"]
 
-
-## Kata kerja pemain. Sasaran terkunci ID sejak konteks tampil:
-## orang lewat tidak mengambil alih, sasaran yang pergi atau
-## berubah membatalkan aksi tanpa biaya dan tanpa waktu maju.
+## Kata kerja pemain satu pintu. Resolver yang sama dengan
+## preview memvalidasi jenis lock, jarak, biaya, dan cooldown.
+## ID yang masuk adalah sasaran eksplisit dari baris preview
+## atau pemanggil API: jenis salah, sasaran pergi, atau tempat
+## hancur batal nol biaya dan tidak diganti sasaran sebelah.
 func do_action(action: String, target_person_id: int = -1,
 		target_building_id: int = -1,
-		facing: Vector2 = Vector2(0, 1)) -> String:
+		facing: Vector2 = Vector2(0, 1),
+		target_key: String = "") -> String:
 	var me = state.player()
 	if me == null:
+		last_result = {"ok": false, "text": "", "action": action,
+			"reason": "Tidak ada badan pemain.", "cost": "",
+			"cost_text": "", "cost_minutes": 0, "cost_resources": {},
+			"at": Vector2.ZERO, "from": Vector2.ZERO,
+			"to": Vector2.ZERO, "float_text": "",
+			"person_id": -1, "building_id": -1, "village": ""}
 		return ""
-	if not me.alive:
-		return "Badanmu tumbang. Pakai debug untuk bangunkan."
-	var near = nearest_person(me.pos, 4.2)
-	var locked_building = null
-	if target_person_id > 0 and action in PERSON_ACTIONS:
-		var locked = state.person_by_id(target_person_id)
-		if locked == null or not locked.alive \
-				or locked.person_id == me.person_id \
-				or me.pos.distance_to(locked.pos) > 5.2:
-			return _finish(action, me, null,
-				"Batal: sasaranmu sudah pergi atau berubah. Tidak ada biaya.")
-		near = locked
-	if target_building_id > 0 and action in BUILDING_ACTIONS:
-		locked_building = state.building_by_id(target_building_id)
-		if locked_building == null or locked_building.condition <= 0.0 \
-				or me.pos.distance_to(locked_building.pos) \
-				- locked_building.radius > 9.0:
-			return _finish(action, me, near,
-				"Batal: tempat sasaran sudah berubah. Tidak ada biaya.")
+	var resolved = resolver.resolve(action, target_person_id,
+		target_building_id, facing, true, target_key)
+	var near = resolved.get("person", null)
+	var building = resolved.get("building", null)
 	var before = _snapshot(me, near)
+	if not bool(resolved["ok"]):
+		return _finish(resolved, me, false,
+			String(resolved["reason"]), before, before)
 	var msg = ""
 	match action:
 		"bicara":
-			if near == null:
-				return _finish(action, me, near, "Tidak ada warga cukup dekat untuk diajak bicara.", before)
 			var mood = "lapar" if near.hunger > 70.0 else \
 				"lelah" if near.fatigue > 70.0 else "baik-baik saja"
 			var extra = ""
@@ -520,75 +516,28 @@ func do_action(action: String, target_person_id: int = -1,
 				near.display_name, near.job, near.activity, mood, extra]
 		"bohong", "rayu", "ancam":
 			msg = dialogue.answer(action, me, near)
-			if msg.begins_with("Dekati") \
-					or msg.begins_with("Tidak ada tuduhan") \
-					or msg.begins_with("Tasmu kosong") \
-					or msg.contains("baru saja mendengar"):
-				return _finish(action, me, near, msg, before)
 		"urunan-pesta", "ambil-jatah", "abaikan-pesta":
-			msg = festival.choose(action, me)
-			if msg.begins_with("Tidak ada pesta") \
-					or msg.begins_with("Kamu sudah memilih") \
-					or msg.begins_with("Tasmu kosong") \
-					or msg.begins_with("Lumbung desa"):
-				return _finish(action, me, near, msg, before)
+			msg = festival.choose(action, me, String(resolved["village"]))
 		"minta-rawat":
 			msg = apprentice.request_heal(me, near)
-			if msg.begins_with("Dekati") \
-					or msg.contains("belum belajar") \
-					or msg.contains("terlalu lelah") \
-					or msg.contains("terlalu lemah") \
-					or msg.contains("baru bekerja") \
-					or msg.contains("sudah merawat hari ini") \
-					or msg.contains("cukup sehat") \
-					or msg.contains("baru dirawat"):
-				return _finish(action, me, near, msg, before)
 		"ajak-ikut":
 			msg = followers.invite(me, near)
-			if msg.begins_with("Dekati") or msg.contains("sudah mengikuti") \
-					or msg.contains("sudah mengikutimu") \
-					or msg.contains("belum cukup setia") \
-					or msg.contains("menolak ikut") \
-					or msg.contains("belum punya ingatan") \
-					or msg.contains("sudah tiga orang"):
-				return _finish(action, me, near, msg, before)
 		"minta-bekal":
 			msg = followers.request_aid(me, near)
-			if msg.begins_with("Dekati") or msg.contains("bukan pengikutmu") \
-					or msg.contains("belum cukup lapar") \
-					or msg.contains("sudah memberimu") \
-					or msg.contains("cuma punya bekal") \
-					or msg.contains("menolak"):
-				return _finish(action, me, near, msg, before)
 		"titip-penerus":
 			msg = followers.designate_heir(me, near)
-			if msg.begins_with("Dekati") \
-					or msg.contains("bukan pengikutmu"):
-				return _finish(action, me, near, msg, before)
 		"beri-makanan", "ambil-makanan", "beri-kayu", "ambil-kayu":
 			msg = actions._give_take(action, me, near)
-			if msg.begins_with("Dekati") or msg.contains("tidak membawa") \
-					or msg.contains("kamu kosong") or msg.contains("baru saja"):
-				return _finish(action, me, near, msg, before)
 		"bantu":
-			msg = actions._help_work(me, near, locked_building)
-			if msg.begins_with("Dekati") or msg.contains("terlalu lelah") \
-					or msg.contains("sudah cukup dibantu") \
-					or msg.begins_with("Bengkel kehabisan"):
-				return _finish(action, me, near, msg, before)
+			msg = actions._help_work(me, near, building)
 		"makan":
-			if me.food <= 0:
-				return _finish(action, me, near, "Tidak ada makanan. Bantu kerja atau minta ke warga.", before)
 			me.food -= 1
 			me.hunger = clampf(me.hunger - 55.0, 0.0, 100.0)
 			msg = "Kamu makan. Perut jauh lebih tenang."
 		"tidur":
-			return _finish(action, me, near, actions._sleep(me, locked_building), before)
+			msg = actions._sleep(me, building)
 		"pukul":
-			if near == null:
-				return _finish(action, me, near, "Tidak ada orang cukup dekat.", before)
-			if _cooldown_blocked(action, str(near.person_id), 10):
-				return _finish(action, me, near, "%s baru saja kena pukul, warga menahanmu." % near.display_name, before)
+			_cooldown_blocked(action, str(near.person_id), 10)
 			near.health = clampf(near.health - 12.0, 20.0, 100.0)
 			near.fatigue = clampf(near.fatigue + 8.0, 0.0, 100.0)
 			near.pos += (near.pos - me.pos).normalized() * 1.2
@@ -598,61 +547,36 @@ func do_action(action: String, target_person_id: int = -1,
 			state.witness(me.pos, "pukul", me.person_id, -4.0,
 				"Pendatang memukul %s." % near.display_name)
 			state.emit("hit", "Kamu memukul %s di depan warga." % near.display_name,
-				near.person_id, near.pos)
+				near.person_id, before["near_pos"])
 			msg = "Kamu memukul %s. Warga yang melihat mengingat wajahmu." % near.display_name
 		"bangun-pagar", "bangun-peti", "bangun-pohon", "bangun-rumah", "bangun-alat", "bangun-gudang", "bangun-menara", "bangun-tembok", "bangun-mesin", "bangun-tambang":
 			msg = sandbox._build_structure(action, me, facing)
-			if msg.begins_with("Butuh") or msg.begins_with("Terlalu") \
-					or msg.begins_with("Tanah"):
-				return _finish(action, me, near, msg, before)
 		"hancurkan":
-			msg = sandbox._destroy_structure(me, locked_building)
-			if msg.begins_with("Tidak ada"):
-				return _finish(action, me, near, msg, before)
+			msg = sandbox._destroy_structure(me, building)
 		"buru", "sembah", "beri-makhluk":
 			msg = powers._creature_action(action, me)
-			if msg.begins_with("Makhluk terlalu jauh") \
-					or msg.begins_with("Butuh") \
-					or msg.begins_with("Baru saja") \
-					or msg.begins_with("Makhluk kuno sudah mati"):
-				return _finish(action, me, near, msg, before)
 		"uap":
 			msg = powers._steam_weapon(me, near)
-			if msg.begins_with("Dekati") or msg.begins_with("Batu bara"):
-				return _finish(action, me, near, msg, before)
 		"ritual", "sembuh", "ramal":
-			msg = powers._magic_action(action, me, near, locked_building)
-			if msg.begins_with("Dekati") or msg.begins_with("Butuh") \
-					or msg.begins_with("Sudah diramal") \
-					or msg.begins_with("Tidak ada yang sakit") \
-					or msg.contains("baru dirawat"):
-				return _finish(action, me, near, msg, before)
+			msg = powers._magic_action(action, me, near, building)
 		"tanah-naik", "tanah-turun":
-			msg = sandbox._mutate_terrain(action, me)
-			if msg.begins_with("Terlalu"):
-				return _finish(action, me, near, msg, before)
+			msg = sandbox._mutate_terrain(action, me, facing)
 		"mengaku":
 			msg = actions._claim_identity(me, near)
-			if msg.begins_with("Dekati"):
-				return _finish(action, me, near, msg, before)
 		"luruskan":
 			msg = actions._clarify_rumor(me, near)
-			if msg.begins_with("Dekati") or msg.begins_with("Tidak ada rumor"):
-				return _finish(action, me, near, msg, before)
 		"pompa":
-			msg = sandbox._toggle_pump(me, locked_building)
-			if msg.begins_with("Dekati"):
-				return _finish(action, me, near, msg, before)
+			msg = sandbox._toggle_pump(me, building)
 		"kuasa":
-			if me.fatigue >= 95.0:
-				return _finish(action, me, near, "Badanmu terlalu lelah untuk memanggil kuasa.", before)
-			if _cooldown_blocked(action, "langit", 180):
-				return _finish(action, me, near, "Langit baru saja menjawab, tunggu beberapa jam.", before)
+			_cooldown_blocked(action, "langit", 180)
 			msg = powers._weather_power(me)
-		_:
-			return ""
-	_advance(int(ACTION_MINUTES.get(action, 0)))
-	return _finish(action, me, near, msg, before)
+	# Angka penerima diambil sebelum waktu maju, supaya tick
+	# kebutuhan dan gerak warga tidak mengotori hasil aksi.
+	# Tidur sudah memajukan waktu di dalam _sleep.
+	var after = _snapshot(me, near)
+	if action != "tidur":
+		_advance(int(resolved["cost_minutes"]))
+	return _finish(resolved, me, true, msg, before, after)
 
 
 ## Posisi sim makhluk, sama dengan jadwal visual: orbit sehari,

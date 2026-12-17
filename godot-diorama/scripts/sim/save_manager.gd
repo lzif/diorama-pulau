@@ -244,7 +244,7 @@ static func _semantically_valid(d: Dictionary) -> bool:
 			"tension_started_day", "tension_help",
 			"tension_exploit", "creature_last_day", "tick_count",
 			"saved_unix", "field_food", "player_x", "player_z",
-			"onboarding_stage"],
+			"onboarding_stage", "greeter_person_id"],
 			["tension_village", "tension_resolution"],
 			["workshop_running", "tension_food", "creature_alive",
 			"migrated_from_v1"]):
@@ -267,7 +267,8 @@ static func _semantically_valid(d: Dictionary) -> bool:
 			"height_deltas"]:
 		if not _num_dict_ok(d, key):
 			return false
-	for key in ["workshop_by_village", "pump_by_village"]:
+	for key in ["workshop_by_village", "pump_by_village",
+			"onboarding_done"]:
 		if not _bool_dict_ok(d, key):
 			return false
 	# Named limit: nilai relations tidak dibaca kode mana pun,

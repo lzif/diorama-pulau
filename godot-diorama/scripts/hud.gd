@@ -1,13 +1,9 @@
 extends CanvasLayer
-## HUD kontekstual port demo demo-ui-kontekstual-diorama-pulau.
-## Layar bersih: status ringkas kiri atas, jam tengah atas,
-## Kronik/Gelar kanan atas, joystick floating kiri bawah, kluster
-## aksi kanan bawah. Satu tombol aksi utama berubah per konteks,
-## sheet Lainnya dan kategori Bangun/Kuasa/Dunia menampung semua
-## kata kerja. Tidak ada grid tombol permanen.
+## HUD kontekstual: status ringkas, jam, joystick, kluster aksi,
+## sheet Lainnya dan kategori. Tanpa grid tombol permanen.
 signal camera_preset(mode: String)
 signal time_preset(name: String)
-signal game_action(action: String)
+signal game_action(action: String, person_id: int, building_id: int, village: String)
 signal debug_action(action: String)
 signal sheet_changed(which: String)
 signal guide_dismissed
@@ -26,99 +22,12 @@ const TEAL_LIGHT := Color(0.561, 0.910, 0.847)
 const CARD_BG := Color(0.145, 0.114, 0.086, 0.92)
 const CARD_BORDER := Color(0.788, 0.639, 0.361, 0.55)
 const DANGER := Color(1.0, 0.702, 0.639)
-const VERBS := {
-	"bicara": ["Bicara", "Sapa dan dengar kabarnya", "5 mnt", false],
-	"beri-makanan": ["Beri Pangan", "Kasih 1 pangan dari tasmu", "1 pangan", false],
-	"ambil-makanan": ["Ambil Pangan", "Minta atau ambil pangan", "3 mnt", false],
-	"beri-kayu": ["Beri Kayu", "Kasih 1 kayu dari tasmu", "1 kayu", false],
-	"ambil-kayu": ["Ambil Kayu", "Minta atau ambil kayu", "3 mnt", false],
-	"bantu": ["Bantu Kerja", "Ikut kerja di tempat ini", "45 mnt", false],
-	"luruskan": ["Luruskan Rumor", "Bantah cerita tentangmu", "10 mnt", false],
-	"mengaku": ["Mengaku Identitas", "Klaim wajah lamamu", "15 mnt", false],
-	"pukul": ["Pukul", "Saksi akan mengingat", "2 mnt", true],
-	"bohong": ["Bohong", "Sangkal tuduhan pengambilan", "5 mnt", false],
-	"rayu": ["Rayu", "Tawarkan 1 pangan dari tasmu", "1 pangan", false],
-	"ancam": ["Ancam", "Dia takut dan menjaga jarak", "5 mnt", true],
-	"urunan-pesta": ["Urunan Pesta", "Kasih 1 pangan ke lumbung pesta", "1 pangan", false],
-	"ambil-jatah": ["Ambil Jatah Dulu", "Ambil 1 pangan dari lumbung pesta", "5 mnt", true],
-	"abaikan-pesta": ["Abaikan Pesta", "Biarkan warga memutuskan", "gratis", false],
-	"minta-rawat": ["Minta Dirawat", "Dia sudah belajar Sembuh", "30 mnt", false],
-	"ajak-ikut": ["Ajak Ikut", "Minta dia jadi pengikutmu", "5 mnt", false],
-	"minta-bekal": ["Minta Bekal", "Seporsi dari pengikutmu", "5 mnt", false],
-	"titip-penerus": ["Titip Penerus", "Dia memimpin pengikutmu nanti", "10 mnt", false],
-	"makan": ["Makan", "Isi perut dari tas", "1 pangan", false],
-	"tidur": ["Tidur", "Jam bangun dan bayaran di tombol utama", "lihat preview", false],
-	"kuasa": ["Ubah Cuaca", "Kuasa kecil, badan ikut kena", "15 mnt", true],
-	"ritual": ["Ritual", "Sesaji buat kuil, hasil tidak pasti", "1 pangan · 60 mnt", false],
-	"sembuh": ["Rawat Warga Sakit", "Kamu penyembuh: badanmu -3, pasien pulih 25", "30 mnt", false],
-	"ramal": ["Ramal", "Tanya tanda musim", "20 mnt", false],
-	"uap": ["Senjata Uap", "Tembak uap bertekanan", "5 mnt", true],
-	"sembah": ["Sembah Makhluk", "Berlutut di hadapannya", "30 mnt", false],
-	"beri-makhluk": ["Beri Makan Makhluk", "Kasih pangan ke makhluk", "2 pangan · 15 mnt", false],
-	"buru": ["Buru", "Berburu makhluk kuno", "45 mnt", true],
-	"pompa": ["Pompa", "Nyalakan atau matikan pompa", "5 mnt", false],
-	"hancurkan": ["Hancurkan", "Robohkan struktur terdekat", "15 mnt", true],
-	"tanah-naik": ["Tanah Naik", "Angkat tanah di kakimu", "45 mnt", false],
-	"tanah-turun": ["Tanah Turun", "Turunkan tanah di kakimu", "45 mnt", false],
-	"bangun-pagar": ["Bangun Pagar", "Pagar kayu sederhana", "2 kayu · 30 mnt", false],
-	"bangun-peti": ["Pasang Peti", "Peti penyimpanan", "2 kayu · 30 mnt", false],
-	"bangun-pohon": ["Tanam Pohon", "Bibit pohon baru", "1 kayu · 20 mnt", false],
-	"bangun-rumah": ["Bangun Rumah", "Rumahmu sendiri", "12 kayu · 120 mnt", false],
-	"bangun-alat": ["Buat Alat", "Alat kerja bengkel", "6 kayu · 60 mnt", false],
-	"bangun-gudang": ["Bangun Gudang", "Simpan hasil desa", "10 kayu · 90 mnt", false],
-	"bangun-menara": ["Bangun Menara", "Menara pandang", "10 kayu · 90 mnt", false],
-	"bangun-tembok": ["Bangun Tembok", "Tembok batu", "2 kayu · 45 mnt", false],
-	"bangun-mesin": ["Bangun Mesin", "Mesin uap produksi", "14 kayu · 120 mnt", false],
-	"bangun-tambang": ["Buka Tambang", "Gali batu bara", "14 kayu · 120 mnt", false],
-}
-const CONTEXTS := {
-	"warga": ["bicara", "Bicara",
-		["bantu", "makan", "beri-makanan", "ambil-makanan",
-		"beri-kayu", "ambil-kayu", "luruskan", "mengaku", "pukul"]],
-	"kuil": ["ritual", "Ritual",
-		["sembuh", "ramal", "bantu", "tidur"]],
-	"bengkel": ["bantu", "Kerja Uap",
-		["uap", "pompa", "bangun-alat", "bangun-mesin"]],
-	"makhluk": ["beri-makhluk", "Beri Makan",
-		["sembah", "buru"]],
-	"rumah": ["tidur", "Tidur",
-		["makan", "bantu", "hancurkan"]],
-	"kerja": ["bantu", "Bantu Kerja",
-		["makan", "pompa", "hancurkan"]],
-	"lahan": ["bangun-pohon", "Tanam Pohon",
-		["bangun-pagar", "bangun-peti", "tanah-naik", "tanah-turun", "tidur"]],
-}
-const CATEGORIES := {
-	"Bangun": ["bangun-pagar", "bangun-peti", "bangun-pohon", "bangun-rumah",
-		"bangun-alat", "bangun-gudang", "bangun-menara", "bangun-tembok",
-		"bangun-mesin", "bangun-tambang", "pompa", "hancurkan"],
-	"Kuasa": ["kuasa", "ritual", "sembuh", "ramal", "sembah",
-		"beri-makhluk", "buru", "uap"],
-	"Dunia": ["makan", "tidur", "bicara", "beri-makanan", "ambil-makanan",
-		"beri-kayu", "ambil-kayu", "bantu", "pukul", "luruskan", "mengaku",
-		"tanah-naik", "tanah-turun"],
-}
+const HudData = preload("res://scripts/hud_data.gd")
+const VERBS = HudData.VERBS
+const CONTEXTS = HudData.CONTEXTS
+const CATEGORIES = HudData.CATEGORIES
 static func all_reachable_actions() -> Array:
-	var out: Array = []
-	for ctx in CONTEXTS.values():
-		if not out.has(ctx[0]):
-			out.append(ctx[0])
-		for a in ctx[2]:
-			if not out.has(a):
-				out.append(a)
-	for cat in CATEGORIES.values():
-		for a in cat:
-			if not out.has(a):
-				out.append(a)
-	for a in ["urunan-pesta", "ambil-jatah", "abaikan-pesta",
-			"minta-rawat", "ajak-ikut", "minta-bekal",
-			"titip-penerus"]:
-		if not out.has(a):
-			out.append(a)
-	for a in DialogueSheet.ACTIONS:
-		if not out.has(a):
-			out.append(a)
-	return out
+	return HudData.all_reachable_actions()
 static func joystick_vector_from(origin: Vector2, pos: Vector2) -> Vector2:
 	var offset := pos - origin
 	if offset.length() > JOY_RADIUS:
@@ -143,10 +52,13 @@ var _context_kind := "lahan"
 var _context_label := "Lahan Kosong"
 var _primary_btn: Button
 var _near_label: Label
+var _near_pill: PanelContainer
 var _sheet: PanelContainer
 var _sheet_title: Label
 var _sheet_list: VBoxContainer
+var _sheet_scroll: ScrollContainer
 var _sheet_open := ""
+var _sheet_signature := ""
 var _panel: PanelContainer
 var _panel_title: Label
 var _panel_body: Label
@@ -158,29 +70,28 @@ var _title_label: Label
 var _bars: Dictionary = {}
 var _bar_vals: Dictionary = {}
 var _inv_labels: Dictionary = {}
+var _inv_captions: Dictionary = {}
 var _clock_label: Label
 var _clock_pill: PanelContainer
 var _status_card: PanelContainer
 var _top_row: HBoxContainer
+var _cluster: VBoxContainer
 var _toast: Label
+var _toast_bg: Panel
+var _toast_queue: Array = []
 var _toast_until := 0.0
 var _fps: Label
 var _debug_panel: PanelContainer
 var _debug_text: Label
 var _debug_btn: Button
-var _cat_btns: Dictionary = {}
 var _dialogue_origin := ""
 var _festival_active := false
 var _healer_near := false
 var _follower_state := ""
 var _previews: Dictionary = {}
 var _primary_override := ""
-var _cluster: VBoxContainer
-var _toast_queue: Array[String] = []
-var _toast_bg: Panel
 var _guide: PanelContainer
 var _guide_label: Label
-var _inv_captions: Dictionary = {}
 func _card_style(radius: int = 26) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = CARD_BG
@@ -243,6 +154,7 @@ func _ready() -> void:
 	_toast_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_bg.visible = false
 	_toast_bg.name = "ToastBg"
+	_toast_bg.z_index = 60
 	add_child(_toast_bg)
 	_toast = _label("", 23)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -250,6 +162,7 @@ func _ready() -> void:
 	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_toast.visible = false
+	_toast.z_index = 61
 	add_child(_toast)
 	_build_guide()
 	_fps = _label("", 18, GOLD_DIM)
@@ -258,6 +171,14 @@ func _ready() -> void:
 	get_tree().root.size_changed.connect(_on_viewport_resized)
 	_on_viewport_resized()
 	_apply_context()
+	_layout_debug.call_deferred()
+func _layout_debug() -> void:
+	if _debug_btn == null or _status_card == null:
+		return
+	var top = maxf(228.0 + _safe.y,
+		_status_card.get_global_rect().end.y + 10.0)
+	_debug_btn.offset_top = top
+	_debug_btn.offset_bottom = top + 48.0
 func _build_guide() -> void:
 	_guide = PanelContainer.new()
 	_guide.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -289,16 +210,30 @@ func set_guide(text: String) -> void:
 		return
 	_guide_label.text = text
 	_guide.visible = text != ""
-func set_message(text: String) -> void:
+## Antrian pesan berprioritas: hasil aksi lokal dan luka
+## prioritas 2 tidak pernah dibuang demi event dunia. Yang
+## dibuang saat penuh adalah pesan prioritas terendah tertua.
+func set_message(text: String, priority: int = 0) -> void:
 	if text == "" or _toast == null:
 		return
 	if _toast.visible and _toast.text == text:
 		return
-	if not _toast_queue.is_empty() and _toast_queue[-1] == text:
-		return
-	_toast_queue.append(text)
-	while _toast_queue.size() > 6:
-		_toast_queue.pop_front()
+	for entry in _toast_queue:
+		if String(entry["text"]) == text:
+			entry["priority"] = maxi(int(entry["priority"]), priority)
+			return
+	_toast_queue.append({"text": text, "priority": priority})
+	while _toast_queue.size() > 12:
+		var drop := -1
+		var drop_priority := 99
+		for i in _toast_queue.size():
+			var pr = int(_toast_queue[i]["priority"])
+			if pr < 2 and pr < drop_priority:
+				drop_priority = pr
+				drop = i
+		if drop < 0:
+			break
+		_toast_queue.remove_at(drop)
 	if not _toast.visible:
 		_show_next_toast()
 func _show_next_toast() -> void:
@@ -306,12 +241,17 @@ func _show_next_toast() -> void:
 		_toast.visible = false
 		_toast_bg.visible = false
 		return
-	var text: String = _toast_queue.pop_front()
+	var best := 0
+	for i in _toast_queue.size():
+		if int(_toast_queue[i]["priority"]) \
+				> int(_toast_queue[best]["priority"]):
+			best = i
+	var text: String = String(_toast_queue[best]["text"])
+	_toast_queue.remove_at(best)
 	_toast.text = text
 	var vp := get_viewport().get_visible_rect().size
-	var width = minf(760.0, vp.x - 520.0)
-	width = maxf(width, 420.0)
-	var lines = clampi(int(ceil(float(text.length()) / 52.0)), 1, 4)
+	var width = clampf(vp.x - 640.0, 400.0, 640.0)
+	var lines = clampi(int(ceil(float(text.length()) / 48.0)), 1, 4)
 	var height = 44.0 + float(lines) * 30.0
 	for ctrl in [_toast, _toast_bg]:
 		ctrl.offset_left = -width * 0.5
@@ -340,22 +280,22 @@ func _build_status_card() -> void:
 	card.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	card.offset_left = 18 + _safe.x
 	card.offset_top = 16 + _safe.y
-	card.offset_right = 338 + _safe.x
-	card.offset_bottom = 286 + _safe.y
+	card.offset_right = 300 + _safe.x
+	card.offset_bottom = 218 + _safe.y
 	card.add_theme_stylebox_override("panel", _card_style(26))
 	add_child(card)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 20)
 	margin.add_theme_constant_override("margin_right", 20)
-	margin.add_theme_constant_override("margin_top", 14)
-	margin.add_theme_constant_override("margin_bottom", 12)
+	margin.add_theme_constant_override("margin_top", 10)
+	margin.add_theme_constant_override("margin_bottom", 8)
 	card.add_child(margin)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 3)
 	margin.add_child(box)
-	_name_label = _label("Pengembara", 28)
+	_name_label = _label("Pengembara", 24)
 	box.add_child(_name_label)
-	_title_label = _label("pendatang", 19, GOLD)
+	_title_label = _label("pendatang", 16, GOLD)
 	box.add_child(_title_label)
 	var bar_colors := {"Lapar": Color(0.910, 0.639, 0.306),
 		"Lelah": Color(0.604, 0.541, 0.878),
@@ -363,15 +303,15 @@ func _build_status_card() -> void:
 	for key in ["Lapar", "Lelah", "Badan"]:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
-		var lab := _label(key, 19)
-		lab.custom_minimum_size = Vector2(62, 0)
+		var lab := _label(key, 16)
+		lab.custom_minimum_size = Vector2(52, 0)
 		row.add_child(lab)
 		var bar := ProgressBar.new()
 		bar.min_value = 0
 		bar.max_value = 100
 		bar.value = 50
 		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(140, 14)
+		bar.custom_minimum_size = Vector2(118, 11)
 		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var track := StyleBoxFlat.new()
 		track.bg_color = Color(0, 0, 0, 0.55)
@@ -382,7 +322,7 @@ func _build_status_card() -> void:
 		bar.add_theme_stylebox_override("background", track)
 		bar.add_theme_stylebox_override("fill", fill)
 		row.add_child(bar)
-		var val := _label("50", 19)
+		var val := _label("50", 16)
 		val.custom_minimum_size = Vector2(40, 0)
 		row.add_child(val)
 		box.add_child(row)
@@ -395,10 +335,10 @@ func _build_status_card() -> void:
 	for key in ["Kayu", "Pangan", "Bara", "Percaya"]:
 		var cell := VBoxContainer.new()
 		cell.add_theme_constant_override("separation", 0)
-		var num := _label("0", 23, Color(1.0, 0.875, 0.624))
+		var num := _label("0", 20, Color(1.0, 0.875, 0.624))
 		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cell.add_child(num)
-		var lab2 := _label(key, 15, GOLD_DIM)
+		var lab2 := _label(key, 13, GOLD_DIM)
 		lab2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cell.add_child(lab2)
 		inv.add_child(cell)
@@ -466,20 +406,25 @@ func _build_cluster() -> void:
 	cluster.alignment = BoxContainer.ALIGNMENT_END
 	cluster.add_theme_constant_override("separation", 14)
 	add_child(cluster)
-	_near_label = _label("Dekat Lahan Kosong", 21)
-	_near_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var near_pill := StyleBoxFlat.new()
-	near_pill.bg_color = Color(0.10, 0.08, 0.06, 0.78)
-	near_pill.corner_radius_top_left = 12
-	near_pill.corner_radius_top_right = 12
-	near_pill.corner_radius_bottom_left = 12
-	near_pill.corner_radius_bottom_right = 12
-	near_pill.content_margin_left = 14
-	near_pill.content_margin_right = 14
-	near_pill.content_margin_top = 5
-	near_pill.content_margin_bottom = 5
-	_near_label.add_theme_stylebox_override("normal", near_pill)
-	cluster.add_child(_near_label)
+	_near_pill = PanelContainer.new()
+	_near_pill.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var near_style := StyleBoxFlat.new()
+	near_style.bg_color = Color(0.07, 0.055, 0.04, 0.94)
+	near_style.border_color = Color(0.910, 0.812, 0.588, 0.85)
+	near_style.set_border_width_all(2)
+	near_style.set_corner_radius_all(14)
+	near_style.content_margin_left = 16
+	near_style.content_margin_right = 16
+	near_style.content_margin_top = 7
+	near_style.content_margin_bottom = 7
+	near_style.shadow_color = Color(0, 0, 0, 0.55)
+	near_style.shadow_size = 8
+	near_style.shadow_offset = Vector2(0, 3)
+	_near_pill.add_theme_stylebox_override("panel", near_style)
+	_near_label = _label("Dekat Lahan Kosong", 21, Color(1.0, 0.96, 0.86))
+	_near_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_near_pill.add_child(_near_label)
+	cluster.add_child(_near_pill)
 	var cats := HBoxContainer.new()
 	cats.alignment = BoxContainer.ALIGNMENT_END
 	cats.add_theme_constant_override("separation", 14)
@@ -487,7 +432,6 @@ func _build_cluster() -> void:
 		var b := _round_button(cat, 96, 20)
 		b.pressed.connect(func(c: String = cat) -> void: _toggle_sheet(c))
 		cats.add_child(b)
-		_cat_btns[cat] = b
 	cluster.add_child(cats)
 	var bottom := HBoxContainer.new()
 	bottom.alignment = BoxContainer.ALIGNMENT_END
@@ -498,7 +442,11 @@ func _build_cluster() -> void:
 	bottom.add_child(lainnya)
 	_primary_btn = _round_button("Tanam Pohon", 150, 26, true)
 	_primary_btn.pressed.connect(func() -> void:
-		game_action.emit(_primary_action()))
+		var action = _primary_action()
+		var prev: Dictionary = _previews.get(action, {})
+		game_action.emit(action, int(prev.get("person_id", -1)),
+			int(prev.get("building_id", -1)),
+			String(prev.get("village", ""))))
 	bottom.add_child(_primary_btn)
 	cluster.add_child(bottom)
 func _build_sheet() -> void:
@@ -529,6 +477,7 @@ func _build_sheet() -> void:
 	head.add_child(close)
 	box.add_child(head)
 	var scroll := ScrollContainer.new()
+	_sheet_scroll = scroll
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(scroll)
@@ -536,6 +485,68 @@ func _build_sheet() -> void:
 	_sheet_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_sheet_list.add_theme_constant_override("separation", 10)
 	scroll.add_child(_sheet_list)
+func _sheet_actions() -> Array:
+	var actions: Array = []
+	var seen: Dictionary = {}
+	if _sheet_open == "Lainnya" and _festival_active:
+		for a in ["urunan-pesta", "ambil-jatah", "abaikan-pesta"]:
+			seen[a] = true
+			actions.append(a)
+	if _sheet_open == "Lainnya" and _context_kind == "warga":
+		if _follower_state == "bisa-diajak":
+			seen["ajak-ikut"] = true
+			actions.append("ajak-ikut")
+		if _follower_state == "pengikut":
+			for a in ["minta-bekal", "titip-penerus"]:
+				seen[a] = true
+				actions.append(a)
+		if _healer_near:
+			seen["minta-rawat"] = true
+			actions.append("minta-rawat")
+		if _dialogue_origin != "":
+			for row in DialogueSheet.rows_for(_dialogue_origin):
+				var a = String(row["action"])
+				if not seen.has(a):
+					seen[a] = true
+					actions.append(a)
+	var base: Array = CONTEXTS[_context_kind][2] \
+		if _sheet_open == "Lainnya" else CATEGORIES.get(_sheet_open, [])
+	for a in base:
+		if not seen.has(String(a)):
+			seen[String(a)] = true
+			actions.append(String(a))
+	return actions
+func _sheet_signature_now() -> String:
+	var parts: Array[String] = [_sheet_open, _context_kind,
+		_context_label, _dialogue_origin, _follower_state,
+		str(_festival_active), str(_healer_near)]
+	for a in _sheet_actions():
+		var prev: Dictionary = _previews.get(a, {})
+		parts.append("%s|%s|%s|%s|%s|%d|%d|%s" % [a,
+			String(prev.get("label", "")), String(prev.get("desc", "")),
+			String(prev.get("cost", "")), str(prev.get("ok", true)) + String(prev.get("reason", "")),
+			int(prev.get("person_id", -1)),
+			int(prev.get("building_id", -1)),
+			String(prev.get("village", ""))])
+	return "\n".join(parts)
+## Bangun ulang sheet terbuka saat preview barisnya berubah,
+## posisi scroll dipertahankan. Sim juga dibekukan main selama
+## sheet terbuka, jadi sasaran tidak jalan pergi saat dibaca.
+func _build_sheet_rows() -> void:
+	if _sheet_open == "":
+		return
+	_sheet_title.text = _context_label if _sheet_open == "Lainnya" \
+		else _sheet_open
+	var scroll_y = _sheet_scroll.scroll_vertical \
+		if _sheet_scroll != null else 0
+	for child in _sheet_list.get_children():
+		_sheet_list.remove_child(child)
+		child.queue_free()
+	for a in _sheet_actions():
+		_sheet_list.add_child(_verb_row(String(a)))
+	_sheet_signature = _sheet_signature_now()
+	if _sheet_scroll != null and scroll_y > 0:
+		_sheet_scroll.set_deferred("scroll_vertical", scroll_y)
 func _toggle_sheet(which: String) -> void:
 	if _sheet_open == which:
 		_close_sheet()
@@ -544,60 +555,34 @@ func _toggle_sheet(which: String) -> void:
 	_sheet.visible = true
 	_set_chrome_visible(false)
 	sheet_changed.emit(which)
-	_sheet_title.text = _context_label if which == "Lainnya" else which
-	for child in _sheet_list.get_children():
-		_sheet_list.remove_child(child)
-		child.queue_free()
-	var actions: Array = CONTEXTS[_context_kind][2] if which == "Lainnya" \
-		else CATEGORIES[which]
-	var contextual: Array = []
-	if which == "Lainnya" and _festival_active:
-		contextual.append_array(
-			["urunan-pesta", "ambil-jatah", "abaikan-pesta"])
-	if which == "Lainnya" and _context_kind == "warga":
-		if _follower_state == "bisa-diajak":
-			contextual.append("ajak-ikut")
-		if _follower_state == "pengikut":
-			contextual.append_array(["minta-bekal", "titip-penerus"])
-		if _healer_near:
-			contextual.append("minta-rawat")
-	var seen: Dictionary = {}
-	for a in contextual:
-		seen[String(a)] = true
-		_sheet_list.add_child(_verb_row(String(a)))
-	if which == "Lainnya" and _context_kind == "warga":
-		for row in DialogueSheet.rows_for(_dialogue_origin):
-			_sheet_list.add_child(_dialogue_row(row))
-	for a in actions:
-		if seen.has(String(a)):
-			continue
-		seen[String(a)] = true
-		_sheet_list.add_child(_verb_row(String(a)))
-func _dialogue_row(row: Dictionary) -> Button:
-	var action = String(row["action"])
-	var saved = _previews.get(action, null)
-	_previews[action] = {"label": row["label"], "desc": row["desc"],
-		"cost": _previews.get(action, {}).get("cost", row["cost"]),
-		"danger": row["danger"]}
-	var b := _verb_row(action)
-	if saved == null:
-		_previews.erase(action)
-	else:
-		_previews[action] = saved
-	return b
+	_build_sheet_rows()
 func _verb_row(action: String) -> Button:
 	var info: Array = VERBS[action]
 	var prev: Dictionary = _previews.get(action, {})
 	var title = String(prev.get("label", info[0]))
 	var desc = String(prev.get("desc", info[1]))
+	var reason = String(prev.get("reason", ""))
+	if not bool(prev.get("ok", true)) and reason != "" \
+			and not desc.contains(reason):
+		desc = reason + " " + desc
+	if action in DialogueSheet.ACTIONS and bool(prev.get("ok", true)):
+		var hint = "Dia melihatnya sendiri" \
+			if _dialogue_origin == "langsung" else "Dia cuma dengar kabar"
+		if not desc.contains(hint):
+			desc += ". " + hint
 	var cost_text = String(prev.get("cost", info[2]))
 	var danger = bool(prev.get("danger", info[3]))
+	var ok = bool(prev.get("ok", true))
 	var b := Button.new()
+	b.disabled = not ok
+	b.modulate = Color(1, 1, 1, 1) if ok else Color(0.72, 0.70, 0.66, 0.82)
 	b.custom_minimum_size = Vector2(0, 82 + int(ceil(float(desc.length()) / 40.0)) * 24)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(1, 1, 1, 0.045)
-	normal.border_color = CARD_BORDER
+	normal.bg_color = Color(1, 1, 1, 0.045) if ok \
+		else Color(0, 0, 0, 0.28)
+	normal.border_color = CARD_BORDER if ok \
+		else Color(0.55, 0.48, 0.38, 0.45)
 	normal.set_border_width_all(1)
 	normal.set_corner_radius_all(22)
 	var pressed := normal.duplicate() as StyleBoxFlat
@@ -606,6 +591,7 @@ func _verb_row(action: String) -> Button:
 	b.add_theme_stylebox_override("normal", normal)
 	b.add_theme_stylebox_override("hover", pressed)
 	b.add_theme_stylebox_override("pressed", pressed)
+	b.add_theme_stylebox_override("disabled", normal)
 	var row := HBoxContainer.new()
 	row.set_anchors_preset(Control.PRESET_FULL_RECT)
 	row.offset_left = 18
@@ -619,35 +605,46 @@ func _verb_row(action: String) -> Button:
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	texts.add_theme_constant_override("separation", 2)
 	row.add_child(texts)
-	var title_lab := _label(title, 25, DANGER if danger else CREAM)
+	var title_lab := _label(title, 25,
+		(DANGER if danger else CREAM) if ok else Color(0.82, 0.76, 0.66))
 	title_lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	texts.add_child(title_lab)
-	var desc_lab := _label(desc, 19, GOLD_DIM)
+	var desc_lab := _label(desc, 19,
+		GOLD_DIM if ok else Color(0.86, 0.78, 0.64))
 	desc_lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	texts.add_child(desc_lab)
-	var cost := _label(cost_text, 19, TEAL_LIGHT)
+	var cost := _label(cost_text, 19,
+		TEAL_LIGHT if ok else Color(0.78, 0.72, 0.62))
 	cost.custom_minimum_size = Vector2(118, 0)
 	cost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	cost.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(cost)
-	b.pressed.connect(func(a := action) -> void:
+	var person_id: int = int(prev.get("person_id", -1))
+	var building_id: int = int(prev.get("building_id", -1))
+	var village: String = String(prev.get("village", ""))
+	b.pressed.connect(func(a := action, pid := person_id,
+			bid := building_id, v := village) -> void:
 		_close_sheet()
-		game_action.emit(a))
+		game_action.emit(a, pid, bid, v))
 	return b
 func _close_sheet() -> void:
 	_sheet_open = ""
+	_sheet_signature = ""
 	if _sheet != null:
 		_sheet.visible = false
 	_set_chrome_visible(true)
 	sheet_changed.emit("")
+## Debug tetap terlihat keputusan pemilik, termasuk saat sheet
+## atau panel terbuka. Tombolnya di kiri bawah kartu status
+## supaya tidak menutup tombol tutup sheet di kanan.
 func _set_chrome_visible(v: bool) -> void:
 	if _cluster != null:
 		_cluster.visible = v
 	if _top_row != null:
 		_top_row.visible = v
 	if _debug_btn != null:
-		_debug_btn.visible = v
+		_debug_btn.visible = true
 	if not v and _debug_panel != null:
 		_debug_panel.visible = false
 func _build_panel() -> void:
@@ -728,11 +725,12 @@ func _open_panel(tab: String) -> void:
 func _build_debug() -> void:
 	_debug_btn = Button.new()
 	_debug_btn.text = "Debug"
-	_debug_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_debug_btn.offset_left = -150 - _safe.z
-	_debug_btn.offset_right = -24 - _safe.z
-	_debug_btn.offset_top = 150 + _safe.y
-	_debug_btn.offset_bottom = 198 + _safe.y
+	_debug_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_debug_btn.offset_left = 18 + _safe.x
+	_debug_btn.offset_right = 144 + _safe.x
+	_debug_btn.offset_top = 228 + _safe.y
+	_debug_btn.offset_bottom = 276 + _safe.y
+	_debug_btn.z_index = 50
 	_debug_btn.add_theme_font_size_override("font_size", 19)
 	var ds := _card_style(16)
 	_debug_btn.add_theme_stylebox_override("normal", ds)
@@ -750,6 +748,7 @@ func _build_debug() -> void:
 	_debug_panel.offset_bottom = 640 + _safe.y
 	_debug_panel.add_theme_stylebox_override("panel", _card_style(24))
 	_debug_panel.visible = false
+	_debug_panel.z_index = 49
 	add_child(_debug_panel)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 18)
@@ -879,17 +878,23 @@ func _input(event: InputEvent) -> void:
 		var mm := event as InputEventMouseMotion
 		if drag_joystick(MOUSE_TOUCH_ID, mm.position):
 			get_viewport().set_input_as_handled()
-func _excluded_rects() -> Array:
+func excluded_rects() -> Array:
 	var out: Array = []
-	if _debug_btn != null:
-		out.append(_debug_btn.get_global_rect())
+	for ctrl in [_debug_btn, _status_card, _clock_pill, _top_row,
+			_cluster, _guide]:
+		if ctrl != null and (ctrl as Control).visible:
+			out.append((ctrl as Control).get_global_rect())
 	if _debug_panel != null and _debug_panel.visible:
 		out.append(_debug_panel.get_global_rect())
 	if _sheet != null and _sheet.visible:
 		out.append(_sheet.get_global_rect())
 	if _panel != null and _panel.visible:
 		out.append(_panel.get_global_rect())
+	if _toast_bg != null and _toast_bg.visible:
+		out.append(_toast_bg.get_global_rect())
 	return out
+func _excluded_rects() -> Array:
+	return excluded_rects()
 func _process(_delta: float) -> void:
 	if _toast != null and _toast.visible \
 			and Time.get_ticks_msec() / 1000.0 > _toast_until:
@@ -912,12 +917,10 @@ func set_player(name_text: String, title_text: String, hunger: float,
 	(_inv_captions["Percaya"] as Label).text = "Percaya " + village
 	(_inv_captions["Kayu"] as Label).text = "Kayu tas"
 	(_inv_captions["Pangan"] as Label).text = "Pangan tas"
-func set_clock(text: String) -> void:
-	_clock_label.text = text
+func set_clock(text: String) -> void: _clock_label.text = text
 func _refresh_open_sheet() -> void:
-	if _sheet_open == "Lainnya":
-		_sheet_open = ""
-		_toggle_sheet("Lainnya")
+	if _sheet_open != "":
+		_build_sheet_rows()
 func set_dialogue_origin(origin: String) -> void:
 	if origin == _dialogue_origin:
 		return
@@ -928,40 +931,36 @@ func set_festival_active(active: bool) -> void:
 		return
 	_festival_active = active
 	_refresh_open_sheet()
-
 func set_healer_near(active: bool) -> void:
 	if active == _healer_near:
 		return
 	_healer_near = active
 	_refresh_open_sheet()
-
 func set_follower_state(state_text: String) -> void:
 	if state_text == _follower_state:
 		return
 	_follower_state = state_text
 	_refresh_open_sheet()
-
 func set_action_previews(previews: Dictionary) -> void:
 	_previews = previews
 	_apply_context()
-
+	if _sheet_open != "" \
+			and _sheet_signature_now() != _sheet_signature:
+		_build_sheet_rows()
 func set_primary_override(action: String) -> void:
 	if action == _primary_override:
 		return
 	_primary_override = action
 	_apply_context()
-
 func _primary_action() -> String:
 	return _primary_override if _primary_override != "" \
 		else String(CONTEXTS[_context_kind][0])
-
 func set_context_kind(kind: String, label_text: String) -> void:
 	if kind == _context_kind and label_text == _context_label:
 		return
 	_context_kind = kind if CONTEXTS.has(kind) else "lahan"
 	_context_label = label_text
 	_apply_context()
-
 func _apply_context() -> void:
 	if _primary_btn == null:
 		return
@@ -973,22 +972,18 @@ func _apply_context() -> void:
 	var cost = String(prev.get("cost", VERBS[action][2]))
 	_primary_btn.text = label + "
 " + cost
-	_primary_btn.add_theme_font_size_override("font_size", 23)
+	_primary_btn.modulate = Color(1, 1, 1, 1) \
+		if bool(prev.get("ok", true)) else Color(0.68, 0.68, 0.66, 0.85)
+	_primary_btn.add_theme_font_size_override("font_size",
+		19 if label.length() > 24 else 21 if label.length() > 17 else 23)
 	_near_label.text = "Dekat " + _context_label
-
 func set_panel_texts(kronik: String, gelar: String, faksi: String) -> void:
 	_panel_texts = {"Kronik": kronik, "Gelar": gelar, "Faksi": faksi}
 	if _panel != null and _panel.visible:
 		_panel_body.text = String(_panel_texts[_panel_tab])
-
 func set_fps(value: float) -> void:
-	if _fps != null:
-		_fps.text = "FPS %.0f" % value
-
+	if _fps != null: _fps.text = "FPS %.0f" % value
 func set_debug_text(text: String) -> void:
 	if _debug_text != null:
 		_debug_text.text = text + "
 " + (_fps.text if _fps != null else "")
-
-func set_status(_text: String) -> void: pass
-func set_context(_text: String) -> void: pass

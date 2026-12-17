@@ -21,7 +21,7 @@ var zoom_t := 0.0  # 0 = dewa, 1 = karakter
 var _zoom_goal := 0.0
 var _camera: Camera3D
 var _smooth_target := Vector3(0, 3, 0)
-var _smooth_dist := 96.0
+var _smooth_dist := 128.0
 var _touches: Dictionary = {}
 var _pinch_dist := 0.0
 var _dragging := false
@@ -84,7 +84,8 @@ func _process(delta: float) -> void:
 		char_target = target_node.global_position + Vector3(0, 1.35, 0)
 	var wanted_target := god_target.lerp(char_target, ease_t)
 	_smooth_target = _smooth_target.lerp(wanted_target, clampf(delta * 7.0, 0, 1))
-	var wanted_dist := lerpf(98.0, 9.5, pow(ease_t, 0.85))
+	# Pandangan dewa memuat seluruh pulau di 16:9, tidak terpotong HUD.
+	var wanted_dist := lerpf(130.0, 9.5, pow(ease_t, 0.85))
 	var pitch := lerpf(0.92, 0.50, ease_t) + pitch_extra
 	pitch = clampf(pitch, 0.16, 1.32)
 	var dir := Vector3(

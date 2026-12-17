@@ -107,6 +107,8 @@ func invite(me, near) -> String:
 		var leader = state.person_by_id(near.follows_id)
 		return "%s sudah mengikuti %s." % [near.display_name,
 			leader.display_name if leader != null else "orang lain"]
+	if me.follows_id >= 0:
+		return "Kamu sedang mengikuti orang lain, tidak bisa memimpin pengikut."
 	if near.loyalty < MIN_LOYALTY:
 		return "%s belum cukup setia untuk ikut siapa pun." \
 			% near.display_name
@@ -165,6 +167,20 @@ func aid_refusal(follower, leader) -> String:
 	return ""
 
 
+## Penolakan bekal sesudah isi ulang yang benar-benar bisa
+## mencapai dua porsi. Resolver preview memakai ini, eksekusi
+## tidak mengisi tas sebagian lalu menolak.
+func aid_refusal_after_restock(follower, leader) -> String:
+	var refusal = aid_refusal(follower, leader)
+	if refusal != "bekal":
+		return refusal
+	var needed = RESTOCK_FOOD_CAP - follower.food
+	var stock = float(state.field_by_village[follower.village])
+	if stock > RESTOCK_STOCK_FLOOR + float(needed - 1):
+		return ""
+	return "bekal"
+
+
 func _give_aid(follower, leader) -> void:
 	follower.food -= 1
 	leader.food += 1
@@ -180,7 +196,8 @@ func request_aid(me, near) -> String:
 	if me.hunger <= 70.0:
 		return "Perutmu belum cukup lapar untuk minta bekal %s." \
 			% near.display_name
-	if aid_refusal(near, me) == "bekal":
+	if aid_refusal_after_restock(near, me) == "" \
+			and aid_refusal(near, me) == "bekal":
 		restock_from_lumbung(near)
 	match aid_refusal(near, me):
 		"hari ini":

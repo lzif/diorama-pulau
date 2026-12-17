@@ -105,6 +105,11 @@ var creature_alive: bool = true
 ## 99 selesai atau diabaikan. Save lama tanpa field ini dianggap
 ## selesai supaya tutorial tidak berulang saat resume.
 var onboarding_stage: int = 99
+## Warga penyapa onboarding dan milestone yang sudah selesai.
+## Urutan bebas: bantu dulu atau makan dulu tetap tercatat,
+## panduan menunjuk milestone pertama yang belum selesai.
+var greeter_person_id: int = -1
+var onboarding_done: Dictionary = {}
 
 
 static func create(occupied: Array, seed_v: int = 16122026,
@@ -253,8 +258,8 @@ func building_by_id(bid: int) -> RefCounted:
 
 
 func emit(kind: String, message: String, pid: int = -1,
-		at: Vector2 = Vector2.ZERO) -> void:
-	events.append(SimEvent.make(kind, message, pid, at))
+		at: Vector2 = Vector2.ZERO, variant: String = "") -> void:
+	events.append(SimEvent.make(kind, message, pid, at, variant))
 	if events.size() > 60:
 		events.pop_front()
 
@@ -438,6 +443,8 @@ func to_dict(saved_unix: int) -> Dictionary:
 		"creature_mood": creature_mood,
 		"creature_alive": creature_alive,
 		"onboarding_stage": onboarding_stage,
+		"greeter_person_id": greeter_person_id,
+		"onboarding_done": onboarding_done,
 		"chronicle": chronicle,
 				"field_food": field_food, "tension_food": tension_food,
 		"field_by_village": field_by_village,
@@ -512,6 +519,8 @@ static func from_dict(d: Dictionary,
 	s.creature_mood = float(d.get("creature_mood", 0.0))
 	s.creature_alive = bool(d.get("creature_alive", true))
 	s.onboarding_stage = int(d.get("onboarding_stage", 99))
+	s.greeter_person_id = int(d.get("greeter_person_id", -1))
+	s.onboarding_done = d.get("onboarding_done", {})
 	s.chronicle = d.get("chronicle", [])
 	if d.has("heal_service_day"):
 		for v in ["A", "B"]:

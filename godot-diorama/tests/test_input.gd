@@ -108,13 +108,18 @@ func _test_floating_origin() -> void:
 		not HudScript.is_joystick_zone(Vector2(1100, 660), size))
 	_check("zona orbit kanan bukan joystick",
 		not HudScript.is_joystick_zone(Vector2(1000, 300), size))
-	# Debug di kanan atas dan areanya dikecualikan dari joystick.
+	# Debug tetap terlihat di kiri bawah kartu status, areanya
+	# dikecualikan dari joystick dan tap badan.
 	var excluded = [Rect2(20, 420, 340, 280)]
 	_check("area panel dikecualikan dari zona joystick",
 		not HudScript.is_joystick_zone(Vector2(100, 520), size, excluded))
-	_check("tombol debug di kanan atas",
-		hud._debug_btn.get_global_rect().position.x > size.x * 0.7
-		and hud._debug_btn.get_global_rect().position.y < 220.0,
+	_check("tombol debug terlihat di bawah kartu status",
+		hud._debug_btn.visible
+		and hud._debug_btn.get_global_rect().position.x < 80.0
+		and hud._debug_btn.get_global_rect().position.y >= \
+			hud._status_card.get_global_rect().end.y - 4.0
+		and not hud._debug_btn.get_global_rect().intersects(
+			hud._status_card.get_global_rect()),
 		str(hud._debug_btn.get_global_rect()))
 	# Tombol waktu hanya di dalam debug panel, bukan build main.
 	var time_buttons := 0
@@ -310,7 +315,7 @@ func _test_contextual_ui() -> void:
 	_check("sheet Bicara menampilkan tiga jawaban saat dituduh",
 		dialogue_rows == 3, str(dialogue_rows) + " baris jawaban")
 	var picked: Array = []
-	hud.game_action.connect(func(a: String) -> void: picked.append(a))
+	hud.game_action.connect(func(a: String, _pid: int, _bid: int, _v: String) -> void: picked.append(a))
 	if bohong_btn != null:
 		bohong_btn.pressed.emit()
 	_check("pilih Bohong mengirim aksi dan sheet tertutup",

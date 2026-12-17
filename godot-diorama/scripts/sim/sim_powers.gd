@@ -96,12 +96,12 @@ func heal_patient(me, locked = null):
 		return locked if locked.alive and locked.health < 85.0 \
 			and locked.pos.distance_to(me.pos) <= 5.2 else null
 	var best = null
-	var best_d = 5.0
+	var best_d = 5.2
 	for person in state.persons:
 		if person.alive and person.person_id != me.person_id \
 				and person.health < 85.0:
 			var d = person.pos.distance_to(me.pos)
-			if d < best_d:
+			if d <= best_d:
 				best_d = d
 				best = person
 	return best
@@ -288,7 +288,7 @@ func _weather_power(me) -> String:
 			state.add_reputation("kuil", me.person_id, 2.0, 3.0, 1.0, 0)
 			state.witness(me.pos, "kuasa", me.person_id, 2.5,
 				"Pendatang memanggil hujan.")
-		state.emit("weather", "Hujan singkat turun tidak merata.", me.person_id, strike)
+		state.emit("weather", "Hujan singkat turun tidak merata.", me.person_id, strike, "hujan")
 		return "Langit menjawab miring, hujan turun di ladang. %d warga melihat.%s" % [
 			witnesses, hurt]
 	state.field_by_village[weather_village] = maxf(0.0,
@@ -299,6 +299,6 @@ func _weather_power(me) -> String:
 		state.add_reputation("kuil", me.person_id, 5.0, -2.0, -2.0, 0)
 		state.witness(me.pos, "kuasa", me.person_id, -3.0,
 			"Pendatang memanggil petir merusak ladang.")
-	state.emit("weather", "Petir menyambar dekat desa.", me.person_id, strike)
+	state.emit("weather", "Petir menyambar dekat desa.", me.person_id, strike, "petir")
 	return "Petir menyambar meleset dan merusak tepi ladang. %d warga melihat.%s" % [
 		witnesses, hurt]

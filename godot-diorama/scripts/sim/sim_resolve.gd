@@ -1,0 +1,737 @@
+extends RefCounted
+## Resolver satu pintu untuk preview tombol dan eksekusi do_action.
+## Preview memakai konteks terkunci, eksekusi memakai sasaran
+## eksplisit dari baris preview. Keduanya melewati validasi jenis,
+## jarak, biaya, dan cooldown yang sama di sini, jadi tombol tidak
+## menjanjikan aksi yang eksekusinya batal diam-diam.
+
+const Geo = preload("res://scripts/geo.gd")
+const SimSandbox = preload("res://scripts/sim/sim_sandbox.gd")
+const SimFestival = preload("res://scripts/sim/sim_festival.gd")
+
+const PERSON_DIST := 5.2
+const TEMPLE_EDGE := 7.0
+const WELL_EDGE := 6.5
+const BED_EDGE := 6.5
+const WORK_EDGE := 7.0
+const DESTROY_EDGE := 4.5
+const CREATURE_DIST := 16.0
+
+const KIND_NAMES = {
+	"rumah": "Rumah", "rumah-pemain": "Rumahmu", "kuil": "Kuil",
+	"bengkel": "Bengkel", "pasar": "Lapak Pasar", "sumur": "Sumur Pompa",
+	"ladang": "Ladang", "pagar": "Pagar", "peti": "Peti",
+	"pohon-tanam": "Pohon Tanam", "pohon": "Pohon", "alat": "Alat",
+	"gudang": "Gudang", "menara": "Menara", "tembok": "Tembok",
+	"mesin": "Mesin Uap", "tambang": "Tambang", "lampu": "Lampu",
+	"batu": "Batu", "dermaga": "Dermaga", "perahu": "Perahu",
+}
+const WORK_KINDS = ["ladang", "bengkel", "kuil", "pasar", "sumur"]
+const BED_KINDS = ["rumah", "rumah-pemain", "kuil"]
+const DESTROY_KINDS = ["pagar", "peti", "pohon-tanam", "pohon",
+	"rumah", "rumah-pemain", "kuil", "bengkel", "pasar", "sumur",
+	"ladang", "gudang", "menara", "tembok", "alat", "mesin", "tambang"]
+const PERSON_ACTIONS = ["bicara", "beri-makanan", "ambil-makanan",
+	"beri-kayu", "ambil-kayu", "pukul", "luruskan", "mengaku",
+	"bohong", "rayu", "ancam", "minta-rawat", "ajak-ikut",
+	"minta-bekal", "titip-penerus", "uap"]
+
+var e: RefCounted
+var state: RefCounted
+
+
+func _init(engine: RefCounted) -> void:
+	e = engine
+	state = engine.state
+
+
+static func kind_name(kind: String) -> String:
+	return String(KIND_NAMES.get(kind, kind.capitalize()))
+
+
+static func fmt_minutes(minutes: int) -> String:
+	if minutes >= 120 and minutes % 60 == 0:
+		return "%d jam" % (minutes / 60)
+	if minutes >= 90:
+		return "%d jam %d mnt" % [minutes / 60, minutes % 60]
+	return "%d mnt" % minutes
+
+
+func _base(action: String) -> Dictionary:
+	var minutes = int(e.ACTION_MINUTES.get(action, 0))
+	return {"action": action, "ok": true, "reason": "",
+		"label": action, "desc": "", "danger": false,
+		"cost_text": fmt_minutes(minutes) if minutes > 0 else "gratis",
+		"cost_minutes": minutes, "cost_resources": {},
+		"person": null, "building": null, "person_id": -1,
+		"building_id": -1, "at": state.player().pos,
+		"village": "", "spot": Vector2.ZERO, "plan": {}}
+
+
+func _fail(r: Dictionary, reason: String) -> Dictionary:
+	r["ok"] = false
+	r["reason"] = reason
+	r["desc"] = reason
+	return r
+
+
+func _cost(r: Dictionary, text: String, resources: Dictionary = {}) -> void:
+	r["cost_text"] = text
+	r["cost_resources"] = resources
+
+
+func _set_person(r: Dictionary, p) -> void:
+	r["person"] = p
+	r["person_id"] = p.person_id if p != null else -1
+	if p != null:
+		r["at"] = p.pos
+		r["village"] = p.village
+
+
+func _set_building(r: Dictionary, b) -> void:
+	r["building"] = b
+	r["building_id"] = b.building_id if b != null else -1
+	if b != null:
+		r["at"] = b.pos
+		r["village"] = b.village
+
+
+func _nearest_building(me, kinds: Array, edge_limit: float):
+	var best = null
+	var best_d = edge_limit
+	for b in state.world.buildings:
+		if b.kind not in kinds or b.condition <= 0.0:
+			continue
+		var d = me.pos.distance_to(b.pos) - b.radius
+		if d <= edge_limit and (best == null or d < best_d):
+			best_d = d
+			best = b
+	return best
+
+
+## Orang sasaran: ID terkunci tidak pernah diganti orang lewat.
+## Tanpa ID, warga terdekat dalam jarak aksi yang sama.
+func _resolve_person(r: Dictionary, me, person_id: int,
+		no_target: String) -> bool:
+	if person_id > 0:
+		var p = state.person_by_id(person_id)
+		if p == null or not p.alive or p.person_id == me.person_id:
+			_fail(r, "Batal: sasaranmu sudah pergi atau berubah. Tidak ada biaya.")
+			return false
+		_set_person(r, p)
+		if me.pos.distance_to(p.pos) > PERSON_DIST:
+			_fail(r, "Batal: %s terlalu jauh sekarang. Dekati lagi, tidak ada biaya." % p.display_name)
+			return false
+		return true
+	var near = e.nearest_person(me.pos, PERSON_DIST + 0.001)
+	if near == null:
+		_fail(r, no_target)
+		return false
+	_set_person(r, near)
+	return true
+
+
+## Bangunan sasaran. Di preview, konteks jenis lain berarti cari
+## bangunan sah terdekat dan namai di label. Di eksekusi, ID
+## eksplisit jenis salah batal, tidak pernah dipakai sebagai
+## jenis lain dan tidak diganti bangunan sebelah.
+func _resolve_building(r: Dictionary, me, building_id: int,
+		kinds: Array, edge_limit: float, explicit: bool,
+		only_text: String, no_target: String) -> bool:
+	if building_id > 0:
+		var b = state.building_by_id(building_id)
+		if b == null or b.condition <= 0.0:
+			_fail(r, "Batal: tempat sasaran sudah berubah. Tidak ada biaya.")
+			return false
+		if b.kind not in kinds:
+			if explicit:
+				_set_building(r, b)
+				_fail(r, "Batal: sasaran terkunci %s, aksi ini hanya di %s. Tidak ada biaya." % [
+					kind_name(b.kind), only_text])
+				return false
+			b = _nearest_building(me, kinds, edge_limit)
+			if b == null:
+				_fail(r, no_target)
+				return false
+			_set_building(r, b)
+			return true
+		_set_building(r, b)
+		if me.pos.distance_to(b.pos) - b.radius > edge_limit:
+			_fail(r, "Batal: %s terlalu jauh sekarang. Dekati lagi, tidak ada biaya." % kind_name(b.kind))
+			return false
+		return true
+	var near = _nearest_building(me, kinds, edge_limit)
+	if near == null:
+		_fail(r, no_target)
+		return false
+	_set_building(r, near)
+	return true
+
+
+func _cooldown_fail(r: Dictionary, action: String, key: String,
+		message: String) -> bool:
+	var left = e._cooldown_remaining(action, key)
+	if left <= 0:
+		return false
+	_fail(r, "%s Jeda sisa %s, tidak ada biaya." % [
+		message, fmt_minutes(left)])
+	return true
+
+
+func resolve(action: String, person_id: int = -1,
+		building_id: int = -1, facing: Vector2 = Vector2(0, 1),
+		explicit: bool = false, target_key: String = "") -> Dictionary:
+	var me = state.player()
+	var r = _base(action)
+	if me == null or not me.alive:
+		return _fail(r, "Badanmu tumbang. Pakai debug untuk bangunkan.")
+	r["at"] = me.pos
+	if action in PERSON_ACTIONS:
+		return _resolve_person_action(r, me, action, person_id)
+	match action:
+		"bantu":
+			return _resolve_help(r, me, person_id, building_id, explicit)
+		"sembuh":
+			return _resolve_heal(r, me, person_id)
+		"makan":
+			r["label"] = "Makan"
+			_cost(r, "1 pangan · 10 mnt", {"pangan": 1})
+			r["desc"] = "1 pangan dari tas (punya %d), lapar -55" % me.food
+			if me.food <= 0:
+				return _fail(r, "Tidak ada makanan. Bantu kerja atau minta ke warga.")
+			return r
+		"tidur":
+			return _resolve_sleep(r, me, building_id, explicit)
+		"ritual", "ramal":
+			return _resolve_temple(r, me, action, building_id, explicit)
+		"pompa":
+			return _resolve_pump(r, me, building_id, explicit)
+		"hancurkan":
+			return _resolve_destroy(r, me, building_id, explicit)
+		"kuasa":
+			r["label"] = "Ubah Cuaca"
+			r["danger"] = true
+			r["desc"] = "Lelah +16. Hujan atau petir meleset, sambaran dekat badanmu -18"
+			if me.fatigue >= 95.0:
+				return _fail(r, "Badanmu terlalu lelah untuk memanggil kuasa.")
+			if _cooldown_fail(r, "kuasa", "langit",
+					"Langit baru saja menjawab."):
+				return r
+			return r
+		"beri-makhluk", "sembah", "buru":
+			return _resolve_creature(r, me, action)
+		"urunan-pesta", "ambil-jatah", "abaikan-pesta":
+			return _resolve_festival(r, me, action, target_key)
+		"tanah-naik", "tanah-turun":
+			var spot = me.pos + (facing.normalized()
+				if facing.length() > 0.01 else Vector2(0, 1)) * 3.0
+			r["spot"] = spot
+			r["at"] = spot
+			r["label"] = "Tanah Naik" if action == "tanah-naik" else "Tanah Turun"
+			r["desc"] = "%s tanah di depanmu sesuai arah hadap, lelah +10" % (
+				"Angkat" if action == "tanah-naik" else "Turunkan")
+			if me.fatigue >= 92.0:
+				return _fail(r, "Terlalu lelah menggali tanah, tidur dulu.")
+			if state.world.height_at(spot.x, spot.y) < 0.2:
+				return _fail(r, "Tanah di depanmu air atau pantai, hadap ke darat dulu.")
+			return r
+		_:
+			if action.begins_with("bangun-"):
+				return _resolve_build(r, me, action, facing)
+			r["label"] = "Aksi tidak dikenal"
+			return _fail(r, "Aksi tidak dikenal, tidak ada biaya.")
+
+
+func _resolve_person_action(r: Dictionary, me, action: String,
+		person_id: int) -> Dictionary:
+	var no_target = "Tidak ada warga cukup dekat. Dekati warga dulu."
+	# Jawaban tuduhan tanpa lock menunjuk pendengar tertuduh
+	# terdekat, bukan warga lewat. Pendengar mati tidak diganti.
+	if action in ["bohong", "rayu", "ancam"] and person_id <= 0:
+		var best = null
+		var best_d = PERSON_DIST
+		for p in state.persons:
+			if not p.alive or p.person_id == me.person_id:
+				continue
+			if e.dialogue.accusation_for(p, me.person_id).is_empty():
+				continue
+			var d = me.pos.distance_to(p.pos)
+			if d <= PERSON_DIST and (best == null or d < best_d):
+				best = p
+				best_d = d
+		if best == null:
+			r["label"] = {"bohong": "Bohong", "rayu": "Rayu",
+				"ancam": "Ancam"}[action]
+			return _fail(r,
+				"Dekati pendengar yang menuduhmu dulu. Tidak ada tuduhan yang bisa dijawab di dekatmu, tidak ada biaya.")
+		person_id = best.person_id
+	if not _resolve_person(r, me, person_id, no_target):
+		# Label tetap menyebut aksi supaya baris sheet terbaca.
+		r["label"] = {
+			"bicara": "Bicara", "beri-makanan": "Beri Pangan",
+			"ambil-makanan": "Ambil Pangan", "beri-kayu": "Beri Kayu",
+			"ambil-kayu": "Ambil Kayu", "pukul": "Pukul",
+			"luruskan": "Luruskan Rumor", "mengaku": "Mengaku Identitas",
+			"bohong": "Bohong", "rayu": "Rayu", "ancam": "Ancam",
+			"minta-rawat": "Minta Dirawat", "ajak-ikut": "Ajak Ikut",
+			"minta-bekal": "Minta Bekal", "titip-penerus": "Titip Penerus",
+			"uap": "Senjata Uap"}.get(action, action)
+		return r
+	var near = r["person"]
+	var nm = near.display_name
+	match action:
+		"bicara":
+			r["label"] = "Bicara ke " + nm
+			r["desc"] = "%s, %s, lagi %s" % [nm, near.job, near.activity]
+		"beri-makanan", "ambil-makanan", "beri-kayu", "ambil-kayu":
+			var item = "pangan" if action.ends_with("makanan") else "kayu"
+			var giving = action.begins_with("beri")
+			r["label"] = "%s %s %s %s" % [
+				"Beri" if giving else "Ambil", item.capitalize(),
+				"ke" if giving else "dari", nm]
+			r["danger"] = not giving
+			_cost(r, "1 %s · 3 mnt" % item if giving else "3 mnt",
+				{item: 1} if giving else {})
+			if giving:
+				var have = me.food if item == "pangan" else me.wood
+				r["desc"] = "1 %s dari tasmu (punya %d) pindah ke %s" % [
+					item, have, nm]
+				if have <= 0:
+					return _fail(r, "Kamu kosong, tidak ada %s untuk diberi." % item)
+			else:
+				var have2 = near.food if item == "pangan" else near.wood
+				r["desc"] = "%s membawa %d %s, saksi mengingat" % [
+					nm, have2, item]
+				if have2 <= 0:
+					return _fail(r, "%s tidak membawa %s." % [nm, item])
+			if _cooldown_fail(r, action, str(near.person_id),
+					"%s baru saja bertukar barang denganmu." % nm):
+				return r
+		"pukul":
+			r["label"] = "Pukul " + nm
+			r["danger"] = true
+			r["desc"] = "Badan %s -12, saksi mengingat wajahmu" % nm
+			if _cooldown_fail(r, "pukul", str(near.person_id),
+					"%s baru saja kena pukul, warga menahanmu." % nm):
+				return r
+		"luruskan":
+			r["label"] = "Luruskan Rumor ke " + nm
+			r["desc"] = "Bantah cerita tentangmu di kepala %s" % nm
+			var found = false
+			for m in near.memories:
+				if String(m.get("kind", "")) == "rumor" \
+						and int(m.get("actor", -1)) == me.person_id:
+					found = true
+			if not found:
+				return _fail(r, "Tidak ada rumor tentangmu di kepala %s." % nm)
+			if _cooldown_fail(r, "luruskan", str(near.person_id),
+					"%s sudah mendengar penjelasanmu hari ini." % nm):
+				return r
+		"mengaku":
+			r["label"] = "Mengaku Identitas ke " + nm
+			r["danger"] = true
+			r["desc"] = "Klaim wajah lamamu, diuji ingatan %s" % nm
+			var best_old = -1
+			var best_strength = 0.0
+			for m in near.memories:
+				var actor = int(m.get("actor", -1))
+				if actor != me.person_id and actor > 0:
+					var dead = state.person_by_id(actor)
+					if dead != null and not dead.alive \
+							and absf(float(m["strength"])) > best_strength:
+						best_strength = absf(float(m["strength"]))
+						best_old = actor
+			if best_old < 0:
+				return _fail(r, "%s menolak menguji klaimmu, dia tidak punya ingatan tokoh lama." % nm)
+			if state.claimed_identity_by.has(str(me.person_id)) \
+					and int(state.claimed_identity_by[str(me.person_id)]) != best_old:
+				return _fail(r, "%s menolak, satu wajah tidak bisa jadi banyak tokoh mati." % nm)
+			if best_old in state.claimed_old_person_ids:
+				return _fail(r, "%s sudah mengakui tokoh lama itu sebelumnya. Nama terukuhkan, tidak bertambah lagi." % nm)
+			if _cooldown_fail(r, "mengaku", str(near.person_id),
+					"%s sudah mendengar pengakuanmu." % nm):
+				return r
+		"bohong", "rayu", "ancam":
+			r["label"] = "%s %s" % [action.capitalize(),
+				("ke " if action != "rayu" else "") + nm]
+			r["danger"] = action != "rayu"
+			if action == "rayu":
+				_cost(r, "1 pangan · 5 mnt", {"pangan": 1})
+				r["desc"] = "Tawarkan 1 pangan dari tasmu (punya %d), dia lapar" % me.food
+			elif action == "bohong":
+				r["desc"] = "Sangkal tuduhan pengambilan di kepala %s" % nm
+			else:
+				r["desc"] = "Dia takut dan menjaga jarak, tuduhan tetap hidup"
+			if e.dialogue.accusation_for(near, me.person_id).is_empty():
+				return _fail(r, "Tidak ada tuduhan pengambilan dari %s untuk dijawab." % nm)
+			if action == "rayu" and me.food <= 0:
+				return _fail(r, "Tasmu kosong, tidak ada pangan untuk merayu %s." % nm)
+			if action == "rayu" and near.hunger <= 70.0:
+				return _fail(r, "%s menolak panganmu, perutnya tidak cukup lapar untuk melunak." % nm)
+			if _cooldown_fail(r, "jawab", str(near.person_id),
+					"%s baru saja mendengar jawabanmu." % nm):
+				return r
+		"minta-rawat":
+			r["label"] = "Minta Dirawat " + nm
+			r["desc"] = "%s penyembuh: dia lelah +12, badanmu pulih 25 (badan %.0f)" % [
+				nm, me.health]
+			if near.heal_progress < 2:
+				return _fail(r, "%s belum belajar Sembuh." % nm)
+			if me.health >= 85.0:
+				return _fail(r, "%s melihat badanmu masih cukup sehat." % nm)
+			if near.health <= 3.0:
+				return _fail(r, "%s terlalu lemah untuk merawatmu." % nm)
+			if near.fatigue >= 92.0:
+				return _fail(r, "%s terlalu lelah untuk merawatmu sekarang." % nm)
+			if state.tick_count < near.busy_until_tick:
+				return _fail(r, "%s baru bekerja merawat orang, tunggu dia selesai." % nm)
+			if int(state.heal_service_day.get(near.village, -1)) == state.day:
+				return _fail(r, "Penyembuh desa %s sudah merawat hari ini, kembali besok." % near.village)
+			if _cooldown_fail(r, "sembuh", str(me.person_id),
+					"Badanmu baru dirawat."):
+				return r
+		"ajak-ikut":
+			r["label"] = "Ajak " + nm + " Ikut"
+			r["desc"] = "Minta dia jadi pengikutmu, pekerjaan dan faksinya tetap"
+			if near.follows_id == me.person_id:
+				return _fail(r, "%s sudah mengikutimu." % nm)
+			if near.follows_id >= 0:
+				var leader = state.person_by_id(near.follows_id)
+				return _fail(r, "%s sudah mengikuti %s." % [nm,
+					leader.display_name if leader != null else "orang lain"])
+			if me.follows_id >= 0:
+				return _fail(r, "Kamu sedang mengikuti orang lain, tidak bisa memimpin pengikut.")
+			if near.loyalty < e.followers.MIN_LOYALTY:
+				return _fail(r, "%s belum cukup setia untuk ikut siapa pun." % nm)
+			if e.followers.has_bad_direct_memory(near, me.person_id) \
+					or e.followers.has_live_theft_memory(near, me.person_id):
+				return _fail(r, "%s masih mengingat perbuatan burukmu, dia menolak ikut." % nm)
+			if e.followers.direct_good_memory(near, me.person_id) \
+					< e.followers.MIN_MEMORY:
+				return _fail(r, "%s belum punya ingatan langsung kuat tentang bantuanmu." % nm)
+			if e.followers.followers_of(me.person_id).size() \
+					>= e.followers.MAX_FOLLOWERS:
+				return _fail(r, "Pengikutmu sudah tiga orang, %s tidak bisa ikut." % nm)
+		"minta-bekal":
+			r["label"] = "Minta Bekal dari " + nm
+			r["desc"] = "Seporsi dari pengikutmu, tasnya diisi dari lumbung desanya"
+			if near.follows_id != me.person_id:
+				return _fail(r, "%s bukan pengikutmu." % nm)
+			if me.hunger <= 70.0:
+				return _fail(r, "Perutmu belum cukup lapar untuk minta bekal %s." % nm)
+			match e.followers.aid_refusal_after_restock(near, me):
+				"hari ini":
+					return _fail(r, "%s sudah memberimu bekal hari ini." % nm)
+				"bekal":
+					return _fail(r, "%s cuma punya bekal untuk dirinya sendiri." % nm)
+				"lapar":
+					return _fail(r, "%s juga lapar, dia menolak demi perutnya sendiri." % nm)
+				"krisis":
+					return _fail(r, "Desa %s lagi krisis pangan, %s menolak memberi bekal." % [
+						near.village, nm])
+				"faksi":
+					return _fail(r, "Faksi %s memusuhimu, %s menolak membantumu." % [
+						near.faction, nm])
+		"titip-penerus":
+			r["label"] = "Titip Penerus ke " + nm
+			r["desc"] = "Dia memimpin pengikutmu nanti, yang lain boleh menolak"
+			if near.follows_id != me.person_id:
+				return _fail(r, "%s bukan pengikutmu, titip penerus hanya ke pengikut." % nm)
+		"uap":
+			r["label"] = "Senjata Uap ke " + nm
+			r["danger"] = true
+			_cost(r, "1 bara · 5 mnt", {"bara": 1})
+			r["desc"] = "Bara desa %s -1 (stok %s), badan %s -16" % [
+				near.village,
+				SimFestival.fmt_stock(float(state.coal_by_village[near.village])),
+				nm]
+			if float(state.coal_by_village[near.village]) < 1.0:
+				return _fail(r, "Batu bara desa %s habis, senjata uap dingin." % near.village)
+			if _cooldown_fail(r, "uap", str(near.person_id),
+					"Ketel uap masih panas."):
+				return r
+	return r
+
+
+func _resolve_help(r: Dictionary, me, person_id: int,
+		building_id: int, explicit: bool) -> Dictionary:
+	r["label"] = "Bantu Kerja"
+	var person = null
+	var building = null
+	if person_id > 0:
+		if not _resolve_person(r, me, person_id, ""):
+			return r
+		person = r["person"]
+	if building_id > 0:
+		var b = state.building_by_id(building_id)
+		if b == null or b.condition <= 0.0:
+			return _fail(r, "Batal: tempat sasaran sudah berubah. Tidak ada biaya.")
+		if b.kind in WORK_KINDS:
+			if me.pos.distance_to(b.pos) - b.radius > WORK_EDGE:
+				_set_building(r, b)
+				return _fail(r, "Batal: %s terlalu jauh sekarang. Dekati lagi, tidak ada biaya." % kind_name(b.kind))
+			building = b
+		elif explicit:
+			_set_building(r, b)
+			return _fail(r, "Batal: sasaran terkunci %s, bantu hanya di ladang, bengkel, kuil, pasar, sumur, atau warga. Tidak ada biaya." % kind_name(b.kind))
+	if building == null:
+		building = _nearest_building(me, WORK_KINDS, WORK_EDGE)
+	if person == null and building == null:
+		var near = e.nearest_person(me.pos, PERSON_DIST + 0.001)
+		if near == null:
+			return _fail(r, "Dekati ladang, bengkel, kuil, pasar, sumur, atau warga untuk bantu kerja.")
+		person = near
+	if person != null:
+		_set_person(r, person)
+	if building != null:
+		_set_building(r, building)
+		if person != null:
+			r["at"] = building.pos
+			r["label"] = "Bantu di %s desa %s" % [
+				kind_name(building.kind), building.village]
+		else:
+			r["label"] = "Bantu di %s desa %s" % [
+				kind_name(building.kind), building.village]
+	else:
+		r["label"] = "Bantu " + person.display_name
+	var wage = e.actions.help_wage(me, person, building)
+	r["desc"] = "Lelah +9, lapar +5. Hasil: %s" % wage
+	if person != null and building != null:
+		r["desc"] += ". %s ikut mengingat" % person.display_name
+	if me.fatigue >= 92.0:
+		return _fail(r, "Badanmu terlalu lelah untuk kerja, tidur dulu.")
+	if building != null and building.kind == "bengkel" \
+			and bool(state.workshop_by_village.get(building.village, false)) \
+			and float(state.coal_by_village[building.village]) < 0.5:
+		return _fail(r, "Bengkel kehabisan batu bara, kerja belum menghasilkan apa-apa. Tidak ada biaya.")
+	var key = str(building.building_id) if building != null \
+		else "warga" + str(person.person_id)
+	if _cooldown_fail(r, "bantu", key,
+			"Tempat ini sudah cukup dibantu untuk sekarang."):
+		return r
+	return r
+
+
+func _resolve_heal(r: Dictionary, me, person_id: int) -> Dictionary:
+	r["label"] = "Rawat Warga Sakit"
+	var patient = null
+	if person_id > 0:
+		if not _resolve_person(r, me, person_id, ""):
+			r["label"] = "Rawat Warga Sakit"
+			return r
+		patient = r["person"]
+	else:
+		patient = e.powers.heal_patient(me, null)
+		if patient == null:
+			return _fail(r, "Tidak ada warga sakit (badan di bawah 85) cukup dekat. Badanmu tidak dipakai.")
+		_set_person(r, patient)
+	r["label"] = "Rawat " + patient.display_name
+	r["desc"] = "Kamu penyembuh: badanmu -3, lelah +12, %s pulih 25 (badan %.0f)" % [
+		patient.display_name, patient.health]
+	if patient.health >= 85.0:
+		return _fail(r, "%s badan masih %.0f, Rawat hanya untuk badan di bawah 85." % [
+			patient.display_name, patient.health])
+	if _cooldown_fail(r, "sembuh", str(patient.person_id),
+			"%s baru dirawat, badannya butuh jeda." % patient.display_name):
+		return r
+	return r
+
+
+func _resolve_sleep(r: Dictionary, me, building_id: int,
+		explicit: bool) -> Dictionary:
+	r["label"] = "Tidur"
+	var timing = e.actions.sleep_timing()
+	r["cost_minutes"] = int(timing["advance"])
+	_cost(r, "2 jam" if timing["nap"] else "sampai pagi")
+	if not _resolve_building(r, me, building_id, BED_KINDS, BED_EDGE,
+			explicit, "rumah atau kuil",
+			"Cari rumah atau kuil dulu untuk tidur aman."):
+		return r
+	var bed = r["building"]
+	var plan = e.actions.sleep_plan(me, bed)
+	r["plan"] = plan
+	r["cost_minutes"] = int(plan["advance"])
+	_cost(r, "2 jam" if plan["nap"] else "sampai pagi",
+		{"pangan": 1} if String(plan["pay"]).begins_with("bayar") else {})
+	var wake = int(plan["wake"])
+	r["desc"] = "%s di %s desa %s, bangun %02d:%02d, lelah -%d, badan +%d" % [
+		"Tidur siang" if plan["nap"] else "Tidur malam",
+		kind_name(bed.kind), bed.village, wake / 60, wake % 60,
+		35 if plan["nap"] else 75, 6 if plan["nap"] else 18]
+	if String(plan["pay"]) != "":
+		r["desc"] += ". " + String(plan["pay"]).capitalize()
+	return r
+
+
+func _resolve_temple(r: Dictionary, me, action: String,
+		building_id: int, explicit: bool) -> Dictionary:
+	r["label"] = "Ritual Kuil" if action == "ritual" else "Ramal di Kuil"
+	if action == "ritual":
+		_cost(r, "1 pangan · 60 mnt", {"pangan": 1})
+	if not _resolve_building(r, me, building_id, ["kuil"], TEMPLE_EDGE,
+			explicit, "kuil", "Dekati kuil untuk %s." % action):
+		return r
+	var temple = r["building"]
+	var v = temple.village
+	r["label"] = "%s Desa %s" % [
+		"Ritual Kuil" if action == "ritual" else "Ramal di Kuil", v]
+	if action == "ramal":
+		r["desc"] = "Tanda musim dan jadwal makhluk kuno"
+		if _cooldown_fail(r, "ramal", v,
+				"Sudah diramal hari ini di kuil desa %s." % v):
+			return r
+		return r
+	r["desc"] = "Sesaji 1 pangan (punya %d), lelah +10, percaya dan daya ritual naik, hasil ladang tidak pasti" % me.food
+	if me.food < 1:
+		return _fail(r, "Butuh 1 makanan untuk sesaji ritual. Jeda ritual tidak terpakai.")
+	if _cooldown_fail(r, "ritual", v,
+			"Butuh jeda, ritual desa %s sudah dilakukan hari ini." % v):
+		return r
+	return r
+
+
+func _resolve_pump(r: Dictionary, me, building_id: int,
+		explicit: bool) -> Dictionary:
+	r["label"] = "Pompa"
+	if not _resolve_building(r, me, building_id, ["sumur"], WELL_EDGE,
+			explicit, "sumur pompa", "Dekati sumur pompa desa."):
+		return r
+	var well = r["building"]
+	var on = bool(state.pump_by_village.get(well.village, false))
+	r["label"] = ("Matikan Pompa Desa " if on else "Nyalakan Pompa Desa ") \
+		+ well.village
+	r["desc"] = "Pompa desa %s %s, bara desa %s %s" % [well.village,
+		"mati, ladang kering pelan" if on else "menyala, ladang terairi",
+		well.village,
+		SimFestival.fmt_stock(float(state.coal_by_village[well.village]))]
+	if _cooldown_fail(r, "pompa", well.village,
+			"Pompa desa %s baru saja diubah." % well.village):
+		return r
+	return r
+
+
+func _resolve_destroy(r: Dictionary, me, building_id: int,
+		explicit: bool) -> Dictionary:
+	r["label"] = "Hancurkan"
+	r["danger"] = true
+	if building_id > 0:
+		if not _resolve_building(r, me, building_id, DESTROY_KINDS,
+				DESTROY_EDGE, explicit,
+				"struktur yang bisa roboh",
+				"Tidak ada struktur cukup dekat untuk dihancurkan."):
+			return r
+	else:
+		var target = e.sandbox.destroy_target(me, null)
+		if target == null:
+			return _fail(r, "Tidak ada struktur cukup dekat untuk dihancurkan.")
+		_set_building(r, target)
+	var target = r["building"]
+	var own = target.owner_person_id == me.person_id
+	r["label"] = "Hancurkan " + kind_name(target.kind)
+	r["desc"] = "%s desa %s%s. Dapat 1 kayu, lelah +6%s" % [
+		kind_name(target.kind), target.village,
+		" milikmu" if own else " bukan milikmu",
+		"" if own else ", warga melihat dan mengingat"]
+	return r
+
+
+func _resolve_creature(r: Dictionary, me, action: String) -> Dictionary:
+	r["at"] = e.creature_pos()
+	r["label"] = {"beri-makhluk": "Beri Makan Makhluk",
+		"sembah": "Sembah Makhluk", "buru": "Buru Makhluk Kuno"}[action]
+	r["danger"] = action == "buru"
+	if action == "beri-makhluk":
+		_cost(r, "2 pangan · 15 mnt", {"pangan": 2})
+		r["desc"] = "2 pangan dari tasmu (punya %d), suasana hatinya membaik" % me.food
+	elif action == "sembah":
+		r["desc"] = "Berlutut di hadapannya, lelah +6, daya ritual naik"
+	else:
+		r["desc"] = "Badanmu -22, lelah +15, makhluk terluka 35"
+	if not state.creature_alive:
+		return _fail(r, "Makhluk kuno sudah mati, bangkainya jadi cerita desa.")
+	if me.pos.distance_to(e.creature_pos()) > CREATURE_DIST:
+		return _fail(r, "Makhluk terlalu jauh, dekati jalur lewatnya. Ramal memberi tahu jadwalnya.")
+	if action == "beri-makhluk":
+		if me.food < 2:
+			return _fail(r, "Butuh 2 makanan untuk memberi makhluk kuno. Jeda tidak terpakai.")
+		if _cooldown_fail(r, action, "makhluk",
+				"Baru saja diberi makan, makhluk kuno kenyang."):
+			return r
+	if action == "sembah" and _cooldown_fail(r, action, "makhluk",
+			"Baru saja disembah, makhluk kuno tidak peduli pengulangan."):
+		return r
+	return r
+
+
+func _resolve_festival(r: Dictionary, me, action: String,
+		target_key: String) -> Dictionary:
+	var village = target_key
+	if village == "":
+		var best_d = 10.0
+		for v in ["A", "B"]:
+			var center = Geo.VILLAGE_A if v == "A" else Geo.VILLAGE_B
+			var d = me.pos.distance_to(center)
+			if d <= best_d \
+					and e.festival.record_for(v).status == "berlangsung":
+				best_d = d
+				village = v
+	r["label"] = {"urunan-pesta": "Urunan Pesta",
+		"ambil-jatah": "Ambil Jatah Dulu",
+		"abaikan-pesta": "Abaikan Pesta"}[action]
+	r["danger"] = action == "ambil-jatah"
+	if action == "urunan-pesta":
+		_cost(r, "1 pangan · 5 mnt", {"pangan": 1})
+	if village not in ["A", "B"]:
+		return _fail(r, "Tidak ada pesta panen berlangsung di alun-alun ini.")
+	r["village"] = village
+	r["at"] = Geo.VILLAGE_A if village == "A" else Geo.VILLAGE_B
+	var record = e.festival.record_for(village)
+	if record.status != "berlangsung" \
+			or me.pos.distance_to(r["at"]) > 10.0:
+		return _fail(r, "Tidak ada pesta panen berlangsung di alun-alun ini.")
+	var stock = float(state.field_by_village[village])
+	var thr = float(SimFestival.FESTIVAL_THRESHOLD[village])
+	var gap = e.festival.stock_gap_text(village)
+	if action == "urunan-pesta":
+		r["label"] = "Urunan Pesta Desa " + village
+		r["desc"] = "Stok %s dari ambang %s, %s. Tasmu %d pangan" % [
+			SimFestival.fmt_stock(stock), SimFestival.fmt_stock(thr),
+			gap, me.food]
+	elif action == "ambil-jatah":
+		r["desc"] = "Stok %s dari ambang %s, %s. Stok turun 1" % [
+			SimFestival.fmt_stock(stock), SimFestival.fmt_stock(thr), gap]
+	else:
+		r["label"] = "Abaikan Pesta Desa " + village
+		r["desc"] = "Biarkan warga memutuskan pukul 18.00, %s" % gap
+	if record.choice != "":
+		return _fail(r, "Kamu sudah memilih untuk pesta desa %s, satu pilihan per acara." % village)
+	if action == "urunan-pesta" and me.food < 1:
+		return _fail(r, "Tasmu kosong, tidak ada pangan untuk urunan pesta.")
+	if action == "urunan-pesta" and stock >= 120.0:
+		return _fail(r, "Lumbung desa %s penuh, urunanmu tidak muat." % village)
+	if action == "ambil-jatah" and stock < 1.0:
+		return _fail(r, "Lumbung desa %s kosong, tidak ada jatah untuk diambil." % village)
+	return r
+
+
+func _resolve_build(r: Dictionary, me, action: String,
+		facing: Vector2) -> Dictionary:
+	var kind = action.trim_prefix("bangun-")
+	var cost = SimSandbox.build_cost(kind)
+	var spot = SimSandbox.build_spot(me, facing)
+	var blocker = e.sandbox.build_blocker(kind, spot)
+	r["spot"] = spot
+	r["at"] = spot
+	r["label"] = "Tanam Pohon" if kind == "pohon" else \
+		"Pasang Peti" if kind == "peti" else "Bangun " + kind_name(kind)
+	_cost(r, "%d kayu · %d mnt" % [cost, r["cost_minutes"]],
+		{"kayu": cost})
+	r["desc"] = "Di titik bayangan depanmu. Kayu punya %d, lelah +8" % me.wood
+	if me.wood < cost:
+		return _fail(r, "Butuh %d kayu untuk bangun %s, tasmu %d kayu." % [
+			cost, kind, me.wood])
+	if me.fatigue >= 92.0:
+		return _fail(r, "Terlalu lelah untuk membangun, tidur dulu.")
+	if blocker != "":
+		return _fail(r, "Tidak bisa bangun di titik depanmu: %s." % blocker)
+	return r

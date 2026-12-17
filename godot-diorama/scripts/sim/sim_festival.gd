@@ -155,10 +155,10 @@ func invite_text(village: String) -> String:
 ## Pilihan pemain di alun-alun: urunan, ambil jatah dulu, abaikan.
 ## Satu pilihan per desa per acara, terikat acara supaya ganti
 ## wajah tidak menggandakan jatah. Hanya saksi memberi nama.
-func choose(action: String, me) -> String:
-	var village = ""
+func choose(action: String, me, target_village: String = "") -> String:
+	var village = target_village
 	var best_d = 10.0
-	for v in ["A", "B"]:
+	for v in (["A", "B"] if village == "" else []):
 		var center = Geo.VILLAGE_A if v == "A" else Geo.VILLAGE_B
 		var d = me.pos.distance_to(center)
 		if d <= best_d and record_for(v).status == "berlangsung":

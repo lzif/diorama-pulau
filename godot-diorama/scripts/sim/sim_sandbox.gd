@@ -6,6 +6,10 @@ const Geo = preload("res://scripts/geo.gd")
 const BuildingRecord = preload("res://scripts/sim/building_record.gd")
 const Person = preload("res://scripts/sim/person.gd")
 
+const DESTROY_KINDS = ["pagar", "peti", "pohon-tanam", "pohon",
+	"rumah", "rumah-pemain", "kuil", "bengkel", "pasar", "sumur",
+	"ladang", "gudang", "menara", "tembok", "alat", "mesin", "tambang"]
+
 var e: RefCounted
 var state: RefCounted
 
@@ -97,22 +101,20 @@ func _build_structure(action: String, me, facing: Vector2 = Vector2(0, 1)) -> St
 func destroy_target(me, locked = null):
 	if locked != null:
 		return locked if locked.condition > 0.0 \
-			and me.pos.distance_to(locked.pos) - locked.radius < 4.5 \
+			and locked.kind in DESTROY_KINDS \
+			and me.pos.distance_to(locked.pos) - locked.radius <= 4.5 \
 			else null
 	var best = null
 	var best_d = 99.0
 	for b in state.world.buildings:
-		if b.kind not in ["pagar", "peti", "pohon-tanam", "pohon",
-				"rumah", "rumah-pemain", "kuil", "bengkel", "pasar",
-				"sumur", "gudang", "menara", "tembok", "alat",
-				"mesin", "tambang"]:
+		if b.kind not in DESTROY_KINDS:
 			continue
 		if b.condition <= 0.0:
 			continue
 		var d = me.pos.distance_to(b.pos) - b.radius
 		# Utamakan struktur milik pemain, lalu jarak tepi terdekat.
 		var score = d - (2.5 if b.owner_person_id == me.person_id else 0.0)
-		if d < 4.0 and score < best_d:
+		if d <= 4.5 and score < best_d:
 			best_d = score
 			best = b
 	return best
@@ -179,10 +181,13 @@ func _toggle_pump(me, locked_well = null) -> String:
 
 ## Ubah terrain skala kecil di depan pemain, fondasi heightfield
 ## sudah bersih dan delta-nya tersimpan di save.
-func _mutate_terrain(action: String, me) -> String:
+func _mutate_terrain(action: String, me,
+		facing: Vector2 = Vector2(0, 1)) -> String:
 	if me.fatigue >= 92.0:
 		return "Terlalu lelah menggali tanah, tidur dulu."
-	var spot = me.pos + Vector2(0.0, 3.0)
+	var dir = facing.normalized() if facing.length() > 0.01 \
+		else Vector2(0.0, 1.0)
+	var spot = me.pos + dir * 3.0
 	var amount = 0.55 if action == "tanah-naik" else -0.55
 	var changed = state.world.mutate_area(spot, 4.0, amount)
 	me.fatigue = clampf(me.fatigue + 10.0, 0.0, 100.0)

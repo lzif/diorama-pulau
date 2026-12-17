@@ -543,8 +543,10 @@ func _build_village(center: Vector2, temple_heavy: bool) -> void:
 		var p := center + Vector2(cos(ang), sin(ang)) * 11.0
 		var rot := atan2(center.x - p.x, center.y - p.y)
 		var s := rng.randf_range(0.92, 1.08)
-		_build_house(village, Vector3(p.x, _ground_y(p.x, p.y), p.y), rot, s, i)
-		Decor.garden(self, village, p, rot, i, center)
+		var house = _build_house(village,
+			Vector3(p.x, _ground_y(p.x, p.y), p.y), rot, s, i)
+		Decor.garden(self, house, village, p, rot, i, center,
+			_ground_y(p.x, p.y) - 0.08, s)
 		_register_occupied(p, 2.9 * s, "rumah" + tag + str(i))
 		var front := p + Vector2(sin(rot), cos(rot)) * 3.8
 		waypoints.append(Vector3(front.x, _ground_y(front.x, front.y), front.y))
@@ -653,7 +655,7 @@ func _plaza(parent: Node3D, center: Vector2, radius: float) -> void:
 	parent.add_child(mi)
 	_ground_meshes.append(mi)
 
-func _build_house(parent: Node3D, pos: Vector3, rot_y: float, s: float, idx: int = 0) -> void:
+func _build_house(parent: Node3D, pos: Vector3, rot_y: float, s: float, idx: int = 0) -> Node3D:
 	var house := Node3D.new()
 	house.position = pos + Vector3(0, -0.08, 0)
 	house.rotation.y = rot_y
@@ -700,6 +702,7 @@ func _build_house(parent: Node3D, pos: Vector3, rot_y: float, s: float, idx: int
 		Vector3(3.9, 4.4, 3.3) * s, rot_y)
 	_register_fadeable(house, pos + Vector3(0, 2.0 * s, 0),
 		Vector3(2.6, 2.3, 2.3) * s, collider)
+	return house
 
 func _build_temple(parent: Node3D, pos: Vector3, s: float) -> void:
 	var temple := Node3D.new()
@@ -828,7 +831,7 @@ func _build_well(parent: Node3D, pos: Vector3) -> void:
 	for sx in [-1.05, 1.05]:
 		Geo.box(parent, pos + Vector3(sx, 1.5, 0), Vector3(0.16, 2.2, 0.16), WOOD_DARK)
 	Geo.box(parent, pos + Vector3(0, 2.52, 0), Vector3(2.3, 0.16, 0.28), WOOD_DARK)
-	Geo.prism(parent, pos + Vector3(0, 2.48, 0), Vector3(1.95, 0.55, 1.6), ROOF_COLORS[0])
+	Geo.prism(parent, pos + Vector3(0, 2.78, 0), Vector3(1.85, 0.48, 1.45), ROOF_COLORS[0])
 	# Pompa uap kecil di samping sumur, terhubung pipa ke sumur.
 	Geo.box(parent, pos + Vector3(1.75, 0.5, 0.6), Vector3(0.68, 1.0, 0.68), COPPER)
 	Geo.cyl(parent, pos + Vector3(1.9, 1.75, 0.6), 0.16, 1.0, BRASS, Vector3.ZERO, 10)
@@ -844,7 +847,7 @@ func _build_lamp(parent: Node3D, pos: Vector3, with_light: bool) -> void:
 	var lamp := Node3D.new()
 	lamp.position = pos
 	parent.add_child(lamp)
-	Geo.cyl(lamp, Vector3(0, 0.18, 0), 0.30, 0.36, STONE, Vector3.ZERO, 9)
+	Geo.cyl(lamp, Vector3(0, 0.15, 0), 0.23, 0.30, STONE, Vector3.ZERO, 9)
 	Geo.cyl(lamp, Vector3(0, 1.35, 0), 0.07, 2.7, WOOD_DARK, Vector3.ZERO, 8)
 	Geo.box(lamp, Vector3(0, 2.52, 0), Vector3(0.38, 0.08, 0.38), IRON)
 	Geo.box(lamp, Vector3(0, 2.94, 0), Vector3(0.38, 0.08, 0.38), IRON)
@@ -854,9 +857,9 @@ func _build_lamp(parent: Node3D, pos: Vector3, with_light: bool) -> void:
 				Vector3(0.06, 0.42, 0.06), IRON)
 	var lamp_mat := Geo.emissive_mat(Color(1.0, 0.72, 0.38), 0.4)
 	lamp_mats.append(lamp_mat)
-	Geo.box(lamp, Vector3(0, 2.73, 0), Vector3(0.26, 0.34, 0.26),
+	Geo.box(lamp, Vector3(0, 2.73, 0), Vector3(0.20, 0.28, 0.20),
 		Color(1, 0.78, 0.44), Vector3.ZERO, lamp_mat)
-	Geo.cone(lamp, Vector3(0, 3.14, 0), 0.34, 0.36, IRON, 8)
+	Geo.cone(lamp, Vector3(0, 3.10, 0), 0.27, 0.30, IRON, 8)
 	var pole_body := StaticBody3D.new()
 	var pole_shape := CollisionShape3D.new()
 	var pole_cyl := CylinderShape3D.new()
@@ -873,7 +876,7 @@ func _build_lamp(parent: Node3D, pos: Vector3, with_light: bool) -> void:
 		light.position = Vector3(0, 2.75, 0)
 		light.light_color = Color(1.0, 0.68, 0.36)
 		light.light_energy = 0.0
-		light.omni_range = 11.0
+		light.omni_range = 7.5
 		light.omni_attenuation = 1.1
 		light.shadow_enabled = false
 		lamp.add_child(light)

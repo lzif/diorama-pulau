@@ -63,6 +63,9 @@ func answer(action: String, speaker, listener) -> String:
 	if action == "rayu" and speaker.food <= 0:
 		return "Tasmu kosong, tidak ada pangan untuk merayu %s." \
 			% listener.display_name
+	if action == "rayu" and listener.hunger <= 70.0:
+		return "%s menolak panganmu, perutnya tidak cukup lapar untuk melunak." \
+			% listener.display_name
 	if e._cooldown_blocked("jawab", str(listener.person_id), 240):
 		return "%s baru saja mendengar jawabanmu, beri dia waktu." \
 			% listener.display_name

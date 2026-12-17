@@ -46,40 +46,45 @@ static func house_trim(house: Node3D, idx: int) -> void:
 		accent.lightened(0.18))
 
 
-## Kebun kain dan jalur aus di samping rumah: pagar rendah,
-## baris tanaman, jemuran, dan batu pijakan ke plaza.
-static func garden(b, parent: Node3D, pos: Vector2, rot: float,
-		idx: int, center: Vector2) -> void:
+## Kebun dan jemuran anak root rumah: rumah hancur, kebun dan
+## jemuran ikut hilang. Koordinat lokal rumah, sumbu x menyamping
+## dan z ke depan. Batu pijakan jalur tetap di tanah desa,
+## kecil dan gelap supaya tidak mendominasi plaza.
+static func garden(b, house: Node3D, village: Node3D, pos: Vector2,
+		rot: float, idx: int, center: Vector2, house_y: float,
+		scale_v: float) -> void:
+	var accent: Color = ACCENTS[idx % ACCENTS.size()]
 	var side = Vector2(cos(rot), -sin(rot))
 	var front = Vector2(sin(rot), cos(rot))
-	var base = pos + side * 3.1 + front * 0.6
-	var accent: Color = ACCENTS[idx % ACCENTS.size()]
 	for i in 4:
-		var p = base + front * (float(i) - 1.5) * 0.85
-		Geo.box(parent, Vector3(p.x, b._ground_y(p.x, p.y) + 0.32, p.y),
-			Vector3(0.13, 0.64, 0.13), WOOD_DARK, Vector3(0, rot, 0))
-		var crop = p + side * 0.55
-		Geo.sphere(parent,
-			Vector3(crop.x, b._ground_y(crop.x, crop.y) + 0.34, crop.y),
+		var lz = (float(i) - 1.5) * 0.85 + 0.6
+		var wp = pos + side * 3.1 + front * lz
+		var ly = (b._ground_y(wp.x, wp.y) - house_y) / scale_v
+		Geo.box(house, Vector3(3.1, ly + 0.32, lz),
+			Vector3(0.13, 0.64, 0.13), WOOD_DARK)
+		var crop = pos + side * 3.65 + front * lz
+		var cy = (b._ground_y(crop.x, crop.y) - house_y) / scale_v
+		Geo.sphere(house, Vector3(3.65, cy + 0.34, lz),
 			0.30, Color(0.40, 0.72, 0.34), Vector3(1, 0.75, 1))
-		Geo.sphere(parent,
-			Vector3(crop.x, b._ground_y(crop.x, crop.y) + 0.58, crop.y),
+		Geo.sphere(house, Vector3(3.65, cy + 0.58, lz),
 			0.13, Color(0.94, 0.55, 0.30))
-	var pole_a = pos - side * 2.9 + front * 1.4
-	var pole_b = pos - side * 2.9 - front * 1.4
-	for p in [pole_a, pole_b]:
-		Geo.cyl(parent, Vector3(p.x, b._ground_y(p.x, p.y) + 1.05, p.y),
+	for lz in [1.4, -1.4]:
+		var wp2 = pos - side * 2.9 + front * lz
+		var ly2 = (b._ground_y(wp2.x, wp2.y) - house_y) / scale_v
+		Geo.cyl(house, Vector3(-2.9, ly2 + 1.05, lz),
 			0.06, 2.1, WOOD_DARK, Vector3.ZERO, 7)
 	for i in 3:
-		var p = pole_a.lerp(pole_b, 0.22 + float(i) * 0.28)
-		Geo.box(parent, Vector3(p.x, b._ground_y(p.x, p.y) + 1.78, p.y),
-			Vector3(0.62, 0.72, 0.05),
+		var lz2 = lerpf(1.4, -1.4, 0.22 + float(i) * 0.28)
+		var wp3 = pos - side * 2.9 + front * lz2
+		var ly3 = (b._ground_y(wp3.x, wp3.y) - house_y) / scale_v
+		Geo.box(house, Vector3(-2.9, ly3 + 1.72, lz2),
+			Vector3(0.05, 0.66, 0.58),
 			[accent, CREAM, Color(0.94, 0.70, 0.36)][i],
-			Vector3(0, rot + PI / 2.0, 0.04))
+			Vector3(0.04, 0, 0))
 	for i in 4:
-		var p = pos.lerp(center, 0.16 + float(i) * 0.13)
-		Geo.cyl(parent, Vector3(p.x, b._ground_y(p.x, p.y) + 0.07, p.y),
-			0.42, 0.10, STONE.lightened(0.10), Vector3.ZERO, 9)
+		var p = pos.lerp(center, 0.20 + float(i) * 0.11)
+		Geo.cyl(village, Vector3(p.x, b._ground_y(p.x, p.y) + 0.045, p.y),
+			0.27, 0.07, STONE.darkened(0.16), Vector3.ZERO, 8)
 
 
 ## Lapak kain bergaris, baki dagangan, bunting, lentera oranye.
@@ -149,18 +154,30 @@ static func workshop_pole(shop: Node3D, lamp_mats: Array) -> void:
 			ORANGE_GLOW, Vector3.ZERO, lamp_mat)
 
 
-## Sumur terbuka: cincin batu, air terlihat, ember dan tali.
+## Sumur terbuka: cincin batu berongga, air terlihat dari atas,
+## ember tergantung di sisi, bukan menutup permukaan air.
 static func well_top(well: Node3D) -> void:
 	for i in 10:
 		var ang = float(i) / 10.0 * TAU
-		Geo.box(well, Vector3(cos(ang) * 1.02, 0.62, sin(ang) * 1.02),
-			Vector3(0.62, 1.05, 0.34), STONE.darkened(0.05 * float(i % 2)),
+		Geo.box(well, Vector3(cos(ang) * 1.02, 0.52, sin(ang) * 1.02),
+			Vector3(0.62, 0.86, 0.34), STONE.darkened(0.05 * float(i % 2)),
 			Vector3(0, -ang + PI / 2.0, 0))
-	Geo.cyl(well, Vector3(0, 1.16, 0), 1.22, 0.16, STONE.lightened(0.08),
-		Vector3.ZERO, 14, null, 1.22)
-	Geo.cyl(well, Vector3(0, 0.92, 0), 0.88, 0.08,
-		Color(0.22, 0.62, 0.72), Vector3.ZERO, 14)
-	Geo.cyl(well, Vector3(0, 1.95, 0), 0.035, 1.15, WOOD_DARK,
-		Vector3.ZERO, 6)
-	Geo.cyl(well, Vector3(0, 1.28, 0), 0.24, 0.34, WOOD,
-		Vector3.ZERO, 10, null, 0.19)
+	# Bibir sumur cincin torus, bukan cakram padat.
+	var rim := TorusMesh.new()
+	rim.inner_radius = 0.86
+	rim.outer_radius = 1.18
+	rim.rings = 18
+	rim.ring_segments = 7
+	rim.material = Geo.mat(STONE.lightened(0.08))
+	var rim_mi := MeshInstance3D.new()
+	rim_mi.mesh = rim
+	rim_mi.position.y = 0.98
+	well.add_child(rim_mi)
+	# Air di bawah bibir, cukup terang terbaca siang dan malam.
+	var water_mat := Geo.emissive_mat(Color(0.22, 0.68, 0.80), 0.85)
+	Geo.cyl(well, Vector3(0, 0.82, 0), 0.88, 0.07,
+		Color(0.22, 0.68, 0.80), Vector3.ZERO, 18, water_mat)
+	Geo.cyl(well, Vector3(0.42, 1.62, 0), 0.03, 0.95, WOOD_DARK,
+		Vector3(0, 0, 0.42), 6)
+	Geo.cyl(well, Vector3(0.62, 1.12, 0), 0.22, 0.32, WOOD,
+		Vector3.ZERO, 10, null, 0.17)

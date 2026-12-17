@@ -42,6 +42,10 @@ func occupied() -> Array:
 			"name": "pasar" + tag + "2"})
 	out.append({"pos": Vector2(-33, 12), "radius": 6.6, "name": "ladang"})
 	out.append({"pos": Vector2(21, 31.5), "radius": 6.6, "name": "ladangB"})
+	out.append({"pos": Geo.VILLAGE_A + Vector2(-5.2, 0), "radius": 0.55,
+		"name": "lampuA"})
+	out.append({"pos": Geo.VILLAGE_A + Vector2(6.0, 6.0), "radius": 0.8,
+		"name": "batuA"})
 	return out
 
 
@@ -57,6 +61,10 @@ func _run() -> void:
 	_test_result_and_queue()
 	await _test_hud_layout()
 	_test_onboarding_state()
+	_test_kind_lock_and_failures()
+	_test_help_patient_float_weather()
+	await _test_sheet_refresh_pill_queue()
+	_test_greeter_free_order()
 	await _test_destroy_integrity()
 	print("RESULT: %d PASS, %d FAIL" % [passes, failures])
 	quit(1 if failures > 0 else 0)
@@ -240,8 +248,8 @@ func _test_hud_layout() -> void:
 	hud._toggle_sheet("Lainnya")
 	await process_frame
 	check(hud._sheet.visible and not hud._cluster.visible
-		and not hud._top_row.visible and not hud._debug_btn.visible,
-		"A5 sheet terbuka kluster dan tombol belakang sembunyi")
+		and not hud._top_row.visible and hud._debug_btn.visible,
+		"A5 sheet terbuka kluster sembunyi Debug tetap terlihat")
 	var rows_ok = true
 	for row in hud._sheet_list.get_children():
 		if row.custom_minimum_size.y < 80.0:
@@ -342,4 +350,334 @@ func _test_destroy_integrity() -> void:
 	await process_frame
 	check(builder._ground_meshes.size() > 4,
 		"A7 jalan plaza dibangun ulang sesudah terrain berubah")
+	# Ladang hancur view hilang, kebun anak root rumah, air sumur ada.
+	var field_id = -1
+	for i in builder.occupied.size():
+		if String(builder.occupied[i]["name"]).begins_with("ladang"):
+			field_id = i + 1
+			break
+	builder.hide_structure_by_id(field_id,
+		builder.occupied[field_id - 1]["pos"])
+	var field_hidden = false
+	var garden_in_house = false
+	var well_water = false
+	for entry in builder.roofs:
+		var root_node = entry["root"] as Node3D
+		if int(entry.get("building_id", -1)) == field_id \
+				and not root_node.visible:
+			field_hidden = true
+		var stack: Array = [root_node]
+		while not stack.is_empty():
+			var node = stack.pop_back()
+			if node is MeshInstance3D:
+				var mi = node as MeshInstance3D
+				if mi.position.x > 2.8 and mi.position.x < 3.9:
+					garden_in_house = true
+				if mi.mesh is CylinderMesh:
+					var cm = mi.mesh as CylinderMesh
+					if absf(cm.top_radius - 0.88) < 0.01 \
+							and cm.material is StandardMaterial3D \
+							and (cm.material as StandardMaterial3D).emission_enabled:
+						well_water = true
+			for child in node.get_children():
+				stack.append(child)
+	check(field_hidden, "R8 ladang hancur root view hilang")
+	check(garden_in_house, "R8 kebun jemuran anak root rumah")
+	check(well_water, "R8 sumur air terlihat bukan cakram padat")
 	builder.queue_free()
+
+
+func _fresh(seed_v: int) -> Array:
+	var state = SimState.create(occupied(), seed_v)
+	return [state, SimEngine.new(state)]
+
+
+func _test_kind_lock_and_failures() -> void:
+	# Ritual lock rumah eksplisit batal, preview konteks rumah
+	# tetap menunjuk kuil sah terdekat.
+	var pair = _fresh(7201)
+	var state = pair[0]
+	var engine = pair[1]
+	var me = state.player()
+	var temple = state.world.find_kind("kuil", "A")
+	var house = state.world.find_kind("rumah", "A")
+	me.pos = temple.pos + Vector2(temple.radius + 1.0, 0)
+	me.food = 2
+	var prev = SimPreview.all(engine, -1, house.building_id, Vector2(0, 1))
+	check(int(prev["ritual"]["building_id"]) == temple.building_id,
+		"R1 preview ritual konteks rumah menunjuk kuil sah")
+	var tick0 = state.tick_count
+	var msg = engine.do_action("ritual", -1, house.building_id)
+	check(not bool(engine.last_result["ok"]) and me.food == 2
+		and state.tick_count == tick0
+		and engine._cooldown_remaining("ritual", "A") == 0
+		and String(engine.last_result["cost"]).contains("60"),
+		"R1 ritual lock rumah gagal nol efek nol waktu biaya terbaca")
+	# Ramal hanya kuil, pompa hanya sumur, tidur rumah atau kuil.
+	var well = state.world.find_kind("sumur", "A")
+	me.pos = well.pos + Vector2(well.radius + 1.0, 0)
+	engine.do_action("ramal", -1, well.building_id)
+	check(not bool(engine.last_result["ok"])
+		and state.tick_count == tick0,
+		"R1 ramal lock sumur gagal nol waktu")
+	me.pos = temple.pos + Vector2(temple.radius + 1.0, 0)
+	engine.do_action("pompa", -1, temple.building_id)
+	check(not bool(engine.last_result["ok"])
+		and state.tick_count == tick0,
+		"R1 pompa lock kuil gagal nol waktu")
+	var shop = state.world.find_kind("bengkel", "A")
+	me.pos = shop.pos + Vector2(shop.radius + 1.0, 0)
+	engine.do_action("tidur", -1, shop.building_id)
+	check(not bool(engine.last_result["ok"])
+		and state.tick_count == tick0,
+		"R1 tidur lock bengkel gagal nol waktu")
+	# Bantu lock rumah eksplisit gagal, bantu lock orang dan
+	# lock tempat mengikuti sasaran itu.
+	me.pos = house.pos + Vector2(house.radius + 1.0, 0)
+	engine.do_action("bantu", -1, house.building_id)
+	check(not bool(engine.last_result["ok"])
+		and state.tick_count == tick0,
+		"R1 bantu lock rumah gagal nol waktu")
+	var field = state.world.find_kind("ladang", "A")
+	me.pos = field.pos + Vector2(field.radius + 1.0, 0)
+	me.food = 0
+	state.field_by_village["A"] = 68.0
+	prev = SimPreview.all(engine, -1, field.building_id, Vector2(0, 1))
+	engine.do_action("bantu", int(prev["bantu"]["person_id"]),
+		int(prev["bantu"]["building_id"]))
+	check(bool(engine.last_result["ok"])
+		and int(engine.last_result["building_id"]) == field.building_id,
+		"R3 bantu mengikuti lock tempat ladang")
+	# Hancurkan lampu dan batu batal, ladang boleh.
+	var lamp = state.world.find_kind("lampu", "A")
+	me.pos = lamp.pos + Vector2(1, 0)
+	tick0 = state.tick_count
+	engine.do_action("hancurkan", -1, lamp.building_id)
+	check(not bool(engine.last_result["ok"]) and lamp.condition > 0.0
+		and state.tick_count == tick0,
+		"R1 hancurkan lampu gagal struktur tetap utuh")
+	me.pos = field.pos + Vector2(field.radius + 1.0, 0)
+	engine.do_action("hancurkan", -1, field.building_id)
+	check(bool(engine.last_result["ok"]) and field.condition <= 0.0,
+		"R8 hancurkan ladang berhasil record roboh")
+	# Ramal kedua: gagal terstruktur nol waktu.
+	pair = _fresh(7202)
+	state = pair[0]
+	engine = pair[1]
+	me = state.player()
+	temple = state.world.find_kind("kuil", "A")
+	me.pos = temple.pos + Vector2(temple.radius + 1.0, 0)
+	engine.do_action("ramal", -1, temple.building_id)
+	check(bool(engine.last_result["ok"]), "R2 ramal pertama jalan")
+	tick0 = state.tick_count
+	msg = engine.do_action("ramal", -1, temple.building_id)
+	check(not bool(engine.last_result["ok"])
+		and msg.contains("diramal")
+		and String(engine.last_result["cost"]).contains("20")
+		and state.tick_count == tick0,
+		"R2 ramal kedua gagal alasan biaya nol waktu")
+	prev = SimPreview.all(engine, -1, temple.building_id, Vector2(0, 1))
+	check(not bool(prev["ramal"]["ok"])
+		and String(prev["ramal"]["reason"]).contains("diramal"),
+		"R2 preview ramal cooldown tidak ok alasan terbaca")
+	# Bantu cooldown dan uap cooldown gagal nol efek.
+	pair = _fresh(7203)
+	state = pair[0]
+	engine = pair[1]
+	me = state.player()
+	me.pos = Geo.VILLAGE_A + Vector2(2.6, 3.4)
+	me.food = 0
+	state.field_by_village["A"] = 68.0
+	engine.do_action("bantu")
+	var food_after = me.food
+	tick0 = state.tick_count
+	engine.do_action("bantu")
+	check(not bool(engine.last_result["ok"]) and me.food == food_after
+		and state.tick_count == tick0,
+		"R2 bantu cooldown gagal nol upah nol waktu")
+	prev = SimPreview.all(engine, -1, -1, Vector2(0, 1))
+	check(not bool(prev["bantu"]["ok"]),
+		"R2 preview bantu cooldown tidak ok")
+	var steam_target = state.persons[1]
+	steam_target.pos = me.pos + Vector2(1.4, 0)
+	steam_target.health = 100.0
+	me.fatigue = 0.0
+	state.coal_by_village["A"] = 5.0
+	engine.do_action("uap", steam_target.person_id)
+	check(bool(engine.last_result["ok"]), "R2 uap pertama jalan")
+	var coal_after = float(state.coal_by_village["A"])
+	tick0 = state.tick_count
+	engine.do_action("uap", steam_target.person_id)
+	check(not bool(engine.last_result["ok"])
+		and float(state.coal_by_village["A"]) == coal_after
+		and state.tick_count == tick0,
+		"R2 uap cooldown gagal nol bara nol waktu")
+	prev = SimPreview.all(engine, steam_target.person_id, -1, Vector2(0, 1))
+	check(not bool(prev["uap"]["ok"])
+		and String(prev["uap"]["reason"]).contains("panas"),
+		"R2 preview uap cooldown tidak ok alasan terbaca")
+
+
+func _test_help_patient_float_weather() -> void:
+	# Bantu lock orang mengikuti orang itu walau tempat lain dekat.
+	var pair = _fresh(7211)
+	var state = pair[0]
+	var engine = pair[1]
+	var me = state.player()
+	var worker = state.persons[1]
+	me.pos = Geo.VILLAGE_A + Vector2(2.6, 3.4)
+	worker.pos = me.pos + Vector2(1.2, 0)
+	worker.job = "Petani"
+	state.field_by_village["A"] = 68.0
+	var prev = SimPreview.all(engine, worker.person_id, -1, Vector2(0, 1))
+	check(int(prev["bantu"]["person_id"]) == worker.person_id,
+		"R3 preview bantu membawa lock orang")
+	engine.do_action("bantu", int(prev["bantu"]["person_id"]),
+		int(prev["bantu"]["building_id"]))
+	check(bool(engine.last_result["ok"])
+		and int(engine.last_result["person_id"]) == worker.person_id,
+		"R3 bantu eksekusi orang yang sama")
+	# Pasien Rawat dikunci sejak preview sheet.
+	pair = _fresh(7212)
+	state = pair[0]
+	engine = pair[1]
+	me = state.player()
+	me.pos = Geo.VILLAGE_A
+	me.health = 90.0
+	var patient = state.persons[1]
+	var nearer = state.persons[2]
+	patient.health = 40.0
+	patient.pos = me.pos + Vector2(2.0, 0)
+	nearer.health = 30.0
+	nearer.pos = me.pos + Vector2(3.0, 0)
+	prev = SimPreview.all(engine, patient.person_id, -1, Vector2(0, 1))
+	check(int(prev["sembuh"]["person_id"]) == patient.person_id,
+		"R3 preview Rawat mengunci pasien")
+	nearer.pos = me.pos + Vector2(0.7, 0)
+	engine.do_action("sembuh", int(prev["sembuh"]["person_id"]))
+	check(patient.health > 55.0 and nearer.health < 40.0,
+		"R3 Rawat pasien sheet tidak diganti yang lebih dekat")
+	# Float memakai posisi saat aksi, sebelum knockback pukul.
+	var target = state.persons[3]
+	target.pos = me.pos + Vector2(1.4, 0)
+	var at_before = target.pos
+	engine.do_action("pukul", target.person_id)
+	check((engine.last_result["at"] as Vector2).is_equal_approx(at_before),
+		"R6 float pukul di posisi saat aksi")
+	# Hujan dan petir beda variant.
+	state.minute_of_day = 600.0
+	me.fatigue = 0.0
+	engine.do_action("kuasa")
+	var variants: Array = []
+	for e in state.events:
+		if e.kind == "weather":
+			variants.append(e.variant)
+	check(variants.size() == 1 and variants[0] in ["hujan", "petir"],
+		"R6 cuaca membawa variant hujan atau petir")
+	# Tanah mengikuti arah hadap preview dan eksekusi.
+	pair = _fresh(7213)
+	state = pair[0]
+	engine = pair[1]
+	me = state.player()
+	me.pos = Geo.VILLAGE_A + Vector2(0, 16)
+	me.fatigue = 0.0
+	prev = SimPreview.all(engine, -1, -1, Vector2(1, 0))
+	var spot: Vector2 = prev["tanah-naik"]["at"]
+	check(spot.x > me.pos.x + 2.0,
+		"R8 preview tanah naik di depan arah hadap timur")
+	var h_before = state.world.height_at(spot.x, spot.y)
+	engine.do_action("tanah-naik", -1, -1, Vector2(1, 0))
+	check(bool(engine.last_result["ok"])
+		and state.world.height_at(spot.x, spot.y) > h_before + 0.2,
+		"R8 tanah naik eksekusi di titik preview timur")
+
+
+func _test_sheet_refresh_pill_queue() -> void:
+	var hud = HudScript.new()
+	root.add_child(hud)
+	await process_frame
+	# Pill Dekat panel kontras, bukan teks telanjang.
+	var style = hud._near_pill.get_theme_stylebox("panel") as StyleBoxFlat
+	check(style != null and style.bg_color.a > 0.9
+		and style.bg_color.get_luminance() < 0.12,
+		"R4 pill Dekat panel gelap kontras ter-render")
+	# Sheet kategori terbuka dibangun ulang saat preview berubah.
+	var pair = _fresh(7221)
+	var state = pair[0]
+	var engine = pair[1]
+	var me = state.player()
+	var temple = state.world.find_kind("kuil", "A")
+	me.pos = temple.pos + Vector2(temple.radius + 1.0, 0)
+	me.food = 1
+	hud.set_context_kind("kuil", "Kuil Kepercayaan desa A")
+	hud.set_action_previews(SimPreview.all(engine, -1,
+		temple.building_id, Vector2(0, 1)))
+	hud._toggle_sheet("Kuasa")
+	await process_frame
+	var ritual_row = null
+	for row in hud._sheet_list.get_children():
+		if row is Button and _row_text(row).contains("Ritual"):
+			ritual_row = row
+	check(ritual_row != null and not (ritual_row as Button).disabled,
+		"R5 baris ritual sheet Kuasa aktif saat sesaji ada")
+	me.food = 0
+	hud.set_action_previews(SimPreview.all(engine, -1,
+		temple.building_id, Vector2(0, 1)))
+	await process_frame
+	ritual_row = null
+	for row in hud._sheet_list.get_children():
+		if row is Button and _row_text(row).contains("Ritual"):
+			ritual_row = row
+	check(ritual_row != null and (ritual_row as Button).disabled
+		and _row_text(ritual_row).contains("Butuh 1"),
+		"R5 sheet terbuka refresh baris tidak ok disabled alasan terbaca")
+	check(hud._debug_btn.visible,
+		"R9 Debug tetap terlihat saat sheet terbuka")
+	# Antrian prioritas: hasil lokal dan luka tidak dibuang event dunia.
+	hud._toast_until = 0.0
+	hud._toast_queue.clear()
+	hud.set_message("Hasil aksi lokal", 2)
+	for i in 14:
+		hud.set_message("Event dunia %d" % i, 0)
+	hud.set_message("Luka jatuh", 2)
+	var texts: Array = [hud._toast.text]
+	for entry in hud._toast_queue:
+		texts.append(entry["text"])
+	check(texts.has("Hasil aksi lokal") and texts.has("Luka jatuh"),
+		"R6 antrian prioritas hasil lokal dan luka tidak dibuang")
+	hud.queue_free()
+
+
+func _test_greeter_free_order() -> void:
+	var pair = _fresh(7231)
+	var state = pair[0]
+	var engine = pair[1]
+	var me = state.player()
+	var greeter = state.persons[1]
+	state.greeter_person_id = greeter.person_id
+	state.onboarding_done = {"bantu": true}
+	var saved = state.to_dict(0)
+	var restored = SimState.from_dict(saved)
+	check(restored.greeter_person_id == greeter.person_id
+		and bool(restored.onboarding_done.get("bantu", false)),
+		"R7 greeter dan milestone awet di save")
+	# Urutan bebas: makan dulu tercatat, bicara sesudah bantu jalan.
+	me.pos = Geo.VILLAGE_A + Vector2(2.6, 3.4)
+	me.food = 1
+	me.hunger = 80.0
+	engine.do_action("makan")
+	check(bool(engine.last_result["ok"]),
+		"R7 makan sebelum bicara tetap jalan")
+	greeter.pos = me.pos + Vector2(1.2, 0)
+	engine.do_action("bicara", greeter.person_id)
+	check(bool(engine.last_result["ok"]),
+		"R7 bicara sesudah aksi lain tidak kena jeda onboarding")
+
+
+func _row_text(row: Node) -> String:
+	var out = ""
+	for node in row.get_children():
+		if node is Label:
+			out += String(node.text) + " "
+		out += _row_text(node)
+	return out

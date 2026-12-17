@@ -159,11 +159,7 @@ func _help_work(me, near, locked_place = null) -> String:
 
 ## Rencana tidur yang sama untuk preview tombol dan eksekusi:
 ## tempat, menit maju, jam bangun, dan bayaran atau utang.
-func sleep_plan(me, locked_bed = null) -> Dictionary:
-	var bed = locked_bed if locked_bed != null else state.world.nearest(
-		me.pos, ["rumah", "kuil", "rumah-pemain"], 6.5)
-	if bed == null:
-		return {}
+func sleep_timing() -> Dictionary:
 	var minute = state.minute_of_day
 	var advance: int
 	var nap = false
@@ -175,6 +171,18 @@ func sleep_plan(me, locked_bed = null) -> Dictionary:
 		if advance <= 0:
 			advance += 1440
 		advance = mini(advance, 840)
+	return {"advance": advance, "nap": nap,
+		"wake": int(minute + advance) % 1440}
+
+
+func sleep_plan(me, locked_bed = null) -> Dictionary:
+	var bed = locked_bed if locked_bed != null else state.world.nearest(
+		me.pos, ["rumah", "kuil", "rumah-pemain"], 6.5)
+	if bed == null:
+		return {}
+	var timing = sleep_timing()
+	var advance: int = timing["advance"]
+	var nap: bool = timing["nap"]
 	var pay = ""
 	if bed.kind == "rumah" and bed.owner_person_id > 0 \
 			and bed.owner_person_id != me.person_id:
@@ -183,7 +191,7 @@ func sleep_plan(me, locked_bed = null) -> Dictionary:
 	elif bed.kind == "rumah-pemain" and bed.owner_person_id != me.person_id:
 		pay = "menempati rumah tokoh lama, tagihan ikut"
 	return {"bed": bed, "advance": advance, "nap": nap,
-		"wake": int(minute + advance) % 1440, "pay": pay}
+		"wake": int(timing["wake"]), "pay": pay}
 
 
 func _sleep(me, locked_bed = null) -> String:
@@ -267,8 +275,6 @@ func _clarify_rumor(me, near) -> String:
 func _claim_identity(me, near) -> String:
 	if near == null:
 		return "Dekati warga yang mengenal tokoh lamamu."
-	if e._cooldown_blocked("mengaku", str(near.person_id), 720):
-		return "%s sudah mendengar pengakuanmu, buktikan dengan perbuatan." % near.display_name
 	var best_old = -1
 	var best_strength = 0.0
 	for m in near.memories:
@@ -294,6 +300,8 @@ func _claim_identity(me, near) -> String:
 		state.remember(near, "mengaku", me.person_id, 1.0,
 			"Tokoh lama yang kembali mengukuhkan namanya.")
 		return "%s sudah mengakui tokoh lama itu sebelumnya. Nama terukuhkan, tidak bertambah lagi." % near.display_name
+	if e._cooldown_blocked("mengaku", str(near.person_id), 720):
+		return "%s sudah mendengar pengakuanmu, buktikan dengan perbuatan." % near.display_name
 	if best_strength >= 1.8 or state.rng.randf() < clampf(
 			0.25 + best_strength * 0.12, 0.0, 0.85):
 		state.claimed_old_person_ids.append(best_old)

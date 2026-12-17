@@ -1,7 +1,11 @@
 # Diorama Pulau — Godot 4 Android
 
-v0.4.0: Paket A Astra plus arah seni D gabungan terkunci pemilik
-17 Desember 2026. Fondasi miniatur kayu dicat bersih, jejak hidup
+v0.4.1: fix round review Paket A dan arah seni D, 17 Desember
+2026. Satu resolver bersama untuk preview dan eksekusi, hasil
+gagal terstruktur nol efek, sheet segar saat preview berubah,
+marker mengikuti badan view, sumur terbuka berair, greeter dan
+milestone onboarding awet di save. Basis v0.4.0 Paket A Astra
+plus arah seni D gabungan terkunci pemilik. Fondasi miniatur kayu dicat bersih, jejak hidup
 buku cerita dari kebun, kain jemuran, lapak bergaris, dan jalur
 aus, dua kutub cahaya teal rune kuil lawan oranye api bengkel
 dan lentera, warga di pusat adegan, medieval magic steampunk
@@ -790,3 +794,44 @@ suksesi pengikut.
   primitif 433859, objek digambar 419. Angka mesin ini bukan
   FPS HP. Screenshot pagi senja malam dewa dan sheet kuil
   dicek visual terhadap arah D terkunci.
+
+## v0.4.1 fix round review
+
+- Validasi jenis lock per aksi lewat satu pintu: ritual dan
+  ramal hanya kuil, pompa hanya sumur, tidur hanya rumah atau
+  kuil, bantu hanya tempat kerja sah atau warga, hancurkan
+  hanya struktur yang view-nya bisa hilang. Preview dan
+  eksekusi memakai resolver yang sama, sasaran eksplisit dari
+  baris sheet tidak diganti tetangga.
+- Hasil aksi terstruktur berisi ok, alasan, dan biaya. Aksi
+  gagal nol efek, nol waktu, nol onboarding. Ramal kedua,
+  bantu cooldown, dan uap cooldown diuji sebagai regresi.
+- Bantu mengikuti lock orang dan tempat, pasien Rawat dikunci
+  sejak sheet, jarak preview dan eksekusi diseragamkan.
+- Marker mengikuti node view warga dengan cincin dan ujung
+  emas, pill Dekat panel gelap kontras, tap badan mengecek
+  HUD dan bangunan penghalang lewat raycast.
+- Sheet terbuka dibangun ulang saat preview berubah dan sim
+  dibekukan selama sheet terbuka. Baris tidak ok redup,
+  disabled, alasan terbaca.
+- Antrian pesan berprioritas, hasil lokal dan luka tidak
+  dibuang event dunia. Hujan dan petir beda efek, float dan
+  transfer memakai posisi saat aksi dimulai.
+- Greeter onboarding dan milestone bicara, bantu, makan,
+  tidur disimpan di save dan bebas urutan. Tahap tidur tidak
+  merebut lock pemain.
+- Sumur cincin terbuka dengan air terlihat, kepala lampu dan
+  batu pijakan mengecil, kebun dan jemuran anak root rumah,
+  ladang hancur view-nya hilang, tanah naik dan turun
+  mengikuti arah hadap sesuai preview.
+- Kamera dewa memuat pulau utuh di 16:9, kartu status ringkas,
+  Debug tetap terlihat keputusan pemilik.
+- Verifikasi v0.4.1: test_sim 144, test_dialogue 44,
+  test_festival 41, test_apprentice 41, test_followers 51,
+  test_succession 30, test_paket_a 74, test_resume 99
+  termasuk Sim30 seed 20261216 dan 777, test_input ALL TESTS
+  PASS, semua 0 FAIL. Profiling render perangkat lunak
+  kamera karakter desa A: draw call rata-rata 273, node 876,
+  primitif 417185, objek digambar 526. Angka mesin ini bukan
+  FPS HP. Screenshot dewa pagi, marker pagi dan malam dua
+  warga, sumur pagi, dan sheet kuil dicek visual.

@@ -93,6 +93,12 @@ func build_fields(center: Vector2, rot_y: float, village_tag: String = "A") -> v
 		0.34, Color(0.94, 0.68, 0.30), Vector3(1, 0.75, 1))
 
 
+	# Root ladang terdaftar seperti bangunan lain: hancur di sim,
+	# strip dan tanaman view ikut hilang, bukan tinggal hamparan.
+	b._register_fadeable(field, Vector3(center.x,
+		b._ground_y(center.x, center.y) + 0.5, center.y),
+		Vector3(6.2, 1.0, 4.2))
+
 func build_dock() -> void:
 	var dock = Node3D.new()
 	b.add_child(dock)

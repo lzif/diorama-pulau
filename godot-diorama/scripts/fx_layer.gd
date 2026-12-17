@@ -26,9 +26,12 @@ func _ready() -> void:
 	_marker = Node3D.new()
 	add_child(_marker)
 	_marker_ring = _flat_ring(_marker, 0.62, Color(0.35, 0.95, 0.88))
-	_marker_tip = Geo.cone(_marker, Vector3(0, 2.35, 0), 0.20, 0.5,
-		Color(0.35, 0.95, 0.88), 8)
+	_marker_tip = Geo.cone(_marker, Vector3(0, 2.28, 0), 0.26, 0.58,
+		Color(1.0, 0.78, 0.30), 8)
 	_marker_tip.rotation.x = PI
+	_marker_tip.material_override = Geo.emissive_mat(
+		Color(1.0, 0.78, 0.30), 2.4)
+	_marker_tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_marker.visible = false
 	_player_ring = _flat_ring(self, 0.55, Color(1.0, 0.92, 0.72))
 	_ghost = Node3D.new()
@@ -130,6 +133,26 @@ func spawn_float(pos: Vector2, text: String, color: Color) -> void:
 	_effects.append({"node": label, "t": 0.0, "life": 2.2, "kind": "float"})
 
 
+## Hujan singkat: garis air miring dan cincin genangan,
+## tanpa batang petir dan tanpa bekas hangus.
+func spawn_rain(pos: Vector2) -> void:
+	var node := Node3D.new()
+	var gy = _ground_y(pos.x, pos.y)
+	node.position = Vector3(pos.x, gy, pos.y)
+	add_child(node)
+	var rain_mat := Geo.emissive_mat(Color(0.55, 0.82, 1.0), 1.6)
+	for i in 14:
+		var ang = float(i) * 2.39996
+		var rad = 0.5 + float(i % 5) * 0.55
+		Geo.box(node, Vector3(cos(ang) * rad, 2.6 + float(i % 3) * 0.8,
+			sin(ang) * rad), Vector3(0.045, 1.15, 0.045),
+			Color(0.55, 0.82, 1.0), Vector3(0.18, 0, 0.10), rain_mat)
+	_flat_ring(node, 1.7, Color(0.45, 0.78, 0.98))
+	Geo.cyl(node, Vector3(0, 0.06, 0), 1.15, 0.05,
+		Color(0.25, 0.58, 0.78), Vector3.ZERO, 16)
+	_effects.append({"node": node, "t": 0.0, "life": 2.4, "kind": "rain"})
+
+
 ## Titik sambaran petir diperlihatkan: batang cahaya, cincin,
 ## dan bekas hangus singkat di koordinat nyata sim.
 func spawn_lightning(pos: Vector2) -> void:
@@ -179,6 +202,8 @@ func _process(delta: float) -> void:
 				(node as Label3D).modulate.a = 1.0 - t * t
 			"bolt":
 				node.visible = t < 0.35 or (t > 0.5 and t < 0.7) or t > 0.85
+			"rain":
+				node.position.y -= delta * 1.4
 			"transfer":
 				var a: Vector2 = fx["from"]
 				var b: Vector2 = fx["to"]
