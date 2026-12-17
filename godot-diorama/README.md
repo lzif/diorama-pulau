@@ -397,3 +397,34 @@ hidup kasar. Total 25 person termasuk pemain.
   safe area, pill jam tidak beririsan kartu status dan baris
   kanan atas. Screenshot warga dan sheet kuil v2.4 dilihat
   sendiri, nol kepotong.
+
+## Fase 7, lanjut dari dunia yang sama (skema save v4)
+
+- Bug save hidup sejak v2.4 dibereskan: record bangunan lama
+  dipisahkan dari pembangunan footprint view. Sebelumnya objek
+  dunia bersama dipakai ulang sebagai dunia segar, footprint
+  mengosongkan record yang sama, jadi peti pagar mesin pemain
+  hilang dan pemilik serta kondisi bangunan statis ke-reset tiap
+  aplikasi dibuka lagi. Tes lama lolos karena restore dipanggil
+  tanpa argumen dunia ketiga. Sekarang jalur aplikasi asli diuji
+  di `tests/test_resume.gd` dengan footprint world_builder.
+- Warga yang sedang berjalan lanjut dari aktivitas, target, dan
+  sisa rute yang sama. Save lama mulai dari posisi tersimpan
+  dengan jalur kosong, tanpa mengundi ulang sifat.
+- Status load eksplisit: ok, dari-backup, belum-ada,
+  versi-masa-depan, rusak. Save versi lebih baru berhenti aman,
+  autosave diblokir dan file tidak disentuh. Save rusak semantik
+  jatuh ke backup. Dua-duanya rusak dikarantina dengan akhiran
+  waktu, tidak dihapus dan tidak ditimpa diam-diam. Backup
+  ditulis atomik tmp lalu rename seperti file utama.
+- Makhluk kuno yang sudah mati tidak lagi menginjak ladang.
+  Warga yang sudah tiba tidak menghitung ulang A star tiap tick.
+- Uji: test_resume 53 PASS termasuk ekuivalensi save load hari 15
+  dan sesaat sebelum ganti hari nol selisih keputusan, catch-up
+  0 1 1440 menit sama dengan tick manual, migrasi v1 v2 v3 ke v4,
+  Sim30 seed 20261216 dan 777 dua-duanya 25 hidup, kematian
+  pemain nol, nol warga macet sehari penuh. Ukuran save hari 0
+  sekitar 15,3 KB, hari 30 sekitar 17,6 sampai 18,5 KB.
+- Named limit tersisa: spawn bebas dan kuasa dewa penuh, NSFW,
+  kesetaraan NPC penuh, festival dan politik faksi penuh,
+  animasi prosedural, dialog satu baris. Status menunggu uji HP.

@@ -36,7 +36,18 @@ func to_dict() -> Dictionary:
 		"ambition": ambition, "loyalty": loyalty, "fear": fearfulness,
 		"food": food, "wood": wood, "alive": alive, "coarse": coarse,
 		"memories": memories, "death_day": death_day,
+		# Fase 7 skema v4: warga yang sedang berjalan lanjut dari
+		# aktivitas, target, dan sisa rute yang sama sesudah load.
+		"activity": activity, "target_x": target.x, "target_z": target.y,
+		"path": _path_to_array(),
 	}
+
+
+func _path_to_array() -> Array:
+	var out: Array = []
+	for point in path:
+		out.append([snappedf(point.x, 0.001), snappedf(point.y, 0.001)])
+	return out
 
 
 static func from_dict(d: Dictionary) -> RefCounted:
@@ -49,7 +60,16 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	p.job = String(d.get("job", "petani"))
 	p.faction = String(d.get("faction", "warga"))
 	p.pos = Vector2(float(d.get("x", 0.0)), float(d.get("z", 0.0)))
-	p.target = p.pos
+	# Save lama tanpa target dan rute: mulai dari posisi tersimpan,
+	# jalur kosong, jadwal menghitung ulang seperti semula.
+	p.target = Vector2(float(d.get("target_x", p.pos.x)),
+		float(d.get("target_z", p.pos.y)))
+	p.activity = String(d.get("activity", "jalan"))
+	var saved_path: Array[Vector2] = []
+	for point in d.get("path", []):
+		if point is Array and point.size() >= 2:
+			saved_path.append(Vector2(float(point[0]), float(point[1])))
+	p.path = saved_path
 	p.hunger = float(d.get("hunger", 25.0))
 	p.fatigue = float(d.get("fatigue", 20.0))
 	p.health = float(d.get("health", 100.0))

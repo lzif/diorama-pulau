@@ -38,6 +38,8 @@ var _tick_acc := 0.0
 var _save_acc := 0.0
 var _message_until := 0.0
 var _saved: Dictionary = {}
+var _load_status := "belum-ada"
+var _load_blocked := false
 var _world_data: RefCounted
 var _creature: Node3D
 var _builder: Node3D
@@ -79,7 +81,10 @@ func _ready() -> void:
 	_build_environment()
 	# Save dimuat sebelum dunia digambar supaya mutasi heightfield
 	# dari save adalah yang tergambar, bukan terrain dasar.
-	_saved = SaveManager.load_dict()
+	var load_result = SaveManager.load_with_status()
+	_saved = load_result["dict"]
+	_load_status = String(load_result["status"])
+	_load_blocked = bool(load_result["blocked"])
 	_world_data = WorldData.new()
 	_world_data.apply_height_deltas(_saved.get("height_deltas", {}))
 	_builder = WorldBuilder.new()
@@ -114,7 +119,14 @@ func _ready() -> void:
 	_hud.time_preset.connect(_set_time_preset)
 	_hud.game_action.connect(_on_game_action)
 	_hud.debug_action.connect(_on_debug_action)
-	_hud.set_message("Kamu pendatang lapar di tepi desa. Bantu kerja, makan, cari tempat tidur.")
+	if _load_status == "versi-masa-depan":
+		_hud.set_message("Save ini dari versi game lebih baru. Autosave dimatikan supaya save tidak tertimpa, perbarui game untuk melanjutkan.")
+	elif _load_status == "rusak":
+		_hud.set_message("Save lama rusak dan dikarantina, tidak dihapus. Dunia baru dimulai.")
+	elif _load_status == "dari-backup":
+		_hud.set_message("Save utama rusak, dunia dipulihkan dari backup.")
+	else:
+		_hud.set_message("Kamu pendatang lapar di tepi desa. Bantu kerja, makan, cari tempat tidur.")
 	_sync_dynamic_structures()
 
 	_time_current = TIME_PRESETS["pagi"].duplicate()
@@ -199,6 +211,7 @@ func _init_sim() -> void:
 	# Restore mencocokkan record save ke footprint berdasarkan id dan
 	# jenis, dan menangani save v1 tanpa person.
 	_sim = SimState.restore(_saved, _world["occupied"], _world_data)
+	_sim.save_blocked = _load_blocked
 	_engine = SimEngine.new(_sim)
 	# Catch-up maksimal satu hari game, badan pemain tidak dihukum,
 	# dan disimpan segera supaya tidak berulang saat dibuka lagi.

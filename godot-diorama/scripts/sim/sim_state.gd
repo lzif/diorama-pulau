@@ -6,7 +6,7 @@ const WorldData = preload("res://scripts/sim/world_data.gd")
 const SimEvent = preload("res://scripts/sim/sim_event.gd")
 const Geo = preload("res://scripts/geo.gd")
 
-const SCHEMA_VERSION = 3
+const SCHEMA_VERSION = 4
 const NAMES_A = ["Sari", "Bimo", "Ratri", "Danu", "Wulan", "Agus",
 	"Intan", "Rudi", "Maya", "Eko", "Laras", "Joko", "Nia", "Bambang",
 	"Dewi", "Tono"]
@@ -83,6 +83,10 @@ var belief_by_village: Dictionary = {"A": 40.0, "B": 35.0}
 var dependence: float = 0.0
 var last_ritual_day: int = -10
 ## Fase 6c: makhluk kuno sebagai cuaca hidup.
+## True kalau save yang ada tidak boleh ditimpa autosave, misalnya
+## versi skema lebih baru dari aplikasi ini. Runtime saja, tidak
+## ikut tersimpan. Diisi main dari status load SaveManager.
+var save_blocked: bool = false
 var creature_health: float = 300.0
 var creature_mood: float = 0.0
 var creature_alive: bool = true
@@ -126,12 +130,16 @@ static func restore(saved: Dictionary, occupied: Array,
 				saved.get("height_deltas", {}))
 		return s
 	var s = from_dict(saved, world_v)
-	# Footprint view adalah sumber posisi dan jenis. Pemilik dan
-	# kondisi dari save hanya diterima kalau id dan jenis cocok.
-	var fresh_world = world_v if world_v != null else WorldData.new()
+	# Record lama dipisahkan dari pembangunan footprint. Dulu objek
+	# dunia bersama view dipakai lagi sebagai fresh_world, lalu
+	# load_footprints mengosongkan buildings yang sama dengan record
+	# save, jadi struktur dinamis hilang dan pemilik serta kondisi
+	# bangunan statis ke-reset tiap aplikasi dibuka lagi.
+	var saved_records: Array = s.world.buildings.duplicate()
+	var fresh_world = WorldData.new()
 	fresh_world.load_footprints(occupied)
 	var saved_by_id: Dictionary = {}
-	for b in s.world.buildings:
+	for b in saved_records:
 		saved_by_id[b.building_id] = b
 	for fb in fresh_world.buildings:
 		var sb = saved_by_id.get(fb.building_id, null)
@@ -143,7 +151,7 @@ static func restore(saved: Dictionary, occupied: Array,
 	var fresh_ids: Dictionary = {}
 	for fb in fresh_world.buildings:
 		fresh_ids[fb.building_id] = true
-	for sb in s.world.buildings:
+	for sb in saved_records:
 		if not fresh_ids.has(sb.building_id) and sb.kind in \
 				["pagar", "peti", "pohon-tanam", "rumah-pemain", "alat", "gudang", "menara", "tembok", "mesin", "tambang"]:
 			fresh_world.buildings.append(sb)
@@ -484,6 +492,7 @@ static func from_dict(d: Dictionary,
 	s.relations = d.get("relations", {})
 	s.tick_count = int(d.get("tick_count", 0))
 	const BuildingRecord = preload("res://scripts/sim/building_record.gd")
+	s.world.buildings.clear()
 	for bd in d.get("buildings", []):
 		s.world.buildings.append(BuildingRecord.from_dict(bd))
 	for pd in d.get("persons", []):

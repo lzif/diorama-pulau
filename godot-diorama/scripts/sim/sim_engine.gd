@@ -121,7 +121,9 @@ func _hourly_rules() -> void:
 				state.pump_by_village[v] = false
 				state.emit("pump", "Pompa desa %s mati, batu bara habis." % v)
 	# Makhluk kuno lewat terjadwal pagi hari, dampak nyata ke ladang.
-	if m == 540 and state.creature_last_day != state.day:
+	# Makhluk yang sudah mati tidak lagi menginjak ladang besoknya.
+	if m == 540 and state.creature_alive \
+			and state.creature_last_day != state.day:
 		state.creature_last_day = state.day
 		var damage = state.rng.randf_range(2.0, 6.0)
 		var fences = 0
@@ -237,10 +239,14 @@ func _move_person(p) -> void:
 			p.pos += away.normalized() * 0.7
 			p.activity = "menghindar"
 			return
-	# Target jadwal diperbarui berkala, bukan tiap tick.
+	# Target jadwal diperbarui berkala, bukan tiap tick. Warga yang
+	# sudah tiba tidak menghitung ulang A star tiap tick: repath
+	# hanya kalau tujuan jadwal berubah jauh, atau jalur kosong
+	# padahal badan masih jauh dari tujuan.
 	if (state.tick_count + p.person_id) % 45 == 0 or p.path.is_empty():
 		var dest = _schedule_target(p)
-		if dest.distance_to(p.target) > 2.5 or p.path.is_empty():
+		if dest.distance_to(p.target) > 2.5 \
+				or (p.path.is_empty() and p.pos.distance_to(dest) > 1.0):
 			p.target = dest
 			p.path = nav.find_path(p.pos, dest)
 	if p.path.is_empty():

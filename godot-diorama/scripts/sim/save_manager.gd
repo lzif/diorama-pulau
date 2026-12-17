@@ -1,5 +1,8 @@
 extends RefCounted
 ## Autosave satu slot: schema_version, migrasi, tulis atomik, satu backup.
+## Fase 7: status load eksplisit. Save versi masa depan tidak pernah
+## ditimpa autosave. Save rusak jatuh ke backup, dan kalau dua-duanya
+## rusak file dikarantina, bukan dihapus atau ditimpa diam-diam.
 
 const SimState = preload("res://scripts/sim/sim_state.gd")
 
@@ -8,10 +11,20 @@ const BACKUP_PATH = "user://diorama-pulau-save.bak.json"
 const TMP_PATH = "user://diorama-pulau-save.tmp.json"
 ## Catch-up maksimal satu hari game penuh, sesuai plan terkunci.
 const CATCHUP_CAP_MINUTES = 1440
+const CURRENT_SCHEMA = 4
 
 
 static func migrate(d: Dictionary) -> Dictionary:
 	var version = int(d.get("schema_version", 1))
+	if version > CURRENT_SCHEMA:
+		# Versi masa depan dikembalikan apa adanya. Pemanggil wajib
+		# berhenti aman, bukan menurunkannya jadi skema lama.
+		return d
+	if version < 4:
+		# v4: aktivitas, target, dan sisa rute warga. Save lama tidak
+		# punya field itu, person.from_dict memberi default posisi
+		# tersimpan dengan jalur kosong. Tidak mengarang sejarah.
+		pass
 	if version < 3:
 		# v3: penanda klaim identitas yang sudah diterima sekali.
 		d["claimed_old_person_ids"] = d.get("claimed_old_person_ids", [])
@@ -21,7 +34,6 @@ static func migrate(d: Dictionary) -> Dictionary:
 		# Field lama dipertahankan, yang kurang diberi default, dan
 		# penanda migrasi membuat restore tahu person harus dibuat
 		# dari footprint view lalu keadaan lama ditimpakan.
-		d["schema_version"] = 3
 		d["migrated_from_v1"] = true
 		d["temple_trust"] = float(d.get("temple_trust", 55.0))
 		d["coal"] = float(d.get("coal", 18.0))
@@ -29,7 +41,7 @@ static func migrate(d: Dictionary) -> Dictionary:
 		d["relations"] = d.get("relations", {})
 		d["persons"] = d.get("persons", [])
 		d["buildings"] = d.get("buildings", [])
-	d["schema_version"] = 3
+	d["schema_version"] = CURRENT_SCHEMA
 	return d
 
 
@@ -43,50 +55,138 @@ static func _tmp_path(path: String) -> String:
 		else path.get_basename() + ".tmp.json"
 
 
-static func save(state, path: String = SAVE_PATH) -> int:
-	var backup = _backup_path(path)
+static func _write_atomic(path: String, payload: String) -> int:
 	var tmp = _tmp_path(path)
-	# File lama hanya jadi backup kalau lolos parse dan migrasi.
-	# File utama yang rusak tidak boleh menimpa backup yang bagus.
-	if FileAccess.file_exists(path) and not _read(path).is_empty():
-		var old = FileAccess.get_file_as_string(path)
-		var bf = FileAccess.open(backup, FileAccess.WRITE)
-		if bf != null:
-			bf.store_string(old)
-			bf.close()
-	var payload = JSON.stringify(state.to_dict(
-		int(Time.get_unix_time_from_system())))
 	var f = FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return FileAccess.get_open_error()
 	f.store_string(payload)
 	f.close()
-	var err = DirAccess.rename_absolute(
+	return DirAccess.rename_absolute(
 		ProjectSettings.globalize_path(tmp),
 		ProjectSettings.globalize_path(path))
-	return err
+
+
+static func save(state, path: String = SAVE_PATH) -> int:
+	# Save yang diblokir, misalnya versi masa depan, tidak boleh
+	# ditimpa autosave dari dunia sementara yang sedang dimainkan.
+	if bool(state.get("save_blocked")):
+		return ERR_UNAVAILABLE
+	if FileAccess.file_exists(path):
+		var existing = _parse_file(path)
+		if existing.get("status", "") == "versi-masa-depan":
+			return ERR_UNAVAILABLE
+	var backup = _backup_path(path)
+	# File lama hanya jadi backup kalau lolos parse dan validasi.
+	# File utama yang rusak tidak boleh menimpa backup yang bagus.
+	# Backup ditulis atomik tmp lalu rename, sama seperti utama.
+	if FileAccess.file_exists(path) and not _read(path).is_empty():
+		var old = FileAccess.get_file_as_string(path)
+		_write_atomic(backup, old)
+	var payload = JSON.stringify(state.to_dict(
+		int(Time.get_unix_time_from_system())))
+	return _write_atomic(path, payload)
+
+
+## Parse satu file tanpa migrasi. Status: ok, tidak-ada, rusak,
+## versi-masa-depan. Rusak mencakup JSON tidak terbaca dan isi yang
+## lolos parse tapi tidak masuk akal secara semantik.
+static func _parse_file(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {"status": "tidak-ada", "dict": {}}
+	var json = JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK:
+		return {"status": "rusak", "dict": {}}
+	var parsed = json.data
+	if not (parsed is Dictionary) or parsed.is_empty():
+		return {"status": "rusak", "dict": {}}
+	if int(parsed.get("schema_version", 1)) > CURRENT_SCHEMA:
+		return {"status": "versi-masa-depan", "dict": parsed}
+	if not _semantically_valid(parsed):
+		return {"status": "rusak", "dict": {}}
+	return {"status": "ok", "dict": migrate(parsed)}
+
+
+## Validasi konservatif: hanya menolak yang jelas rusak. Field yang
+## hilang diberi default saat restore, bukan alasan membuang save.
+static func _semantically_valid(d: Dictionary) -> bool:
+	if d.has("day") and (not (d["day"] is float or d["day"] is int)
+			or int(d["day"]) < 1):
+		return false
+	if d.has("minute") and (not (d["minute"] is float
+			or d["minute"] is int)
+			or float(d["minute"]) < 0.0 or float(d["minute"]) > 1440.0):
+		return false
+	if d.has("persons") and not (d["persons"] is Array):
+		return false
+	if d.has("buildings") and not (d["buildings"] is Array):
+		return false
+	var persons: Array = d.get("persons", [])
+	var ids: Dictionary = {}
+	for entry in persons:
+		if not (entry is Dictionary) or not entry.has("id"):
+			return false
+		var pid = int(entry["id"])
+		if ids.has(pid):
+			return false
+		ids[pid] = true
+	for entry in d.get("buildings", []):
+		if not (entry is Dictionary) or not entry.has("id"):
+			return false
+	# Pemain harus menunjuk person yang ada. Save v1 dan v2 tanpa
+	# person dibuatkan person saat restore, jadi dikecualikan.
+	if not persons.is_empty() and d.has("player_person_id") \
+			and not ids.has(int(d["player_person_id"])):
+		return false
+	return true
 
 
 static func _read(path: String) -> Dictionary:
+	var result = _parse_file(path)
+	return result["dict"] if result["status"] == "ok" else {}
+
+
+## Muat save dengan status eksplisit untuk main:
+## ok, dari-backup, belum-ada, versi-masa-depan, rusak.
+## versi-masa-depan: dict kosong dan blocked true, file tidak disentuh.
+## rusak: dua-duanya rusak, file dikarantina dengan akhiran waktu,
+## dict kosong, blocked false supaya dunia baru bisa disimpan.
+static func load_with_status(path: String = SAVE_PATH) -> Dictionary:
+	var main_result = _parse_file(path)
+	if main_result["status"] == "ok":
+		return {"status": "ok", "dict": main_result["dict"],
+			"blocked": false}
+	if main_result["status"] == "versi-masa-depan":
+		return {"status": "versi-masa-depan", "dict": {},
+			"blocked": true}
+	var backup_result = _parse_file(_backup_path(path))
+	if backup_result["status"] == "ok":
+		return {"status": "dari-backup", "dict": backup_result["dict"],
+			"blocked": false}
+	if backup_result["status"] == "versi-masa-depan":
+		return {"status": "versi-masa-depan", "dict": {},
+			"blocked": true}
+	if main_result["status"] == "tidak-ada" \
+			and backup_result["status"] == "tidak-ada":
+		return {"status": "belum-ada", "dict": {}, "blocked": false}
+	_quarantine(path)
+	_quarantine(_backup_path(path))
+	return {"status": "rusak", "dict": {}, "blocked": false}
+
+
+static func _quarantine(path: String) -> void:
 	if not FileAccess.file_exists(path):
-		return {}
-	var text = FileAccess.get_file_as_string(path)
-	var parsed = JSON.parse_string(text)
-	# Terima dictionary valid apa pun lalu migrasikan. Save v1 tidak
-	# punya kunci persons, menolaknya di sini membuat migrasi tidak
-	# pernah jalan.
-	if parsed is Dictionary:
-		return migrate(parsed)
-	return {}
+		return
+	var stamp = str(int(Time.get_unix_time_from_system()))
+	var target = path.get_basename() + ".rusak-" + stamp + ".json"
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(path),
+		ProjectSettings.globalize_path(target))
 
 
 ## Muat save, jatuh ke backup kalau file utama rusak. Mengembalikan
 ## Dictionary kosong kalau belum ada save yang bisa dibaca.
 static func load_dict(path: String = SAVE_PATH) -> Dictionary:
-	var d = _read(path)
-	if not d.is_empty():
-		return d
-	return _read(_backup_path(path))
+	return load_with_status(path)["dict"]
 
 
 ## Menit catch-up saat aplikasi dibuka lagi, maksimal satu hari game.
@@ -102,6 +202,8 @@ static func catchup_minutes(saved_unix: int, now_unix: int) -> int:
 ## dihukum selama catch-up, desa saja yang jalan.
 static func apply_catchup(state, engine, saved_unix: int,
 		now_unix: int, path: String = SAVE_PATH) -> int:
+	if bool(state.get("save_blocked")):
+		return 0
 	var minutes = catchup_minutes(saved_unix, now_unix)
 	if minutes <= 0:
 		return 0

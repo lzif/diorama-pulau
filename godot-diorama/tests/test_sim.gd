@@ -142,7 +142,7 @@ func _init() -> void:
 	check(not fallback.is_empty() and int(fallback.get("seed", 0)) == 424242,
 		"save rusak jatuh ke backup")
 	var migrated = SaveManager.migrate({"schema_version": 1, "seed": 7})
-	check(int(migrated["schema_version"]) == 3, "migrasi schema v1 ke v3")
+	check(int(migrated["schema_version"]) == 4, "migrasi schema v1 ke v4")
 	check(SaveManager.catchup_minutes(1000, 1000 + 86400 * 30) == 1440,
 		"catch-up dibatasi satu hari game")
 
@@ -196,7 +196,7 @@ func _init() -> void:
 		"saved_unix": 12345}))
 	vf.close()
 	var v1_loaded = SaveManager.load_dict(v1_path)
-	check(int(v1_loaded.get("schema_version", 0)) == 3
+	check(int(v1_loaded.get("schema_version", 0)) == 4
 		and int(v1_loaded.get("seed", 0)) == 99,
 		"save v1 termigrasi lewat load file")
 	var v1_state = SimState.restore(v1_loaded, occupied())
@@ -247,11 +247,18 @@ func _init() -> void:
 	check(spam.tick_count > tick_before, "kata kerja memajukan waktu sim")
 	# 10. Beri dan ambil kayu, arah dipilih pemain.
 	var trader = spam.persons[1]
+	# Isolasi target: warga lain dijauhkan supaya nearest_person
+	# pasti trader, bukan siapa pun yang kebetulan lewat.
+	for other in spam.persons:
+		if other.person_id != trader.person_id \
+				and other.person_id != spam.player_person_id:
+			other.pos = Vector2(0, -45)
 	spam.player().pos = trader.pos + Vector2(1.0, 0)
 	spam.player().wood = 2
 	trader.wood = 0
 	spam_engine.do_action("beri-kayu")
 	check(spam.player().wood == 1 and trader.wood == 1, "beri kayu arah benar")
+	spam.player().pos = trader.pos + Vector2(1.0, 0)
 	spam_engine.do_action("ambil-kayu")
 	check(spam.player().wood == 2 and trader.wood == 0, "ambil kayu arah benar")
 	# 6. Kecepatan warga masuk akal per tick.
@@ -1047,9 +1054,9 @@ func _init() -> void:
 		"persons": [], "saved_unix": 999}))
 	v2f.close()
 	var v2_loaded = SaveManager.load_dict(v2_path)
-	check(int(v2_loaded.get("schema_version", 0)) == 3
+	check(int(v2_loaded.get("schema_version", 0)) == 4
 		and v2_loaded.has("claimed_old_person_ids"),
-		"save v2 termigrasi ke v3")
+		"save v2 termigrasi ke v4")
 
 
 	# --- Fix round v2.2 dari re-review v2.1 ---
