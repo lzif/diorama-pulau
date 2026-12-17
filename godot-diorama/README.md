@@ -675,3 +675,31 @@ suksesi pengikut.
   slot satu backup tanpa muat mundur catch-up maksimal satu
   hari, gerbang konten NSFW keputusan terpisah pemilik tidak
   dibangun. Status menunggu uji HP fisik.
+
+## v0.3.2 (code 17) fix sempit M4 sisa
+
+- Re-review 0.3.1 membuktikan M1 M2 M3 beres, M4 sisa dua
+  korupsi semantik yang lolos validator lalu script error
+  saat main. Keduanya sekarang ditolak dan jatuh ke backup.
+- Reputation array pendek, misalnya warga:1 berisi satu
+  angka, ditolak. Empat sumbu takut hormat sayang utang
+  dibaca indeks 0 sampai 3, jadi panjang di bawah 4 tidak
+  sah. Sebelumnya lolos cek angka lalu error saat bicara.
+- Village di luar A dan B ditolak untuk person, building,
+  tension_village, dan record festival termasuk kuncinya.
+  Sebelumnya village X lolos cek tipe string lalu update
+  kebutuhan membaca stok desa kunci X berulang kali.
+- Regresi di test_resume: dua kasus itu plus varian village
+  building, tension, dan festival jatuh ke backup, dunia
+  pulih bisa bicara, teks reputasi jalan, update kebutuhan
+  jalan, nol script error, autosave sesudah pulih tidak
+  menimpa backup bagus.
+- Uji: test_sim 144, test_input 57, test_dialogue 44,
+  test_festival 41, test_apprentice 41, test_followers 51,
+  test_succession 30, test_resume 99, semua nol FAIL dan
+  nol script error, Sim30 dua seed 20261216 dan 777 bersih.
+- Named limit: nilai relations berupa string tidak ditolak
+  karena relations tidak dibaca kode mana pun, hanya tipe
+  dictionary yang dicek.
+- UI tidak disentuh di rilis ini, tampilan sama dengan
+  0.3.1. Status menunggu uji HP fisik.

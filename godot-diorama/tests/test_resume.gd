@@ -242,6 +242,27 @@ func _test_load_statuses() -> void:
 	state.save_blocked = false
 
 
+## Dunia hasil pulih dari backup harus bisa dimainkan:
+## bicara memicu add_reputation, update kebutuhan membaca
+## stok desa warga. Script error apa pun muncul di output
+## headless dan menggagalkan harness di luar tes ini.
+func _check_recovered_playable(restored, label: String) -> void:
+	var engine = SimEngine.new(restored)
+	var me = restored.player()
+	var near = restored.persons[1]
+	me.pos = near.pos + Vector2(1.5, 0)
+	var msg = engine.do_action("bicara")
+	check(msg != "" and not msg.begins_with("Tidak ada warga"),
+		label + " bicara sesudah pulih")
+	check(restored.reputation_text(me.person_id) != "",
+		label + " teks reputasi sesudah pulih")
+	near.hunger = 80.0
+	near.food = 0
+	engine._update_needs(near, 1.0)
+	check(near.village in ["A", "B"] and near.hunger < 80.0,
+		label + " update kebutuhan sesudah pulih")
+
+
 ## Regresi M4: save rusak semantik di field bersarang yang
 ## dibaca from_dict harus jatuh ke backup, bukan lolos lalu
 ## crash restore. Autosave sesudah pulih tidak menimpa
@@ -297,6 +318,49 @@ func _test_semantic_corruption() -> void:
 	var rb = SaveManager.load_with_status(path_save)
 	check(rb["status"] == "dari-backup",
 		"rusak semantik buildings x string jatuh ke backup")
+	# M4 sisa: reputation array pendek lolos validator lama,
+	# lalu add_reputation dan reputation_text membaca indeks
+	# 1 sampai 3 yang tidak ada saat bicara. Harus jatuh ke
+	# backup, dan dunia pulih bisa bicara serta update
+	# kebutuhan tanpa script error.
+	var bad_rep = state.to_dict(0)
+	bad_rep["reputation"] = {"warga:1": [0.0]}
+	_write_file(path_save, JSON.stringify(bad_rep))
+	var r_rep = SaveManager.load_with_status(path_save)
+	check(r_rep["status"] == "dari-backup",
+		"rusak semantik reputation array pendek jatuh ke backup")
+	_check_recovered_playable(
+		SimState.restore(r_rep["dict"], occupied()),
+		"reputation array pendek")
+	# M4 sisa: village di luar A dan B lolos cek tipe string,
+	# lalu update kebutuhan membaca field_by_village kunci X
+	# berulang. Person, building, tension_village, dan record
+	# festival semuanya harus ditolak ke backup.
+	var village_cases = [
+		["person village X", "persons"],
+		["building village X", "buildings"],
+		["tension_village X", "tension_village"],
+		["festival village X", "festival"],
+	]
+	for case in village_cases:
+		var bad_v = state.to_dict(0)
+		match case[1]:
+			"persons":
+				bad_v["persons"][1]["village"] = "X"
+			"buildings":
+				bad_v["buildings"][0]["village"] = "X"
+			"tension_village":
+				bad_v["tension_village"] = "X"
+			"festival":
+				bad_v["festival"] = {"A": {"village": "X",
+					"event_day": 7, "status": "kosong",
+					"choice": ""}}
+		_write_file(path_save, JSON.stringify(bad_v))
+		var r_v = SaveManager.load_with_status(path_save)
+		check(r_v["status"] == "dari-backup",
+			"rusak semantik " + case[0] + " jatuh ke backup")
+		_check_recovered_playable(
+			SimState.restore(r_v["dict"], occupied()), case[0])
 	# Autosave sesudah pulih: utama sehat lagi, backup bagus
 	# tidak tertimpa file utama yang rusak.
 	var restored2 = SimState.restore(rb["dict"], occupied())

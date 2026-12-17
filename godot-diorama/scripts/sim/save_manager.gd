@@ -152,6 +152,14 @@ static func _is_num(v) -> bool:
 	return v is int or v is float
 
 
+## Hanya dua desa yang ada. Village lain, misalnya X, membuat
+## update kebutuhan membaca field_by_village kunci yang tidak
+## ada berulang kali. Field village yang hilang tetap diberi
+## default A saat restore, yang ada wajib A atau B.
+static func _village_ok(v) -> bool:
+	return v == "A" or v == "B"
+
+
 static func _fields_ok(d: Dictionary, nums: Array, strs: Array,
 		bools: Array) -> bool:
 	for k in nums:
@@ -208,6 +216,8 @@ static func _person_ok(entry) -> bool:
 			["name", "village", "job", "faction", "activity"],
 			["alive", "coarse"]):
 		return false
+	if entry.has("village") and not _village_ok(entry["village"]):
+		return false
 	if entry.has("memories"):
 		if not (entry["memories"] is Array):
 			return false
@@ -243,6 +253,9 @@ static func _semantically_valid(d: Dictionary) -> bool:
 	if d.has("minute") and (float(d["minute"]) < 0.0
 			or float(d["minute"]) > 1440.0):
 		return false
+	if d.has("tension_village") \
+			and not _village_ok(d["tension_village"]):
+		return false
 	if d.has("rng_state") and not (d["rng_state"] is String
 			or _is_num(d["rng_state"])):
 		return false
@@ -256,13 +269,18 @@ static func _semantically_valid(d: Dictionary) -> bool:
 	for key in ["workshop_by_village", "pump_by_village"]:
 		if not _bool_dict_ok(d, key):
 			return false
+	# Named limit: nilai relations tidak dibaca kode mana pun,
+	# jadi hanya tipe dictionary yang dicek di sini.
 	if d.has("relations") and not (d["relations"] is Dictionary):
 		return false
 	if d.has("reputation"):
 		if not (d["reputation"] is Dictionary):
 			return false
 		for v in d["reputation"].values():
-			if not (v is Array):
+			# Empat sumbu takut hormat sayang utang dibaca
+			# indeks 0 sampai 3. Array lebih pendek lolos
+			# cek angka lama lalu script error saat bicara.
+			if not (v is Array) or v.size() < 4:
 				return false
 			for n in v:
 				if not _is_num(n):
@@ -270,10 +288,16 @@ static func _semantically_valid(d: Dictionary) -> bool:
 	if d.has("festival"):
 		if not (d["festival"] is Dictionary):
 			return false
-		for rec in d["festival"].values():
+		for village_key in d["festival"].keys():
+			if not _village_ok(village_key):
+				return false
+			var rec = d["festival"][village_key]
 			if not (rec is Dictionary) or not _fields_ok(rec,
 					["event_day"],
 					["village", "status", "choice"], []):
+				return false
+			if rec.has("village") \
+					and not _village_ok(rec["village"]):
 				return false
 	if d.has("rumors"):
 		if not (d["rumors"] is Array):
@@ -323,6 +347,9 @@ static func _semantically_valid(d: Dictionary) -> bool:
 				or not _fields_ok(entry,
 					["id", "x", "z", "radius", "owner", "condition"],
 					["kind", "village"], []):
+			return false
+		if entry.has("village") \
+				and not _village_ok(entry["village"]):
 			return false
 	# Pemain harus menunjuk person yang ada. Save v1 dan v2 tanpa
 	# person dibuatkan person saat restore, jadi dikecualikan.
