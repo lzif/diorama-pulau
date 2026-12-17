@@ -50,6 +50,7 @@ const VERBS := {
 	"minta-rawat": ["Minta Dirawat", "Dia sudah belajar Sembuh", "30 mnt", false],
 	"ajak-ikut": ["Ajak Ikut", "Minta dia jadi pengikutmu", "5 mnt", false],
 	"minta-bekal": ["Minta Bekal", "Seporsi dari pengikutmu", "5 mnt", false],
+	"titip-penerus": ["Titip Penerus", "Dia memimpin pengikutmu nanti", "10 mnt", false],
 	"makan": ["Makan", "Isi perut dari tas", "1 pangan", false],
 	"tidur": ["Tidur", "Istirahat sampai pagi", "semalam", false],
 	"kuasa": ["Ubah Cuaca", "Kuasa kecil, badan ikut kena", "15 mnt", true],
@@ -119,7 +120,8 @@ static func all_reachable_actions() -> Array:
 			if not out.has(a):
 				out.append(a)
 	for a in ["urunan-pesta", "ambil-jatah", "abaikan-pesta",
-			"minta-rawat", "ajak-ikut", "minta-bekal"]:
+			"minta-rawat", "ajak-ikut", "minta-bekal",
+			"titip-penerus"]:
 		if not out.has(a):
 			out.append(a)
 	for a in DialogueSheet.ACTIONS:
@@ -491,7 +493,8 @@ func _toggle_sheet(which: String) -> void:
 		else CATEGORIES[which]
 	if which == "Lainnya" and _festival_active:
 		for a in ["urunan-pesta", "ambil-jatah", "abaikan-pesta",
-			"minta-rawat", "ajak-ikut", "minta-bekal"]:
+			"minta-rawat", "ajak-ikut", "minta-bekal",
+			"titip-penerus"]:
 			_sheet_list.add_child(_verb_row(a))
 	if which == "Lainnya" and _context_kind == "warga" \
 			and _follower_state == "bisa-diajak":
@@ -499,6 +502,7 @@ func _toggle_sheet(which: String) -> void:
 	if which == "Lainnya" and _context_kind == "warga" \
 			and _follower_state == "pengikut":
 		_sheet_list.add_child(_verb_row("minta-bekal"))
+		_sheet_list.add_child(_verb_row("titip-penerus"))
 	if which == "Lainnya" and _context_kind == "warga" \
 			and _healer_near:
 		_sheet_list.add_child(_verb_row("minta-rawat"))

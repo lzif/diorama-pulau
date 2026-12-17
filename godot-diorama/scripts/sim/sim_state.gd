@@ -6,7 +6,7 @@ const WorldData = preload("res://scripts/sim/world_data.gd")
 const SimEvent = preload("res://scripts/sim/sim_event.gd")
 const Geo = preload("res://scripts/geo.gd")
 
-const SCHEMA_VERSION = 8
+const SCHEMA_VERSION = 9
 const NAMES_A = ["Sari", "Bimo", "Ratri", "Danu", "Wulan", "Agus",
 	"Intan", "Rudi", "Maya", "Eko", "Laras", "Joko", "Nia", "Bambang",
 	"Dewi", "Tono"]
@@ -556,4 +556,10 @@ static func from_dict(d: Dictionary,
 				follower_counts[leader.person_id] = count + 1
 		if not valid:
 			person.follows_id = -1
+	for person in s.persons:
+		if person.preferred_heir_id >= 0:
+			var heir = s.person_by_id(person.preferred_heir_id)
+			if heir == null or not heir.alive \
+					or heir.follows_id != person.person_id:
+				person.preferred_heir_id = -1
 	return s

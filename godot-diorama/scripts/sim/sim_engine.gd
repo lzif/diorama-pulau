@@ -349,6 +349,7 @@ const ACTION_MINUTES = {
 	"bohong": 5, "rayu": 5, "ancam": 5,
 	"urunan-pesta": 5, "ambil-jatah": 5, "abaikan-pesta": 0,
 	"minta-rawat": 30, "ajak-ikut": 5, "minta-bekal": 5,
+	"titip-penerus": 10,
 	"bangun-gudang": 90, "ritual": 60, "bangun-mesin": 120, "bangun-tambang": 120,
 	"uap": 5, "buru": 45, "sembah": 30, "beri-makhluk": 15, "sembuh": 30, "ramal": 20, "bangun-menara": 90, "bangun-tembok": 45,
 }
@@ -399,6 +400,8 @@ func do_action(action: String) -> String:
 			extra += festival.invite_text(near.village)
 			if near.follows_id == me.person_id:
 				extra += " Dia pengikutmu, minta bekal lewat Lainnya."
+				if me.preferred_heir_id == near.person_id:
+					extra += " Dia penerus titipanmu."
 			elif near.follows_id >= 0:
 				var leader = state.person_by_id(near.follows_id)
 				if leader != null:
@@ -456,6 +459,11 @@ func do_action(action: String) -> String:
 					or msg.contains("sudah memberimu") \
 					or msg.contains("cuma punya bekal") \
 					or msg.contains("menolak"):
+				return msg
+		"titip-penerus":
+			msg = followers.designate_heir(me, near)
+			if msg.begins_with("Dekati") \
+					or msg.contains("bukan pengikutmu"):
 				return msg
 		"beri-makanan", "ambil-makanan", "beri-kayu", "ambil-kayu":
 			msg = actions._give_take(action, me, near)

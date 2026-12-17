@@ -570,3 +570,47 @@ hidup kasar. Total 25 person termasuk pemain.
   pesta, politik faksi penuh, kultus berkubu dan balas
   dendam, animasi prosedural, percakapan panjang. Status
   menunggu uji HP.
+
+## Fase 12S, suksesi pengikut (skema save v9)
+
+- Titip penerus ke satu pengikut selama masih hidup, 10
+  menit. Saat pemimpin mati daftar pengikut hidup diambil
+  sebelum pemutusan. Calon titipan yang masih sah didahulukan,
+  tanpa titipan sah pengikut paling ambisius seri lewat ID.
+  Calon mati duluan titipan terhapus.
+- Pengikut lain hanya memilih calon itu bila syarat fase 11
+  terpenuhi, loyalitas cukup, batas tiga cukup, dan faksinya
+  tidak memusuhi calon. Sisanya pergi. Kelompok bisa lanjut,
+  pecah, atau bubar dalam satu keputusan, satu entri kronik
+  bernama. Pemimpin NPC mati suksesi yang sama.
+- Gelar reputasi jabatan rumah dan utang tidak berpindah.
+  Wajah baru tidak mewarisi pengikut, pemain mati dua kali
+  tidak mewariskan lagi. Mengaku identitas lewat jalur lama,
+  diterima atau ditolak pengikut tidak kembali. Tidak ada
+  pelacakan musuh atau balas dendam otomatis.
+- Hasil disimpan lewat follows_id, tanpa antrean waris atau
+  pemrosesan mayat save lama.
+- Uji: test_succession 30 PASS termasuk nol satu tiga
+  pengikut, lanjut pecah bubar, titipan sah, calon mati,
+  pemimpin NPC, mati dua kali, klaim diterima ditolak, reload
+  tepat sesudah kematian melewati penguburan Sim30, migrasi
+  v8 ke v9, kontrol seed 20261216.
+- Named limit akhir jalur ini: spawn warga dan makhluk bebas,
+  kuasa dewa penuh, warga membangun mesin, kesetaraan NPC
+  penuh, perseteruan keluarga, politik kuil bengkel penuh,
+  kalender pesta, percakapan panjang di luar tuduhan Ambil,
+  pose keseharian, kultus berkubu dan balas dendam, autosave
+  satu slot satu backup tanpa muat mundur catch-up maksimal
+  satu hari, gerbang konten NSFW keputusan terpisah pemilik
+  tidak dibangun. Status menunggu uji HP fisik.
+
+## Versi 0.3.0 (code 15)
+
+Koreksi penomoran pemilik: v1 itu stabil, game ini baru
+lahir, penomoran v2.4 kemarin salah. APK dan release memakai
+jalur 0.x mulai 0.3.0, versionCode tetap naik monoton dari 14
+ke 15 supaya bisa menimpa install lama. Tag lama v2.4
+dibiarkan sebagai sejarah. Isi 0.3.0 fase 7 sampai 12S:
+lanjut dari dunia yang sama, menjawab tuduhan, festival
+panen, warga belajar Sembuh, orang yang memilih ikut,
+suksesi pengikut.

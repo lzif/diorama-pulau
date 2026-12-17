@@ -36,6 +36,8 @@ var miracle_contrib: float = 0.0
 ## terakhir dia memberi bekal. -1 berarti tidak ada.
 var follows_id: int = -1
 var last_aid_day: int = -1
+## Fase 12S: pengikut yang dititipi jadi penerus, -1 tidak ada.
+var preferred_heir_id: int = -1
 
 
 func to_dict() -> Dictionary:
@@ -56,6 +58,7 @@ func to_dict() -> Dictionary:
 		"busy_until_tick": busy_until_tick,
 		"miracle_contrib": miracle_contrib,
 		"follows_id": follows_id, "last_aid_day": last_aid_day,
+		"preferred_heir_id": preferred_heir_id,
 	}
 
 
@@ -104,4 +107,5 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	p.miracle_contrib = float(d.get("miracle_contrib", 0.0))
 	p.follows_id = int(d.get("follows_id", -1))
 	p.last_aid_day = int(d.get("last_aid_day", -1))
+	p.preferred_heir_id = int(d.get("preferred_heir_id", -1))
 	return p

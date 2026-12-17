@@ -167,6 +167,12 @@ func gather_check() -> void:
 			if leader == null or not leader.alive \
 					or has_bad_direct_memory(p, leader.person_id):
 				p.follows_id = -1
+	for p in state.persons:
+		if p.preferred_heir_id >= 0:
+			var heir = state.person_by_id(p.preferred_heir_id)
+			if heir == null or not heir.alive \
+					or heir.follows_id != p.person_id:
+				p.preferred_heir_id = -1
 	# Warga tanpa panutan memilih NPC dari ingatan langsung
 	# terkuat, seri lewat ID panutan.
 	for p in state.persons:
@@ -212,12 +218,77 @@ func gather_check() -> void:
 			p.display_name, leader.display_name], p.person_id, p.pos)
 
 
-## Kematian memutus ikatan dua arah saat itu juga. Sampai fase
-## 12S kelompok bubar, suksesi mengambil daftar sebelum ini.
+## Titip penerus ke satu pengikut selama masih hidup.
+func designate_heir(me, near) -> String:
+	if near == null:
+		return "Dekati pengikutmu untuk menitipkan penerus."
+	if near.follows_id != me.person_id:
+		return "%s bukan pengikutmu, titip penerus hanya ke pengikut." \
+			% near.display_name
+	me.preferred_heir_id = near.person_id
+	return "Kamu menitipkan penerus ke %s. Pengikut lain boleh menolaknya nanti." \
+		% near.display_name
+
+
+func _faction_hostile(follower, candidate) -> bool:
+	var rep: Array = state.reputation.get(
+		follower.faction + ":" + str(candidate.person_id),
+		[0, 0, 0, 0])
+	return float(rep[1]) < 0.0
+
+
+## Fase 12S suksesi: daftar pengikut hidup diambil sebelum
+## pemutusan. Calon titipan yang masih sah didahulukan, tanpa
+## titipan sah pengikut paling ambisius seri lewat ID. Pengikut
+## lain hanya memilih calon itu bila syarat fase 11 terpenuhi
+## dan faksinya tidak memusuhi calon. Sisanya pergi, kelompok
+## bisa pecah atau bubar. Satu keputusan, satu entri kronik.
+## Gelar reputasi jabatan rumah utang tidak berpindah.
 func on_death(person) -> void:
 	if person == null:
 		return
+	var group = followers_of(person.person_id)
+	var heir_id = person.preferred_heir_id
 	person.follows_id = -1
+	person.preferred_heir_id = -1
 	for p in state.persons:
-		if p.follows_id == person.person_id:
-			p.follows_id = -1
+		if p.preferred_heir_id == person.person_id:
+			p.preferred_heir_id = -1
+	for p in group:
+		p.follows_id = -1
+	if group.is_empty():
+		return
+	var candidate = null
+	for p in group:
+		if p.person_id == heir_id:
+			candidate = p
+	if candidate == null:
+		var ranked = group.duplicate()
+		ranked.sort_custom(func(a, b):
+			if absf(a.ambition - b.ambition) > 0.0001:
+				return a.ambition > b.ambition
+			return a.person_id < b.person_id)
+		candidate = ranked[0]
+	var joined: Array[String] = []
+	var left: Array[String] = []
+	for p in group:
+		if p.person_id == candidate.person_id:
+			continue
+		if can_follow(p, candidate) \
+				and not _faction_hostile(p, candidate):
+			p.follows_id = candidate.person_id
+			joined.append(p.display_name)
+		else:
+			left.append(p.display_name)
+	var text: String
+	if joined.is_empty():
+		text = "Sesudah %s mati, pengikutnya bubar. %s pergi sendiri%s." % [
+			person.display_name, candidate.display_name,
+			"" if left.is_empty() else ", " + ", ".join(left) + " ikut pergi"]
+	else:
+		text = "Sesudah %s mati, %s memimpin sisa pengikutnya: %s ikut%s." % [
+			person.display_name, candidate.display_name,
+			", ".join(joined),
+			"" if left.is_empty() else ", " + ", ".join(left) + " pergi"]
+	state.add_chronicle("suksesi", text)
+	state.emit("succession", text, candidate.person_id, candidate.pos)

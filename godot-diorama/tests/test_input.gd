@@ -224,7 +224,7 @@ func _test_contextual_ui() -> void:
 		"ritual", "sembuh", "ramal", "uap", "buru", "sembah",
 		"beri-makhluk", "bohong", "rayu", "ancam",
 		"urunan-pesta", "ambil-jatah", "abaikan-pesta", "minta-rawat",
-		"ajak-ikut", "minta-bekal"]
+		"ajak-ikut", "minta-bekal", "titip-penerus"]
 	var reachable = HudScript.all_reachable_actions()
 	var missing: Array = []
 	for v in engine_verbs:
@@ -372,6 +372,12 @@ func _test_contextual_ui() -> void:
 	_check("pengikut menampilkan minta bekal bukan ajak ikut",
 		aid_rows == 1 and invite_after == 0,
 		str(aid_rows) + "/" + str(invite_after))
+	var heir_rows := 0
+	for child in hud._sheet_list.get_children():
+		if child is Button and String(child.text).begins_with("Titip Penerus"):
+			heir_rows += 1
+	_check("pengikut menampilkan titip penerus", heir_rows == 1,
+		str(heir_rows))
 	hud.set_follower_state("")
 	hud._close_sheet()
 	# Sheet kategori membuka kata kerja, debug di luar zona joystick.

@@ -11,7 +11,7 @@ const BACKUP_PATH = "user://diorama-pulau-save.bak.json"
 const TMP_PATH = "user://diorama-pulau-save.tmp.json"
 ## Catch-up maksimal satu hari game penuh, sesuai plan terkunci.
 const CATCHUP_CAP_MINUTES = 1440
-const CURRENT_SCHEMA = 8
+const CURRENT_SCHEMA = 9
 
 
 static func migrate(d: Dictionary) -> Dictionary:
@@ -20,6 +20,10 @@ static func migrate(d: Dictionary) -> Dictionary:
 		# Versi masa depan dikembalikan apa adanya. Pemanggil wajib
 		# berhenti aman, bukan menurunkannya jadi skema lama.
 		return d
+	if version < 9:
+		# v9: preferred_heir_id per person, default -1. Hasil
+		# suksesi disimpan lewat follows_id, tanpa antrean waris.
+		pass
 	if version < 8:
 		# v8: follows_id dan last_aid_day per person, default -1.
 		# Tidak diisi dari gelar kultus lama.
