@@ -44,6 +44,9 @@ const VERBS := {
 	"bohong": ["Bohong", "Sangkal tuduhan pengambilan", "5 mnt", false],
 	"rayu": ["Rayu", "Tawarkan 1 pangan dari tasmu", "1 pangan", false],
 	"ancam": ["Ancam", "Dia takut dan menjaga jarak", "5 mnt", true],
+	"urunan-pesta": ["Urunan Pesta", "Kasih 1 pangan ke lumbung pesta", "1 pangan", false],
+	"ambil-jatah": ["Ambil Jatah Dulu", "Ambil 1 pangan dari lumbung pesta", "5 mnt", true],
+	"abaikan-pesta": ["Abaikan Pesta", "Biarkan warga memutuskan", "gratis", false],
 	"makan": ["Makan", "Isi perut dari tas", "1 pangan", false],
 	"tidur": ["Tidur", "Istirahat sampai pagi", "semalam", false],
 	"kuasa": ["Ubah Cuaca", "Kuasa kecil, badan ikut kena", "15 mnt", true],
@@ -112,6 +115,9 @@ static func all_reachable_actions() -> Array:
 		for a in cat:
 			if not out.has(a):
 				out.append(a)
+	for a in ["urunan-pesta", "ambil-jatah", "abaikan-pesta"]:
+		if not out.has(a):
+			out.append(a)
 	for a in DialogueSheet.ACTIONS:
 		if not out.has(a):
 			out.append(a)
@@ -172,6 +178,7 @@ var _cat_btns: Dictionary = {}
 ## Asal tuduhan lawan bicara saat ini: langsung, rumor, atau kosong.
 ## Diisi main tiap tick, baris jawaban hanya muncul saat ada tuduhan.
 var _dialogue_origin := ""
+var _festival_active := false
 
 func _card_style(radius: int = 26) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -475,6 +482,9 @@ func _toggle_sheet(which: String) -> void:
 		child.queue_free()
 	var actions: Array = CONTEXTS[_context_kind][2] if which == "Lainnya" \
 		else CATEGORIES[which]
+	if which == "Lainnya" and _festival_active:
+		for a in ["urunan-pesta", "ambil-jatah", "abaikan-pesta"]:
+			_sheet_list.add_child(_verb_row(a))
 	if which == "Lainnya" and _context_kind == "warga":
 		for row in DialogueSheet.rows_for(_dialogue_origin):
 			_sheet_list.add_child(_dialogue_row(row))
@@ -798,6 +808,15 @@ func set_dialogue_origin(origin: String) -> void:
 	if origin == _dialogue_origin:
 		return
 	_dialogue_origin = origin
+	if _sheet_open == "Lainnya":
+		_sheet_open = ""
+		_toggle_sheet("Lainnya")
+
+
+func set_festival_active(active: bool) -> void:
+	if active == _festival_active:
+		return
+	_festival_active = active
 	if _sheet_open == "Lainnya":
 		_sheet_open = ""
 		_toggle_sheet("Lainnya")

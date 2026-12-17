@@ -1,0 +1,174 @@
+extends RefCounted
+## Fase 9: festival panen satu per desa per tahun game.
+## Dibuka hari pertama musim gugur sesudah panen dagang dan cek
+## pangan, diselesaikan pukul 18.00 lewat tick normal termasuk
+## tidur dan catch-up. Satu aturan penyelesaian, satu hasil per
+## desa di kronik lengkap dengan alasan dan sisa stok.
+
+const Geo = preload("res://scripts/geo.gd")
+const FestivalRecord = preload("res://scripts/sim/festival_record.gd")
+
+## Stok alami penutupan terukur 118 sampai 120 di dua seed, jauh di
+## atas ambang awal plan. Sesuai klausul plan, biaya disesuaikan:
+## pesta memakai 42, ambang 78, sisa minimal 36 tetap menjaga
+## cadangan di atas ambang krisis 22.
+const FESTIVAL_COST = 42.0
+const FESTIVAL_THRESHOLD = 78.0
+const RESOLVE_MINUTE = 1080.0
+const GATHER_END_MINUTE = 1200.0
+
+var e: RefCounted
+var state: RefCounted
+
+
+func _init(engine: RefCounted) -> void:
+	e = engine
+	state = engine.state
+	ensure_records()
+
+
+func ensure_records() -> void:
+	for v in ["A", "B"]:
+		if not state.festival_by_village.has(v):
+			var record = FestivalRecord.new()
+			record.village = v
+			state.festival_by_village[v] = record
+
+
+func record_for(village: String) -> RefCounted:
+	ensure_records()
+	return state.festival_by_village[village]
+
+
+## Hari pertama musim gugur: hari 15, 43, 71, dan seterusnya.
+static func is_festival_day(day: int) -> bool:
+	return (day - 1) % 28 == 14
+
+
+## Dipanggil _new_day sesudah dagang dan cek pangan. Save lama
+## yang sudah melewati pembukaan hari itu menunggu gugur
+## berikutnya, tidak ada potongan surut.
+func _new_day() -> void:
+	if not is_festival_day(state.day):
+		return
+	for v in ["A", "B"]:
+		var record = record_for(v)
+		record.event_day = state.day
+		record.status = "berlangsung"
+		record.choice = ""
+		state.emit("festival",
+			"Pesta panen desa %s dibuka di alun-alun sampai pukul 18.00, stok lumbung %.0f." % [
+				v, float(state.field_by_village[v])])
+
+
+## Penyelesaian lewat tick normal. Tidur dan catch-up yang
+## melintasi pukul 18.00 tetap menghasilkan satu hasil.
+func tick_check() -> void:
+	for v in ["A", "B"]:
+		var record = record_for(v)
+		if record.status != "berlangsung":
+			continue
+		if state.day > record.event_day \
+				or state.minute_of_day >= RESOLVE_MINUTE:
+			_resolve(v, record)
+
+
+func _resolve(village: String, record) -> void:
+	var stock = float(state.field_by_village[village])
+	var tension_here = state.tension_food \
+		and state.tension_village == village
+	if stock >= FESTIVAL_THRESHOLD and not tension_here:
+		state.field_by_village[village] = stock - FESTIVAL_COST
+		state.trust_by_village[village] = clampf(
+			float(state.trust_by_village[village]) + 3.0, 0.0, 100.0)
+		record.status = "berhasil"
+		state.add_chronicle("pesta",
+			"Pesta panen desa %s berhasil, %.0f pangan dipakai, sisa %.0f." % [
+				village, FESTIVAL_COST,
+				float(state.field_by_village[village])])
+		state.emit("festival",
+			"Pesta panen desa %s jadi, warga kumpul di alun-alun sampai pukul 20.00." % village)
+		return
+	record.status = "batal"
+	var reason = "lumbung sedang genting" if tension_here \
+		else "stok %.0f di bawah ambang %.0f" % [stock, FESTIVAL_THRESHOLD]
+	state.add_chronicle("pesta",
+		"Pesta panen desa %s batal, %s, sisa stok %.0f." % [
+			village, reason, stock])
+	state.emit("festival",
+		"Pesta panen desa %s batal, %s. Warga menyimpan stok." % [
+			village, reason])
+
+
+## Warga desa ini sedang kumpul pesta di alun-alun.
+func is_gathering(village: String) -> bool:
+	var record = record_for(village)
+	return record.status == "berhasil" \
+		and record.event_day == state.day \
+		and state.minute_of_day < GATHER_END_MINUTE
+
+
+func active_near(pos: Vector2) -> bool:
+	for v in ["A", "B"]:
+		var center = Geo.VILLAGE_A if v == "A" else Geo.VILLAGE_B
+		if pos.distance_to(center) <= 10.0 \
+				and record_for(v).status == "berlangsung":
+			return true
+	return false
+
+
+func invite_text(village: String) -> String:
+	var record = record_for(village)
+	if record.status != "berlangsung":
+		return ""
+	return " Warga mengundangmu ke pesta panen di alun-alun sampai pukul 18.00, stok lumbung %.0f dari ambang %.0f." % [
+		float(state.field_by_village[village]), FESTIVAL_THRESHOLD]
+
+
+## Pilihan pemain di alun-alun: urunan, ambil jatah dulu, abaikan.
+## Satu pilihan per desa per acara, terikat acara supaya ganti
+## wajah tidak menggandakan jatah. Hanya saksi memberi nama.
+func choose(action: String, me) -> String:
+	var village = ""
+	var best_d = 10.0
+	for v in ["A", "B"]:
+		var center = Geo.VILLAGE_A if v == "A" else Geo.VILLAGE_B
+		var d = me.pos.distance_to(center)
+		if d <= best_d and record_for(v).status == "berlangsung":
+			best_d = d
+			village = v
+	if village == "":
+		return "Tidak ada pesta panen berlangsung di alun-alun ini."
+	var record = record_for(village)
+	if record.choice != "":
+		return "Kamu sudah memilih untuk pesta desa %s, satu pilihan per acara." % village
+	var stock = float(state.field_by_village[village])
+	match action:
+		"urunan-pesta":
+			if me.food < 1:
+				return "Tasmu kosong, tidak ada pangan untuk urunan pesta."
+			if stock >= 120.0:
+				return "Lumbung desa %s penuh, urunanmu tidak muat." % village
+			me.food -= 1
+			state.field_by_village[village] = minf(120.0, stock + 1.0)
+			record.choice = "urunan"
+			if state.witness(me.pos, "pesta", me.person_id, 1.5,
+					"Pendatang urunan pangan untuk pesta panen.") > 0:
+				state.add_reputation("warga", me.person_id, 0, 1.0, 1.0, 0)
+			return "Kamu urunan 1 pangan untuk pesta desa %s, stok jadi %.0f." % [
+				village, float(state.field_by_village[village])]
+		"ambil-jatah":
+			if stock < 1.0:
+				return "Lumbung desa %s kosong, tidak ada jatah untuk diambil." % village
+			state.field_by_village[village] = stock - 1.0
+			me.food += 1
+			record.choice = "ambil"
+			if state.witness(me.pos, "pesta", me.person_id, -1.5,
+					"Pendatang mengambil jatah pesta lebih dulu.") > 0:
+				state.add_reputation("warga", me.person_id, 0, -1.0, -1.0, 0)
+			return "Kamu ambil jatah dulu dari lumbung desa %s, stok jadi %.0f." % [
+				village, float(state.field_by_village[village])]
+		"abaikan-pesta":
+			record.choice = "abaikan"
+			return "Kamu mengabaikan pesta desa %s. Warga memutuskan sendiri pukul 18.00." % village
+	return ""

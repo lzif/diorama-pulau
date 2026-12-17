@@ -11,6 +11,7 @@ const SimActions = preload("res://scripts/sim/sim_actions.gd")
 const SimSandbox = preload("res://scripts/sim/sim_sandbox.gd")
 const SimPowers = preload("res://scripts/sim/sim_powers.gd")
 const SimDialogue = preload("res://scripts/sim/sim_dialogue.gd")
+const SimFestival = preload("res://scripts/sim/sim_festival.gd")
 
 var state: RefCounted
 var nav = NavGrid.new()
@@ -21,6 +22,7 @@ var actions: RefCounted
 var sandbox: RefCounted
 var powers: RefCounted
 var dialogue: RefCounted
+var festival: RefCounted
 
 
 func _init(state_v: RefCounted) -> void:
@@ -32,6 +34,7 @@ func _init(state_v: RefCounted) -> void:
 	sandbox = SimSandbox.new(self)
 	powers = SimPowers.new(self)
 	dialogue = SimDialogue.new(self)
+	festival = SimFestival.new(self)
 
 
 ## Satu tick = 1 menit game. Hari game 720 tick di kecepatan main
@@ -62,6 +65,7 @@ func tick() -> void:
 	if me_now != null and me_now.alive and me_now.health <= 0.0:
 		death.die_and_respawn("badan tidak kuat lagi")
 	_hourly_rules()
+	festival.tick_check()
 
 
 func _new_day() -> void:
@@ -90,6 +94,7 @@ func _new_day() -> void:
 	powers._magic_daily()
 	economy._trade_between_villages()
 	economy._tension_daily()
+	festival._new_day()
 	economy._ambition_daily()
 	economy._corpse_and_house_daily()
 
@@ -220,6 +225,9 @@ func _schedule_target(p) -> Vector2:
 	if hour < 13.0:
 		p.activity = "makan siang"
 		return center + Vector2(-3.0, -1.0) + _person_offset(p, 1.2)
+	if festival.is_gathering(p.village):
+		p.activity = "pesta panen"
+		return center + _person_offset(p, 3.2)
 	p.activity = "kumpul"
 	# Kepercayaan kuil tinggi menarik warga loyal berkumpul di kuil
 	# sore hari, bukan cuma angka di HUD.
@@ -329,6 +337,7 @@ const ACTION_MINUTES = {
 	"bangun-pohon": 20, "hancurkan": 15, "pompa": 5,
 	"bangun-rumah": 120, "bangun-alat": 60, "luruskan": 10, "mengaku": 15, "tanah-naik": 45, "tanah-turun": 45,
 	"bohong": 5, "rayu": 5, "ancam": 5,
+	"urunan-pesta": 5, "ambil-jatah": 5, "abaikan-pesta": 0,
 	"bangun-gudang": 90, "ritual": 60, "bangun-mesin": 120, "bangun-tambang": 120,
 	"uap": 5, "buru": 45, "sembah": 30, "beri-makhluk": 15, "sembuh": 30, "ramal": 20, "bangun-menara": 90, "bangun-tembok": 45,
 }
@@ -376,6 +385,7 @@ func do_action(action: String) -> String:
 			var mem = state.strongest_memory(near, me.person_id)
 			if not mem.is_empty():
 				extra += " Dia ingat: " + String(mem["text"])
+			extra += festival.invite_text(near.village)
 			var accusation = dialogue.accusation_for(near, me.person_id)
 			if not accusation.is_empty():
 				extra += " Dia menuduhmu mengambil barang, %s. Jawab lewat Lainnya." % (
@@ -390,6 +400,13 @@ func do_action(action: String) -> String:
 					or msg.begins_with("Tidak ada tuduhan") \
 					or msg.begins_with("Tasmu kosong") \
 					or msg.contains("baru saja mendengar"):
+				return msg
+		"urunan-pesta", "ambil-jatah", "abaikan-pesta":
+			msg = festival.choose(action, me)
+			if msg.begins_with("Tidak ada pesta") \
+					or msg.begins_with("Kamu sudah memilih") \
+					or msg.begins_with("Tasmu kosong") \
+					or msg.begins_with("Lumbung desa"):
 				return msg
 		"beri-makanan", "ambil-makanan", "beri-kayu", "ambil-kayu":
 			msg = actions._give_take(action, me, near)

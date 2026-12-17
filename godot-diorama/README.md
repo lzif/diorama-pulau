@@ -462,3 +462,38 @@ hidup kasar. Total 25 person termasuk pemain.
   kesetaraan NPC penuh, festival dan politik faksi penuh,
   animasi prosedural, percakapan panjang di luar tuduhan Ambil.
   Status menunggu uji HP.
+
+## Fase 9, pesta yang bergantung pada isi lumbung (skema save v6)
+
+- Satu festival panen per desa per tahun game, dibuka hari
+  pertama musim gugur sesudah panen dagang dan cek pangan.
+  Warga mengundang lewat Bicara. Di alun-alun sampai pukul
+  18.00 pemain bisa urunan satu pangan, ambil jatah dulu satu
+  dari lumbung, atau mengabaikan. Transfer sukses 5 menit,
+  satu pilihan per desa per acara terikat acara, stok penuh
+  atau kosong dijelaskan saat memilih, hanya saksi memberi
+  nama baik atau buruk.
+- Pukul 18.00 stok lokal dicek lagi. Cukup dan tidak sedang
+  ketegangan pangan: pesta memakai stok, kepercayaan naik 3,
+  jadwal kumpul diarahkan ke alun-alun sampai pukul 20.00.
+  Gagal: warga menyimpan stok dan menyebut alasannya. Satu
+  hasil per desa di kronik lengkap alasan dan sisa stok.
+  Pemain tidur dan catch-up tetap mendapat hasil, debit
+  tepat sekali.
+- Penyesuaian biaya sesuai klausul plan: stok alami penutupan
+  terukur 118,5 dan 119,4 di seed 20261216 serta 117,9 dan
+  120,0 di seed 777, jauh di atas ambang awal 42. Biaya pesta
+  jadi 42 pangan, ambang 78, sisa minimal 36 tetap menjaga
+  cadangan di atas ambang krisis 22. Satu porsi urunan atau
+  ambil jatah menentukan tepat di batas 77 ke 78.
+- Save lama yang sudah melewati pembukaan menunggu gugur
+  berikutnya, tidak ada potongan surut.
+- Uji: test_festival 38 PASS termasuk 77 tambah 1 berhasil
+  sisa 36, 78 kurang 1 batal, 78 dibiarkan sisa 36, krisis
+  di B saat A berpesta, mati sesudah ambil jatah, load 17.59,
+  catch-up melintasi 18.00, migrasi v5 ke v6, Sim30 dua seed
+  tepat satu hasil per desa dan kerja jalan lagi besoknya.
+- Named limit tersisa: spawn bebas dan kuasa dewa penuh,
+  NSFW, kesetaraan NPC penuh, kalender pesta, perseteruan
+  keluarga, politik faksi penuh, animasi prosedural,
+  percakapan panjang. Status menunggu uji HP.

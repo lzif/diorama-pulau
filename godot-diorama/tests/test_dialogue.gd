@@ -1,7 +1,7 @@
 extends SceneTree
 ## Uji fase 8: menjawab tuduhan pengambilan.
 ## Saksi lawan pembawa kabar, tiga jawaban, cooldown bersama,
-## Luruskan tepat satu sumber, migrasi v4 ke v5, Sim30 skenario.
+## Luruskan tepat satu sumber, migrasi v4 ke v6, Sim30 skenario.
 
 const SimState = preload("res://scripts/sim/sim_state.gd")
 const SimEngine = preload("res://scripts/sim/sim_engine.gd")
@@ -380,8 +380,8 @@ func _test_migration() -> void:
 	f.close()
 	var r = SaveManager.load_with_status(path_save)
 	check(r["status"] == "ok"
-		and int(r["dict"]["schema_version"]) == 5,
-		"save v4 termigrasi ke v5")
+		and int(r["dict"]["schema_version"]) == 6,
+		"save v4 termigrasi ke v6")
 	check(int(r["dict"]["rumors"][0]["rumor_id"]) == 1
 		and int(r["dict"]["rumors"][1]["rumor_id"]) == 2
 		and int(r["dict"]["next_rumor_id"]) == 3,

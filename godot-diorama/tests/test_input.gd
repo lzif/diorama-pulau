@@ -222,7 +222,8 @@ func _test_contextual_ui() -> void:
 		"bangun-tembok", "bangun-mesin", "bangun-tambang", "hancurkan",
 		"pompa", "luruskan", "mengaku", "tanah-naik", "tanah-turun",
 		"ritual", "sembuh", "ramal", "uap", "buru", "sembah",
-		"beri-makhluk", "bohong", "rayu", "ancam"]
+		"beri-makhluk", "bohong", "rayu", "ancam",
+		"urunan-pesta", "ambil-jatah", "abaikan-pesta"]
 	var reachable = HudScript.all_reachable_actions()
 	var missing: Array = []
 	for v in engine_verbs:
@@ -311,6 +312,25 @@ func _test_contextual_ui() -> void:
 			rows_after += 1
 	_check("target tanpa tuduhan tidak ada baris jawaban",
 		rows_after == 0, str(rows_after))
+	hud._close_sheet()
+	# Sheet festival: baris pilihan hanya saat pesta berlangsung.
+	hud.set_festival_active(true)
+	hud._toggle_sheet("Lainnya")
+	var festival_rows := 0
+	for child in hud._sheet_list.get_children():
+		if child is Button and (String(child.text).begins_with("Urunan")
+				or String(child.text).begins_with("Ambil Jatah")
+				or String(child.text).begins_with("Abaikan Pesta")):
+			festival_rows += 1
+	_check("sheet Lainnya menampilkan pilihan pesta saat berlangsung",
+		festival_rows == 3, str(festival_rows) + " baris pesta")
+	hud.set_festival_active(false)
+	var festival_after := 0
+	for child in hud._sheet_list.get_children():
+		if child is Button and String(child.text).begins_with("Urunan"):
+			festival_after += 1
+	_check("pesta selesai baris pilihan hilang dari sheet terbuka",
+		festival_after == 0, str(festival_after))
 	hud._close_sheet()
 	# Sheet kategori membuka kata kerja, debug di luar zona joystick.
 	hud._toggle_sheet("Bangun")

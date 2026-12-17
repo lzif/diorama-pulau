@@ -6,7 +6,7 @@ const WorldData = preload("res://scripts/sim/world_data.gd")
 const SimEvent = preload("res://scripts/sim/sim_event.gd")
 const Geo = preload("res://scripts/geo.gd")
 
-const SCHEMA_VERSION = 5
+const SCHEMA_VERSION = 6
 const NAMES_A = ["Sari", "Bimo", "Ratri", "Danu", "Wulan", "Agus",
 	"Intan", "Rudi", "Maya", "Eko", "Laras", "Joko", "Nia", "Bambang",
 	"Dewi", "Tono"]
@@ -91,6 +91,8 @@ var last_ritual_day: int = -10
 ## versi skema lebih baru dari aplikasi ini. Runtime saja, tidak
 ## ikut tersimpan. Diisi main dari status load SaveManager.
 var save_blocked: bool = false
+## Fase 9: record festival panen per desa, kunci A dan B.
+var festival_by_village: Dictionary = {}
 var creature_health: float = 300.0
 var creature_mood: float = 0.0
 var creature_alive: bool = true
@@ -414,6 +416,7 @@ func to_dict(saved_unix: int) -> Dictionary:
 		"height_deltas": world.height_deltas(),
 		"action_cooldowns": action_cooldowns, "rumors": rumors,
 		"next_rumor_id": next_rumor_id,
+		"festival": _festival_to_dict(),
 		"pump_by_village": pump_by_village,
 		"next_building_id": next_building_id, "titles": titles, "next_person_id": next_person_id,
 		"deaths": deaths,
@@ -437,6 +440,13 @@ func to_dict(saved_unix: int) -> Dictionary:
 		"reputation": reputation, "relations": relations,
 		"tick_count": tick_count, "saved_unix": saved_unix,
 	}
+
+
+func _festival_to_dict() -> Dictionary:
+	var out: Dictionary = {}
+	for v in festival_by_village.keys():
+		out[v] = festival_by_village[v].to_dict()
+	return out
 
 
 static func from_dict(d: Dictionary,
@@ -490,6 +500,10 @@ static func from_dict(d: Dictionary,
 	s.creature_mood = float(d.get("creature_mood", 0.0))
 	s.creature_alive = bool(d.get("creature_alive", true))
 	s.chronicle = d.get("chronicle", [])
+	const FestivalRecord = preload("res://scripts/sim/festival_record.gd")
+	for v in d.get("festival", {}).keys():
+		s.festival_by_village[v] = FestivalRecord.from_dict(
+			d["festival"][v])
 	s.next_building_id = int(d.get("next_building_id", 10000))
 	if d.has("pump_by_village"):
 		for v in ["A", "B"]:
