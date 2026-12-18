@@ -288,6 +288,9 @@ static func short_label(action: String, preview_label: String,
 		fallback: String) -> String:
 	if action == "hancurkan" and preview_label != "":
 		return preview_label
+	if action == "pompa" and preview_label != "":
+		return "Matikan Pompa" if preview_label.begins_with("Matikan") \
+			else "Nyalakan Pompa"
 	if SHORT.has(action):
 		return String(SHORT[action])
 	if preview_label != "" and preview_label.length() <= 18:

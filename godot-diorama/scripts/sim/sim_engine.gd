@@ -47,6 +47,13 @@ func _init(state_v: RefCounted) -> void:
 	apprentice = SimApprentice.new(self)
 	followers = SimFollowers.new(self)
 	resolver = SimResolve.new(self)
+	# Save lama bisa membawa kombinasi sumur roboh pompa hidup.
+	# Normalkan saat mesin dibuat, hasil lama tidak ditagih balik.
+	for v in ["A", "B"]:
+		if bool(state.pump_by_village.get(v, false)):
+			var well = state.world.find_kind("sumur", v)
+			if well == null or well.condition <= 0.0:
+				state.pump_by_village[v] = false
 
 
 ## Satu tick = 1 menit game. Hari game 720 tick di kecepatan main
@@ -76,6 +83,7 @@ func tick() -> void:
 	var me_now = state.player()
 	if me_now != null and me_now.alive and me_now.health <= 0.0:
 		death.die_and_respawn("badan tidak kuat lagi")
+	economy.lunch_check()
 	_hourly_rules()
 	festival.tick_check()
 	apprentice.tick_check()
@@ -88,7 +96,7 @@ func _new_day() -> void:
 		"gugur": 1.3, "dingin": 0.45}[state.season()]
 	# Panen pagi per kapita warga desa, bukan 20 rata: inflow
 	# lama bikin lumbung mentok cap dan festival selalu jadi.
-	# 0,45 per warga kali faktor musim, ditambah hasil petani
+	# 0,39 per warga kali faktor musim, ditambah hasil petani
 	# kecil di _update_needs, membuat stok bisa tipis alami.
 	for v in ["A", "B"]:
 		var pop = 0
@@ -98,7 +106,7 @@ func _new_day() -> void:
 				pop += 1
 		state.field_by_village[v] = clampf(
 			float(state.field_by_village[v])
-			+ 0.45 * float(pop) * season_factor,
+			+ 0.39 * float(pop) * season_factor,
 			0.0, 120.0)
 		state.wood_by_village[v] = clampf(
 			float(state.wood_by_village[v]) + 2.0
@@ -146,7 +154,11 @@ func _hourly_rules() -> void:
 	# Pompa menyala: bakar batu bara ekstra, ladang terairi.
 	for v in ["A", "B"]:
 		if bool(state.pump_by_village.get(v, false)):
-			if float(state.coal_by_village[v]) > 0.1:
+			var well = state.world.find_kind("sumur", v)
+			if well == null or well.condition <= 0.0:
+				state.pump_by_village[v] = false
+				continue
+			if float(state.coal_by_village[v]) > 0.100001:
 				state.coal_by_village[v] = float(state.coal_by_village[v]) - 0.1
 				state.field_by_village[v] = clampf(float(state.field_by_village[v]) + 0.25, 0.0, 120.0)
 			else:
@@ -192,10 +204,8 @@ func _update_needs(p, minutes: float) -> void:
 			p.food -= 1
 			p.hunger = clampf(p.hunger - 48.0, 0.0, 100.0)
 			p.activity = "makan"
-		elif float(state.field_by_village[p.village]) > 1.0:
-			state.field_by_village[p.village] = float(state.field_by_village[p.village]) - 0.36
-			p.hunger = clampf(p.hunger - 42.0, 0.0, 100.0)
-			p.activity = "makan"
+		elif economy.eat_from_granary(p):
+			pass
 		elif float(state.trust_by_village[p.village]) >= 60.0:
 			# Kepercayaan kuil tinggi berakibat perilaku: dapur kuil
 			# memberi makan warga lapar, kepercayaan terkikis pelan.
@@ -313,10 +323,7 @@ func _player_needs() -> void:
 		else:
 			var v = "A" if p.pos.distance_to(Geo.VILLAGE_A) \
 				<= p.pos.distance_to(Geo.VILLAGE_B) else "B"
-			if float(state.field_by_village[v]) > 1.0:
-				state.field_by_village[v] = float(state.field_by_village[v]) - 0.36
-				p.hunger = clampf(p.hunger - 42.0, 0.0, 100.0)
-				p.activity = "makan"
+			economy.eat_from_granary(p, v)
 	if not state.player_sleeping and p.fatigue > 88.0:
 		p.activity = "istirahat"
 		p.fatigue = clampf(p.fatigue - 0.35, 0.0, 100.0)
@@ -448,7 +455,9 @@ func _finish(resolved: Dictionary, me, ok: bool, msg: String,
 		"float_text": " · ".join(parts),
 		"person_id": int(resolved["person_id"]),
 		"building_id": int(resolved["building_id"]),
-		"village": String(resolved["village"])}
+		"village": String(resolved["village"]),
+		"food_delta": int(after["food"]) - int(before["food"]),
+		"wood_delta": int(after["wood"]) - int(before["wood"])}
 	return msg
 
 
@@ -484,8 +493,12 @@ func do_action(action: String, target_person_id: int = -1,
 			var mood = "lapar" if near.hunger > 70.0 else \
 				"lelah" if near.fatigue > 70.0 else "baik-baik saja"
 			var extra = ""
-			if state.tension_food:
-				extra = " Lumbung lagi tipis, orang mulai cemas."
+			var lunch = dialogue.lunch_text(near)
+			if lunch != "":
+				extra += " " + lunch
+			if state.tension_food \
+					and near.village == state.tension_village:
+				extra += " Lumbung lagi tipis, orang mulai cemas."
 			elif not bool(state.workshop_by_village.get(near.village, false)):
 				extra = " Bengkel desa ini berhenti, batu bara habis."
 			if not _cooldown_blocked(action, str(near.person_id), 30):

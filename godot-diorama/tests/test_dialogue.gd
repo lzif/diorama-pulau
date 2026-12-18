@@ -74,6 +74,7 @@ func _init() -> void:
 	_test_rayu()
 	_test_ancam()
 	_test_guards()
+	_test_answer_distance()
 	_test_migration()
 	_test_sim30_scenario()
 	print("RESULT: %d PASS, %d FAIL" % [passes, failures])
@@ -361,6 +362,52 @@ func _test_guards() -> void:
 	msg = engine2.do_action("ancam")
 	check(msg.begins_with("Dekati"),
 		"pendengar mati tidak bisa diancam")
+
+
+## Satu batas jarak resolver dan dialog, 5,2 unit. Di 4,7
+## jawaban dulu ditolak dialog tapi tetap ditagih waktu dan
+## Rayu memicu transfer. Sekarang sah, di 5,3 batal nol biaya.
+func _test_answer_distance() -> void:
+	for dist in [4.2, 4.7, 5.2, 5.3]:
+		for action in ["bohong", "rayu", "ancam"]:
+			var pair = make_state(82000 + int(dist * 10))
+			var state = pair[0]
+			var engine = pair[1]
+			var me = state.player()
+			var victim = state.persons[1]
+			victim.pos = me.pos + Vector2(dist, 0)
+			victim.hunger = 71.0
+			victim.food = 0
+			me.food = 1
+			state.remember(victim, "ambil", me.person_id, -2.5,
+				"Pendatang mengambil makanan.", 1, "langsung", "ambil")
+			var tick_before = state.tick_count
+			engine.do_action(action, victim.person_id)
+			var ok = bool(engine.last_result["ok"])
+			if dist <= 5.2:
+				check(ok and state.tick_count - tick_before == 5,
+					"%s sah di jarak %s" % [action, str(dist)])
+				if action == "rayu":
+					check(me.food == 0 and victim.food == 1,
+						"rayu jarak %s tepat satu pangan pindah" % str(dist))
+			else:
+				check(not ok and state.tick_count == tick_before
+					and me.food == 1 and victim.food == 0
+					and engine._cooldown_remaining("jawab",
+						str(victim.person_id)) == 0,
+					"%s di 5,3 batal nol menit nol transfer" % action)
+	# Tanpa ID di luar jangkauan juga batal nol biaya.
+	var pair2 = make_state(82099)
+	var me2 = pair2[0].player()
+	var victim2 = pair2[0].persons[1]
+	victim2.pos = me2.pos + Vector2(5.3, 0)
+	pair2[0].remember(victim2, "ambil", me2.person_id, -2.5,
+		"Pendatang mengambil makanan.", 1, "langsung", "ambil")
+	var tick2 = pair2[0].tick_count
+	pair2[1].do_action("rayu")
+	check(not bool(pair2[1].last_result["ok"])
+		and pair2[0].tick_count == tick2,
+		"jawaban tanpa ID di 5,3 batal nol biaya")
 
 
 func _test_migration() -> void:

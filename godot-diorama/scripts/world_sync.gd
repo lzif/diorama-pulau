@@ -1,6 +1,37 @@
 extends RefCounted
 ## Sinkronisasi view dunia ke state sim tiap frame: roda gigi
-## dan asap mengikuti keadaan bengkel serta pompa per desa.
+## dan asap mengikuti keadaan bengkel serta pompa per desa,
+## isi lapak mengikuti kelas stok lumbung desanya.
+
+const Decor = preload("res://scripts/world_decor.gd")
+
+
+## Kelas isi lapak dari stok: kosong, tipis satu baki, cukup
+## dua baki, melimpah tiga baki. Ambang tipis 22 sama dengan
+## pilih kasih jatah dan ketegangan.
+static func stock_trays(stock: float) -> int:
+	if stock <= 1.0:
+		return 0
+	if stock < 22.0:
+		return 1
+	if stock <= 70.0:
+		return 2
+	return 3
+
+
+## Ganti mesh buah hanya saat kelas stok berubah. Root lapak
+## yang roboh tetap sembunyi walau stok naik lagi.
+static func sync_stalls(world: Dictionary, sim: RefCounted) -> void:
+	for entry in world.get("stalls", []):
+		var want = stock_trays(float(
+			sim.field_by_village.get(entry["village"], 0.0)))
+		if int(entry.get("trays", -1)) == want:
+			continue
+		entry["trays"] = want
+		var node = entry["node"] as MeshInstance3D
+		if node != null and is_instance_valid(node):
+			node.mesh = Decor.stall_fruit_mesh(want)
+			node.visible = want > 0
 
 
 static func sync_machines(world: Dictionary, sim: RefCounted,
@@ -14,8 +45,10 @@ static func sync_machines(world: Dictionary, sim: RefCounted,
 			emitting = bool(sim.workshop_by_village.get(
 				entry["village"], false))
 		elif entry["kind"] == "pompa":
+			var well = sim.world.find_kind("sumur", entry["village"])
 			emitting = bool(sim.pump_by_village.get(
-				entry["village"], false))
+				entry["village"], false)) \
+				and well != null and well.condition > 0.0
 		var node = entry["node"] as CPUParticles3D
 		if node.emitting != emitting:
 			node.emitting = emitting

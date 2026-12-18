@@ -15,6 +15,104 @@ func _init(engine: RefCounted) -> void:
 	state = engine.state
 
 
+## Ambang stok tipis yang sama untuk ketegangan, pilih kasih
+## jatah, dan kelas isi lapak. Satu angka, tiga pembaca.
+const THIN_STOCK := 22.0
+const LUNCH_MINUTE := 765
+
+
+## Satu transaksi makan dari lumbung: stok lokal turun 0,36,
+## lapar turun 42, tas tidak berubah. Dipakai kebutuhan warga,
+## badan pemain, dan mangkuk pertama supaya debitnya identik.
+func eat_from_granary(person, village: String = "") -> bool:
+	var v = village if village != "" else person.village
+	if float(state.field_by_village[v]) <= 1.0:
+		return false
+	state.field_by_village[v] = float(state.field_by_village[v]) - 0.36
+	person.hunger = clampf(person.hunger - 42.0, 0.0, 100.0)
+	person.activity = "makan"
+	return true
+
+
+## Mangkuk pertama jam 12.45 per desa. Penjaga lumbung yang
+## hadir memilih satu penerima: stok tipis mendahulukan keluarga,
+## stok cukup memilih yang paling lapar. Tanpa undian, tanpa
+## reputasi, tanpa ingatan beri. Hari ditandai juga saat kosong
+## supaya jam debug yang dimundurkan tidak mengulang keputusan.
+func lunch_check() -> void:
+	if int(state.minute_of_day) != LUNCH_MINUTE:
+		return
+	for v in ["A", "B"]:
+		var existing: Dictionary = state.lunch_by_village.get(v, {})
+		if int(existing.get("day", -1)) == state.day:
+			continue
+		state.lunch_by_village[v] = {"day": state.day,
+			"keeper_id": -1, "recipient_id": -1,
+			"skipped_id": -1, "favor": false}
+		var stock = float(state.field_by_village[v])
+		if stock <= 1.0:
+			continue
+		var center = Geo.VILLAGE_A if v == "A" else Geo.VILLAGE_B
+		var keeper = null
+		for person in state.persons:
+			if not person.alive \
+					or person.person_id == state.player_person_id \
+					or person.village != v \
+					or person.job != "penjaga lumbung" \
+					or state.tick_count < person.busy_until_tick \
+					or person.pos.distance_to(center) > 7.0:
+				continue
+			if keeper == null or person.person_id < keeper.person_id:
+				keeper = person
+		if keeper == null:
+			continue
+		var candidates: Array = []
+		for person in state.persons:
+			if not person.alive \
+					or person.person_id == state.player_person_id \
+					or person.person_id == keeper.person_id \
+					or person.village != v \
+					or state.tick_count < person.busy_until_tick \
+					or person.food > 0 or person.hunger < 55.0 \
+					or person.pos.distance_to(center) > 7.0 \
+					or person.pos.distance_to(keeper.pos) > 5.2:
+				continue
+			candidates.append(person)
+		if candidates.is_empty():
+			continue
+		candidates.sort_custom(func(a, b):
+			if a.hunger != b.hunger:
+				return a.hunger > b.hunger
+			return a.person_id < b.person_id)
+		var recipient = candidates[0]
+		var favor := false
+		if stock < THIN_STOCK and keeper.family_id > 0:
+			for person in candidates:
+				if person.family_id == keeper.family_id:
+					recipient = person
+					favor = true
+					break
+		var skipped = candidates[0] if candidates[0] != recipient \
+			and candidates[0].hunger > recipient.hunger else null
+		if not eat_from_granary(recipient):
+			continue
+		state.lunch_by_village[v] = {"day": state.day,
+			"keeper_id": keeper.person_id,
+			"recipient_id": recipient.person_id,
+			"skipped_id": skipped.person_id if skipped != null else -1,
+			"favor": favor}
+		if favor and skipped != null:
+			state.add_chronicle("jatah",
+				"Di desa %s, %s mendahulukan %s saat stok tipis, %s masih antre." % [
+					v, keeper.display_name, recipient.display_name,
+					skipped.display_name])
+		if not state.player_sleeping and not state.catchup_mode:
+			state.emit("jatah",
+				"%s menyodorkan mangkuk pertama ke %s." % [
+					keeper.display_name, recipient.display_name],
+				recipient.person_id, recipient.pos, v)
+
+
 ## Surplus dan defisit memaksa dagang atau iri antar desa.
 func _trade_between_villages() -> void:
 	var a = float(state.field_by_village["A"])
@@ -86,7 +184,7 @@ func _resolve_tension(how: String) -> void:
 func _tension_daily() -> void:
 	if not state.tension_food:
 		for v in ["A", "B"]:
-			if float(state.field_by_village[v]) < 22.0:
+			if float(state.field_by_village[v]) < THIN_STOCK:
 				_start_tension(v)
 				break
 		return

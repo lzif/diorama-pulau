@@ -110,6 +110,10 @@ var onboarding_stage: int = 99
 ## panduan menunjuk milestone pertama yang belum selesai.
 var greeter_person_id: int = -1
 var onboarding_done: Dictionary = {}
+## Hasil pembagian mangkuk pertama 12.45 terakhir per desa:
+## {A: {day, keeper_id, recipient_id, skipped_id, favor}}.
+## Field opsional skema v9, save lama tanpa field tetap terbaca.
+var lunch_by_village: Dictionary = {}
 
 
 static func create(occupied: Array, seed_v: int = 16122026,
@@ -445,6 +449,7 @@ func to_dict(saved_unix: int) -> Dictionary:
 		"onboarding_stage": onboarding_stage,
 		"greeter_person_id": greeter_person_id,
 		"onboarding_done": onboarding_done,
+		"lunch_by_village": lunch_by_village,
 		"chronicle": chronicle,
 				"field_food": field_food, "tension_food": tension_food,
 		"field_by_village": field_by_village,
@@ -521,6 +526,16 @@ static func from_dict(d: Dictionary,
 	s.onboarding_stage = int(d.get("onboarding_stage", 99))
 	s.greeter_person_id = int(d.get("greeter_person_id", -1))
 	s.onboarding_done = d.get("onboarding_done", {})
+	if d.get("lunch_by_village", null) is Dictionary:
+		for v in ["A", "B"]:
+			var rec = d["lunch_by_village"].get(v, null)
+			if rec is Dictionary:
+				s.lunch_by_village[v] = {
+					"day": int(rec.get("day", -1)),
+					"keeper_id": int(rec.get("keeper_id", -1)),
+					"recipient_id": int(rec.get("recipient_id", -1)),
+					"skipped_id": int(rec.get("skipped_id", -1)),
+					"favor": bool(rec.get("favor", false))}
 	s.chronicle = d.get("chronicle", [])
 	if d.has("heal_service_day"):
 		for v in ["A", "B"]:

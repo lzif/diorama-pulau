@@ -67,6 +67,8 @@ var _tap_time := 0
 var _work: Node3D = null
 var _ambient: Node = null
 var _shot_work_hold := false
+var _guide_snoozed := false
+var _ghost_build_kind := "peti"
 
 const TIME_PRESETS := {
 	"pagi": {
@@ -171,11 +173,14 @@ func _ready() -> void:
 	_hud.mute_changed.connect(func(m: bool) -> void:
 		_ambient.set_muted(m))
 	_hud.guide_dismissed.connect(func() -> void:
-		_sim.onboarding_stage = 99
-		_sim.onboarding_done = {"bicara": true, "bantu": true,
-			"makan": true, "tidur": true}
+		# Abaikan hanya menidurkan panduan sesi ini. Milestone
+		# yang belum selesai tetap ditunjuk saat aplikasi dibuka
+		# lagi, tanpa schema baru.
+		_guide_snoozed = true
 		_hud.set_guide("")
-		SaveManager.save(_sim))
+		_hud.set_primary_override(""))
+	_hud.build_kind_hover.connect(func(kind: String) -> void:
+		_ghost_build_kind = kind)
 	_fx = FxLayer.new()
 	_fx.world_data = _world_data
 	add_child(_fx)
@@ -274,22 +279,30 @@ func _set_time_preset(name: String) -> void:
 			"malam": 1260.0}[name]
 
 
+func _save_shot() -> void:
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(_shot_out)
+	print("SCREENSHOT SAVED: ", _shot_out)
+	get_tree().quit()
+
+
 func _process(delta: float) -> void:
 	_elapsed += delta
 	if _shot_mode != "" and _shot_out != "":
 		_shot_frames += 1
-		if _shot_frames == 20 and _shot_ctx:
+		if _shot_frames == 7 and _shot_ctx:
 			_hud._refresh_open_sheet()
-		if _shot_frames == 45:
-			var img := get_viewport().get_texture().get_image()
-			img.save_png(_shot_out)
-			print("SCREENSHOT SAVED: ", _shot_out)
-			get_tree().quit()
+		if _shot_frames == 14:
+			_save_shot()
 	if _player != null and _hud != null and _camera_rig != null:
 		_player.joystick_vector = Vector2.ZERO if _sheet_open != "" \
 			else _hud.joystick_vector
 		_player.camera_yaw = _camera_rig.yaw
 		_camera_rig.joystick_active = _hud.joystick_active()
+		_camera_rig.joystick_pos = _hud.joystick_pos
 	if _player != null and _player.fall_impact > 0.0:
 		var fall_msg = _engine.hazard_fall(_player.fall_impact)
 		if fall_msg != "":
@@ -308,6 +321,7 @@ func _process(delta: float) -> void:
 		c.rotation.y += delta * 0.9
 		c.position.y = 3.1 + sin(_elapsed * 1.7 + c.global_position.x) * 0.16
 	WorldSync.sync_machines(_world, _sim, delta)
+	WorldSync.sync_stalls(_world, _sim)
 	if _creature != null:
 		_creature.sim_minute = _sim.minute_of_day
 		_creature.sim_radius = _engine.creature_radius()
@@ -374,6 +388,8 @@ func _tick_sim(delta: float) -> void:
 		_save_acc = 0.0
 		SaveManager.save(_sim)
 	for e in _sim.events:
+		if e.kind == "jatah":
+			_play_jatah_fx(e)
 		var priority = 2 if e.kind in ["hazard", "death", "hit"] else \
 			1 if e.kind in ["title", "festival", "succession",
 				"tension", "weather"] else 0
@@ -403,20 +419,7 @@ func _tick_sim(delta: float) -> void:
 		_hud.set_action_previews(_last_previews)
 	if not _shot_ctx:
 		_update_hud_context(me)
-		var locked = _sim.person_by_id(_lock_person_id) \
-			if _lock_person_id > 0 else null
-		var accusation = _engine.dialogue.accusation_for(locked,
-			me.person_id) if locked != null else {}
-		_hud.set_dialogue_origin(String(accusation.get("origin_kind", "")))
-		_hud.set_festival_active(_engine.festival.active_near(me.pos))
-		_hud.set_healer_near(locked != null and locked.heal_progress >= 2)
-		_hud.set_follower_state("pengikut" if locked != null
-			and locked.follows_id == me.person_id
-			else "bisa-diajak" if locked != null and locked.follows_id < 0
-			else "")
-		_last_previews = SimPreview.all(_engine,
-			_lock_person_id, _lock_building_id, _facing())
-		_hud.set_action_previews(_last_previews)
+		_refresh_lock_context(me)
 		_update_onboarding(me)
 	var my_titles: Array[String] = []
 	for t in _sim.titles:
@@ -462,6 +465,63 @@ func _tick_sim(delta: float) -> void:
 		"" if bool(_sim.workshop_by_village["B"]) else " (berhenti)",
 		float(_sim.trust_by_village["A"]), float(_sim.trust_by_village["B"]),
 		float(_sim.belief_by_village["A"]), float(_sim.belief_by_village["B"])])
+
+
+## Mangkuk jatah terbang dari penjaga ke penerima hanya saat
+## kejadian masih menit ini dan dekat pemain. Lompatan waktu
+## lewat aksi melewatkan FX lama, hasil sim tetap utuh.
+func _play_jatah_fx(e) -> void:
+	if int(_sim.minute_of_day) != 765:
+		return
+	var rec: Dictionary = _sim.lunch_by_village.get(e.variant, {})
+	if int(rec.get("day", -1)) != _sim.day:
+		return
+	var me = _sim.player()
+	var recipient = _sim.person_by_id(e.person_id)
+	var keeper = _sim.person_by_id(int(rec.get("keeper_id", -1)))
+	if me == null or recipient == null or keeper == null:
+		return
+	if me.pos.distance_to(recipient.pos) > 16.0:
+		return
+	var from_pos = keeper.pos
+	var to_pos = recipient.pos
+	var keeper_node = _npc_nodes.get(keeper.person_id, null)
+	if keeper_node != null and is_instance_valid(keeper_node):
+		var gp = (keeper_node as Node3D).global_position
+		from_pos = Vector2(gp.x, gp.z)
+		keeper_node.play_gesture("ulur", 1.1)
+	var recip_node = _npc_nodes.get(recipient.person_id, null)
+	if recip_node != null and is_instance_valid(recip_node):
+		var gp2 = (recip_node as Node3D).global_position
+		to_pos = Vector2(gp2.x, gp2.z)
+		recip_node.play_gesture("terima", 1.2)
+	_fx.spawn_transfer(from_pos, to_pos, true)
+	if _ambient != null:
+		get_tree().create_timer(0.9).timeout.connect(
+			_ambient.play_knock)
+
+
+## Segarkan semua yang terikat ID terkunci sekarang juga:
+## asal tuduhan, pengikut, perawat, pesta, dan preview aksi.
+## Dipakai siklus HUD 4 Hz dan tap warga, supaya tombol yang
+## ditekan pada frame yang sama tidak memakai sasaran lama.
+func _refresh_lock_context(me) -> void:
+	if _hud == null or _engine == null or me == null:
+		return
+	var locked = _sim.person_by_id(_lock_person_id) \
+		if _lock_person_id > 0 else null
+	var accusation = _engine.dialogue.accusation_for(locked,
+		me.person_id) if locked != null else {}
+	_hud.set_dialogue_origin(String(accusation.get("origin_kind", "")))
+	_hud.set_festival_active(_engine.festival.active_near(me.pos))
+	_hud.set_healer_near(locked != null and locked.heal_progress >= 2)
+	_hud.set_follower_state("pengikut" if locked != null
+		and locked.follows_id == me.person_id
+		else "bisa-diajak" if locked != null and locked.follows_id < 0
+		else "")
+	_last_previews = SimPreview.all(_engine,
+		_lock_person_id, _lock_building_id, _facing())
+	_hud.set_action_previews(_last_previews)
 
 
 func _facing() -> Vector2:
@@ -572,15 +632,15 @@ func _update_marker_and_ghost() -> void:
 		_fx.hide_marker()
 	if _work != null and _work.active:
 		_fx.hide_ghost()
-	elif _sheet_open == "Bangun" or _lock_kind == "lahan":
-		var kind = "peti" if _sheet_open == "Bangun" else "pohon"
-		var spot = _engine.sandbox.build_spot(me, _facing())
-		_fx.set_ghost(spot, _engine.sandbox.build_radius(kind),
-			_engine.sandbox.build_blocker(kind, spot) == "")
 	elif _sheet_open == "Dunia":
 		var resolved = _engine.resolver.resolve("tanah-naik",
 			-1, -1, _facing(), true)
 		_fx.set_ghost(resolved["spot"], 1.6, bool(resolved["ok"]))
+	elif _sheet_open == "Bangun" or _lock_kind == "lahan":
+		var kind = _ghost_build_kind if _sheet_open == "Bangun" else "pohon"
+		var spot = _engine.sandbox.build_spot(me, _facing())
+		_fx.set_ghost(spot, _engine.sandbox.build_radius(kind),
+			_engine.sandbox.build_blocker(kind, spot) == "", kind)
 	else:
 		_fx.hide_ghost()
 
@@ -594,13 +654,16 @@ func _update_onboarding(me) -> void:
 		_hud.set_guide("")
 		_hud.set_primary_override("")
 		return
-	if _sim.day > 1 or _sim.minute_of_day > 720.0:
-		_sim.onboarding_stage = 99
+	# Panduan tidak mati diam-diam lewat tengah hari atau hari
+	# berikutnya. Abaikan hanya menidurkannya sesi ini.
+	if _guide_snoozed:
 		_hud.set_guide("")
 		_hud.set_primary_override("")
 		return
 	var greeter = _sim.person_by_id(_sim.greeter_person_id)
-	var gname = greeter.display_name if greeter != null else "warga desa"
+	var greeter_near = greeter != null and greeter.alive \
+		and me.pos.distance_to(greeter.pos) <= 5.2
+	var gname = greeter.display_name if greeter_near else "warga desa"
 	var done: Dictionary = _sim.onboarding_done
 	# Save lama tahap 1 sampai 3 tanpa milestone: tahap itu
 	# sendiri bukti milestone sebelumnya sudah lewat.
@@ -609,19 +672,27 @@ func _update_onboarding(me) -> void:
 			done[["bicara", "bantu", "makan"][i]] = true
 		_sim.onboarding_done = done
 	if not bool(done.get("bicara", false)):
-		_hud.set_guide("%s menyapamu di cincin teal. Kamu yang bertudung teal. Tap Bicara, atau langsung Bantu Kerja buat upah pangan." % gname)
+		if greeter_near:
+			_hud.set_guide("%s menyapamu di cincin teal. Kamu yang bertudung teal. Tap Bicara, atau Lainnya lalu Bantu Kerja. Upahnya tertulis di tombol." % gname)
+		else:
+			_hud.set_guide("Dekati warga di cincin teal buat Bicara, atau bantu kerja di ladang dan pasar. Upahnya tertulis di tombol dulu.")
 		_hud.set_primary_override("")
 	elif not bool(done.get("bantu", false)):
 		var help_prev: Dictionary = _last_previews.get("bantu", {})
 		if not help_prev.is_empty() and not bool(help_prev.get("ok", true)):
 			_hud.set_guide("Bantu Kerja belum bisa: %s Coba tempat kerja lain, makan, atau tidur dulu." % String(help_prev.get("reason", "")))
 		else:
-			_hud.set_guide("Bantu Kerja di dekat %s atau sumur. Tombolnya menulis upah dan jeda sebelum kamu tap." % gname)
+			var wage = String(help_prev.get("wage_short", ""))
+			_hud.set_guide("Lainnya lalu Bantu Kerja, 45 mnt. %s. Jam 12.45 penjaga lumbung membagi mangkuk pertama di alun-alun." % (
+				(wage.substr(0, 1).to_upper() + wage.substr(1)) if wage != "" else "Upah tertulis di tombol"))
 		_hud.set_primary_override("")
 	elif not bool(done.get("makan", false)):
 		if me.food > 0:
-			_hud.set_guide("Upah di tasmu. Tap Makan sekarang, lapar turun 55.")
+			_hud.set_guide("Upah di tasmu. Makan sendiri, atau Beri Pangan lewat Lainnya.")
 			_hud.set_primary_override("makan")
+		elif me.wood > 0:
+			_hud.set_guide("Baru dapat kayu. Bantu di ladang atau pasar buat upah pangan, tombolnya menulis hasil dulu.")
+			_hud.set_primary_override("")
 		else:
 			_hud.set_guide("Lumbung lagi tipis. Bantu di ladang atau pasar, upahnya tertulis di tombol Bantu Kerja.")
 			_hud.set_primary_override("")
@@ -739,6 +810,8 @@ func _on_game_action(action: String, person_id: int = -1,
 		if person != null:
 			person.busy_until_tick = maxi(person.busy_until_tick,
 				_sim.tick_count + 8)
+	if action.begins_with("bangun-"):
+		_ghost_build_kind = action.trim_prefix("bangun-")
 	var fall_dir: Vector2 = (at - me.pos)
 	fall_dir = fall_dir.normalized() if fall_dir.length() > 0.05 \
 		else facing
@@ -747,7 +820,12 @@ func _on_game_action(action: String, person_id: int = -1,
 			if building != null else use_building,
 		"village": village, "facing": facing, "at": at,
 		"target_kind": target_kind, "label": label,
-		"fall_dir": fall_dir}, _builder, _world_data, shake_node)
+		"fall_dir": fall_dir,
+		"approved_wage": String(resolved.get("wage_kind", ""))
+			if action == "bantu" else "",
+		"approved_person_id": int(resolved.get("person_id", -1)),
+		"approved_building_id": int(resolved.get("building_id", -1))},
+		_builder, _world_data, shake_node)
 	_player.start_work(WorkAction.tool_for(action, target_kind), at)
 	_hud.set_work_progress(label + " · gerak untuk batal", 0.0)
 
@@ -787,6 +865,22 @@ func _update_work(delta: float) -> void:
 	var cfg: Dictionary = _work.cfg.duplicate()
 	_player.stop_work()
 	_hud.set_work_progress("", 0.0)
+	# Upah pasti yang hilang selama animasi membatalkan kerja
+	# tanpa biaya aksi. Waktu alami yang berlalu tetap jalan.
+	var approved = String(cfg.get("approved_wage", ""))
+	if String(cfg["action"]) == "bantu" and approved in ["pangan", "kayu"]:
+		var now = _engine.resolver.resolve("bantu",
+			int(cfg.get("approved_person_id", -1)),
+			int(cfg.get("approved_building_id", -1)),
+			cfg["facing"], true)
+		if String(now.get("wage_kind", "")) != approved:
+			_work.cleanup(true)
+			var cancel_msg = "Batal, upah %s yang dijanjikan sudah hilang. Tidak ada biaya." % approved
+			_engine.last_result = {"ok": false, "text": cancel_msg,
+				"action": "bantu", "reason": "upah berubah",
+				"cost_minutes": 0, "food_delta": 0, "wood_delta": 0}
+			_hud.set_message(cancel_msg, 2)
+			return
 	# Commit memakai sasaran dan arah hadap saat aksi dimulai.
 	# Resolver di do_action memvalidasi ulang: sasaran pergi
 	# atau berubah batal nol biaya, pohon dipulihkan.
@@ -825,6 +919,8 @@ func _commit_action(action: String, person_id: int = -1,
 			Color(1.0, 0.92, 0.72))
 		if action in ["beri-makanan", "beri-kayu", "rayu"]:
 			_fx.spawn_transfer(from_pos, at)
+		if action == "bantu" and int(result.get("food_delta", 0)) > 0:
+			_fx.spawn_transfer(at, from_pos)
 		if action in ["ambil-makanan", "ambil-kayu", "minta-bekal"]:
 			_fx.spawn_transfer(at, from_pos)
 		_advance_onboarding(action)
@@ -841,11 +937,8 @@ func _advance_onboarding(action: String) -> void:
 	if action not in ["bicara", "bantu", "makan", "tidur"]:
 		return
 	_sim.onboarding_done[action] = true
-	if action == "tidur":
-		_sim.onboarding_stage = 99
-		_hud.set_guide("")
-		_hud.set_primary_override("")
-		return
+	# Tidur pertama tidak mematikan milestone lain yang belum
+	# selesai. Tahap selalu menunjuk yang pertama belum beres.
 	var order = ["bicara", "bantu", "makan", "tidur"]
 	for i in order.size():
 		if not bool(_sim.onboarding_done.get(order[i], false)):
@@ -992,6 +1085,7 @@ func _tap_select(screen_pos: Vector2) -> void:
 		_lock_building_id = -1
 		_lock_label = "%s · %s" % [best.display_name, best.job]
 		_hud.set_context_kind(_lock_kind, _lock_label)
+		_refresh_lock_context(me)
 
 
 func _notification(what: int) -> void:

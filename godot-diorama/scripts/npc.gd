@@ -3,6 +3,7 @@ extends Node3D
 
 const Geo = preload("res://scripts/geo.gd")
 const Factory = preload("res://scripts/character_factory.gd")
+const StaticBatcher = preload("res://scripts/static_batcher.gd")
 
 var _parts: Dictionary = {}
 var _waypoints: Array[Vector3] = []
@@ -23,6 +24,8 @@ var _snap_t := 1.0
 const SNAP_SECONDS := 0.5
 ## Heightfield data dunia, sumber tinggi tanah view warga.
 var world_data: RefCounted = null
+var _gesture_kind := ""
+var _gesture_until := 0
 
 
 func _ground_y(x: float, z: float) -> float:
@@ -62,6 +65,7 @@ func setup(waypoints: Array, seed_value: int, obstacles: Array = []) -> void:
 		Geo.sphere(_carry, Vector3(0.13, 0.27, 0.05), 0.14, Color(0.68, 0.84, 0.38))
 		Geo.sphere(_carry, Vector3(-0.12, 0.26, 0), 0.14, Color(0.92, 0.50, 0.28))
 		Geo.sphere(_carry, Vector3(0.13, 0.26, 0.05), 0.14, Color(0.65, 0.82, 0.35))
+		StaticBatcher.batch_direct(_carry)
 
 
 func _pick_target() -> void:
@@ -93,6 +97,37 @@ func bind_person(p: RefCounted, seed_value: int) -> void:
 		Geo.box(_carry, Vector3.ZERO, Vector3(0.52, 0.4, 0.4), Color(0.66, 0.50, 0.32))
 		Geo.sphere(_carry, Vector3(-0.12, 0.27, 0), 0.14, Color(0.94, 0.58, 0.30))
 		Geo.sphere(_carry, Vector3(0.13, 0.27, 0.05), 0.14, Color(0.68, 0.84, 0.38))
+		# Keranjang tiga mesh jadi satu, pivot tangan tetap.
+		StaticBatcher.batch_direct(_carry)
+
+
+## Gestur sesaat jatah: penjaga mengulurkan lengan, penerima
+## menahan pose suap sampai mangkuk tiba. Jalan tetap jalan,
+## gestur hanya menimpa lengan selama durasinya.
+func play_gesture(kind: String, seconds: float = 1.2) -> void:
+	_gesture_kind = kind
+	_gesture_until = Time.get_ticks_msec() + int(seconds * 1000.0)
+
+
+func _apply_gesture() -> void:
+	if _gesture_kind == "":
+		return
+	if Time.get_ticks_msec() > _gesture_until:
+		_gesture_kind = ""
+		return
+	var arm_l := _parts["arm_l"] as Node3D
+	var arm_r := _parts["arm_r"] as Node3D
+	var body := _parts["body"] as Node3D
+	var head := _parts["head"] as Node3D
+	if _gesture_kind == "ulur":
+		body.rotation.x = 0.10
+		arm_r.rotation.x = -1.30
+		arm_l.rotation.x = -0.40
+		head.rotation.x = 0.08
+	elif _gesture_kind == "terima":
+		arm_r.rotation.x = -1.85
+		arm_l.rotation.x = -0.55
+		head.rotation.x = 0.16
 
 
 func _process(delta: float) -> void:
@@ -134,6 +169,7 @@ func _process(delta: float) -> void:
 			_reset_pose()
 		else:
 			_activity_pose()
+		_apply_gesture()
 		return
 	if _pause > 0.0:
 		_pause -= delta

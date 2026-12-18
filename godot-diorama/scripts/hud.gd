@@ -9,8 +9,10 @@ signal sheet_changed(which: String)
 signal panel_changed(open: bool)
 signal guide_dismissed
 signal mute_changed(muted: bool)
+signal build_kind_hover(kind: String)
 const DialogueSheet = preload("res://scripts/dialogue_sheet.gd")
 var joystick_vector := Vector2.ZERO
+var joystick_pos := Vector2.ZERO
 var _muted := false
 var _mute_btn: Button = null
 
@@ -605,6 +607,12 @@ func _verb_row(action: String) -> Button:
 	var danger = bool(prev.get("danger", info[3]))
 	var b := ActionGrid.make_cell(action, title, desc,
 		cost_text, danger, ok)
+	if action.begins_with("bangun-"):
+		var hover_kind = action.trim_prefix("bangun-")
+		b.mouse_entered.connect(func() -> void:
+			build_kind_hover.emit(hover_kind))
+		b.focus_entered.connect(func() -> void:
+			build_kind_hover.emit(hover_kind))
 	var person_id: int = int(prev.get("person_id", -1))
 	var building_id: int = int(prev.get("building_id", -1))
 	var village: String = String(prev.get("village", ""))
@@ -834,6 +842,7 @@ func begin_joystick(touch_id: int, pos: Vector2) -> bool:
 		return false
 	_joy_touch = touch_id
 	_joy_origin = pos
+	joystick_pos = pos
 	joystick_vector = Vector2.ZERO
 	_place_joystick(pos)
 	_joy_base.modulate.a = 1.0
@@ -841,6 +850,7 @@ func begin_joystick(touch_id: int, pos: Vector2) -> bool:
 func drag_joystick(touch_id: int, pos: Vector2) -> bool:
 	if touch_id != _joy_touch:
 		return false
+	joystick_pos = pos
 	joystick_vector = joystick_vector_from(_joy_origin, pos)
 	var raw_offset := pos - _joy_origin
 	if raw_offset.length() > JOY_RADIUS:
@@ -987,6 +997,9 @@ func _apply_context() -> void:
 		CONTEXTS[_context_kind][1] if _primary_override == ""
 		else VERBS[action][0]))
 	var cost = String(prev.get("cost", VERBS[action][2]))
+	if action == "bantu" and String(prev.get("wage_short", "")) != "":
+		label = "Bantu Kerja\n" + String(prev["wage_short"])
+		cost = "45 mnt"
 	_primary_btn.text = label + "
 " + cost
 	_primary_btn.modulate = Color(1, 1, 1, 1) \

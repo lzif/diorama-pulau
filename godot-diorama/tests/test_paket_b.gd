@@ -9,6 +9,7 @@ const CameraRig = preload("res://scripts/camera_rig.gd")
 const Factory = preload("res://scripts/character_factory.gd")
 const AmbientAudio = preload("res://scripts/ambient_audio.gd")
 const NpcScript = preload("res://scripts/npc.gd")
+const WorldSync = preload("res://scripts/world_sync.gd")
 
 var _failures := 0
 var _passes := 0
@@ -54,6 +55,7 @@ func _run() -> void:
 	_test_identity()
 	_test_audio()
 	await _test_activity_pose()
+	await _test_stall_and_gesture()
 	print("PAKET B: %d PASS %d FAIL" % [_passes, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -180,3 +182,111 @@ func _test_activity_pose() -> void:
 	_check("pose makan tangan ke mulut dan pose pesta reset",
 		arm_r.rotation.x < -1.4 and absf(arm_r.rotation.z) < 0.01)
 	npc.queue_free()
+
+
+func _count_nodes(node: Node) -> int:
+	var total := 1
+	for child in node.get_children():
+		total += _count_nodes(child)
+	return total
+
+
+## Lapak membaca stok desa, gestur jatah, mangkuk, asap pompa,
+## dan bunyi ketuk. Semua visual, sim tidak berubah olehnya.
+func _test_stall_and_gesture() -> void:
+	_check("kelas baki lapak batas persis",
+		WorldSync.stock_trays(0.0) == 0
+		and WorldSync.stock_trays(1.0) == 0
+		and WorldSync.stock_trays(1.01) == 1
+		and WorldSync.stock_trays(21.99) == 1
+		and WorldSync.stock_trays(22.0) == 2
+		and WorldSync.stock_trays(70.0) == 2
+		and WorldSync.stock_trays(70.01) == 3)
+	var main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	var sim = main._sim
+	sim.field_by_village["A"] = 10.0
+	sim.field_by_village["B"] = 80.0
+	WorldSync.sync_stalls(main._world, sim)
+	var stall_a = null
+	var stall_b = null
+	for stall in main._world["stalls"]:
+		if String(stall["village"]) == "A" and stall_a == null:
+			stall_a = stall
+		if String(stall["village"]) == "B" and stall_b == null:
+			stall_b = stall
+	var fruit_a = stall_a["node"] as MeshInstance3D
+	var fruit_b = stall_b["node"] as MeshInstance3D
+	_check("lapak tipis satu baki lapak penuh tiga baki",
+		fruit_a.mesh != null and fruit_b.mesh != null
+		and fruit_a.mesh != fruit_b.mesh)
+	sim.field_by_village["A"] = 0.5
+	WorldSync.sync_stalls(main._world, sim)
+	_check("stok habis baki lapak kosong", fruit_a.mesh == null)
+	var nodes_before = _count_nodes(main._builder)
+	for i in 100:
+		sim.field_by_village["A"] = 10.0 if i % 2 == 0 else 80.0
+		WorldSync.sync_stalls(main._world, sim)
+	_check("ganti kelas lapak 100 kali node stabil",
+		_count_nodes(main._builder) == nodes_before)
+	# Lapak roboh tetap hilang walau stok naik.
+	var stall_building = null
+	var stall_pos = (stall_a["root"] as Node3D).global_position
+	var best_dist := 1e9
+	for b in sim.world.buildings:
+		if b.kind == "pasar" and b.village == "A":
+			var dist = b.pos.distance_to(Vector2(stall_pos.x, stall_pos.z))
+			if dist < best_dist:
+				best_dist = dist
+				stall_building = b
+	stall_building.condition = 0.0
+	sim.field_by_village["A"] = 80.0
+	main._sync_dynamic_structures()
+	WorldSync.sync_stalls(main._world, sim)
+	_check("lapak roboh tetap hilang stok naik",
+		not (stall_a["root"] as Node3D).visible)
+	stall_building.condition = 100.0
+	main._sync_dynamic_structures()
+	# Gestur ulur dan terima, lalu kedaluwarsa sendiri.
+	var npc = null
+	for person in sim.persons:
+		if person.display_name == "Danu":
+			npc = main._npc_nodes[person.person_id]
+	npc.play_gesture("ulur", 0.01)
+	_check("gestur ulur penjaga aktif", npc._gesture_kind == "ulur")
+	npc._gesture_until = Time.get_ticks_msec() - 1
+	npc._process(0.016)
+	_check("gestur kedaluwarsa kembali normal",
+		npc._gesture_kind == "")
+	# Mangkuk jatah beda dari bola transfer biasa.
+	main._fx.spawn_transfer(Vector2.ZERO, Vector2(2, 0), true)
+	var bowl = main._fx._effects[-1]["node"] as Node3D
+	main._fx.spawn_transfer(Vector2.ZERO, Vector2(2, 0), false)
+	var ball = main._fx._effects[-1]["node"] as Node3D
+	_check("transfer mangkuk beranak isi bola polos",
+		bowl.get_child_count() >= 2 and ball.get_child_count() == 1)
+	# Asap pompa mati saat sumur roboh walau flag pompa hidup.
+	sim.pump_by_village["A"] = true
+	sim.world.find_kind("sumur", "A").condition = 0.0
+	WorldSync.sync_machines(main._world, sim, 0.016)
+	var smoke_off := true
+	for machine in main._world["smokes"]:
+		if String(machine["kind"]) == "pompa" \
+				and String(machine["village"]) == "A":
+			smoke_off = not (machine["node"] as CPUParticles3D).emitting
+	_check("asap pompa mati sumur roboh", smoke_off)
+	# Bunyi ketuk tersintesis dan ikut mute.
+	var audio = AmbientAudio.new()
+	root.add_child(audio)
+	await process_frame
+	_check("bunyi ketuk mangkuk ada", audio._knock != null and audio._knock.stream != null)
+	audio.set_muted(true)
+	audio.play_knock()
+	_check("ketuk ikut bus mute",
+		AudioServer.is_bus_mute(AudioServer.get_bus_index("Master")))
+	audio.set_muted(false)
+	audio.queue_free()
+	main.queue_free()
+	await process_frame

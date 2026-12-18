@@ -1143,5 +1143,119 @@ func _init() -> void:
 	check(holders_late == 0 and rumor_entries_left == 0,
 		"rumor pukul menyusut dan mati, tidak menyebar selamanya")
 
+	# Sumur roboh mematikan pompa desa itu saja.
+	var pump_state = SimState.create(occupied(), 6061)
+	var pump_engine = SimEngine.new(pump_state)
+	var pump_me = pump_state.player()
+	var well_a = pump_state.world.find_kind("sumur", "A")
+	pump_state.pump_by_village["A"] = true
+	pump_state.pump_by_village["B"] = true
+	pump_me.pos = well_a.pos + Vector2(well_a.radius + 1.0, 0)
+	var pump_prev = pump_engine.resolver.resolve("pompa", -1,
+		well_a.building_id, Vector2(0, 1), true)
+	check(String(pump_prev["label"]).begins_with("Matikan")
+		and String(pump_prev["desc"]).contains("+0,25 pangan/jam"),
+		"preview pompa menulis mati dan hasil per jam")
+	var destroy_prev = pump_engine.resolver.resolve("hancurkan", -1,
+		well_a.building_id, Vector2(0, 1), true)
+	check(String(destroy_prev["desc"]).contains("Pompa ikut mati"),
+		"preview hancurkan sumur aktif menulis pompa ikut mati")
+	pump_engine.do_action("hancurkan", -1, well_a.building_id)
+	check(well_a.condition <= 0.0
+		and not bool(pump_state.pump_by_village["A"])
+		and bool(pump_state.pump_by_village["B"]),
+		"sumur A roboh pompa A mati B tetap")
+	# Mesin baru menormalkan save lama sumur rusak pompa hidup.
+	pump_state.pump_by_village["A"] = true
+	var pump_engine2 = SimEngine.new(pump_state)
+	check(not bool(pump_state.pump_by_village["A"]),
+		"load kombinasi lama pompa dinormalkan mati")
+	# Per jam: bengkel 0,35, pompa utuh tambahan 0,1 dan +0,25.
+	for coal_start in [0.45, 0.46, 5.0]:
+		var hs = SimState.create(occupied(), 6062)
+		var he = SimEngine.new(hs)
+		hs.minute_of_day = 659.0
+		hs.coal_by_village["A"] = coal_start
+		hs.workshop_by_village["A"] = true
+		hs.pump_by_village["A"] = true
+		hs.field_by_village["A"] = 21.9
+		he.tick()
+		if coal_start == 0.45:
+			check(not bool(hs.pump_by_village["A"])
+				and absf(float(hs.field_by_village["A"]) - 21.9) < 0.001,
+				"sisa bara tepat 0,1 pompa tidak mengairi")
+		elif coal_start == 0.46:
+			check(bool(hs.pump_by_village["A"])
+				and absf(float(hs.field_by_village["A"]) - 22.15) < 0.001
+				and absf(float(hs.coal_by_village["A"]) - 0.01) < 0.001,
+				"sisa bara di atas 0,1 pompa mengairi 0,25")
+		else:
+			check(absf(float(hs.coal_by_village["A"]) - 4.55) < 0.001,
+				"bengkel dan pompa bakar 0,35 tambah 0,1")
+	# Pompa sumur rusak tidak membakar bara per jam.
+	var rs = SimState.create(occupied(), 6063)
+	var re = SimEngine.new(rs)
+	rs.world.find_kind("sumur", "A").condition = 0.0
+	rs.pump_by_village["A"] = true
+	rs.minute_of_day = 659.0
+	rs.coal_by_village["A"] = 5.0
+	rs.field_by_village["A"] = 21.9
+	re.tick()
+	check(not bool(rs.pump_by_village["A"])
+		and absf(float(rs.coal_by_village["A"]) - 4.65) < 0.001
+		and absf(float(rs.field_by_village["A"]) - 21.9) < 0.001,
+		"pompa sumur rusak mati tanpa bakar dan air")
+	# Cap ladang 120.
+	var cs = SimState.create(occupied(), 6064)
+	var ce = SimEngine.new(cs)
+	cs.minute_of_day = 659.0
+	cs.coal_by_village["A"] = 5.0
+	cs.pump_by_village["A"] = true
+	cs.field_by_village["A"] = 119.9
+	ce.tick()
+	check(float(cs.field_by_village["A"]) == 120.0,
+		"pompa berhenti di cap ladang 120")
+	# Pompa mengubah giliran siang: 21,9 jadi 22,15 Bimo duluan,
+	# sumur roboh stok tetap tipis Ratri duluan.
+	for ruined in [false, true]:
+		var js = SimState.create(occupied(), 6065)
+		var je = SimEngine.new(js)
+		for jp_person in js.persons:
+			jp_person.food = 5
+			jp_person.hunger = 10.0
+			jp_person.busy_until_tick = js.tick_count + 100000
+		var jp_keeper = null
+		var jp_family = null
+		var jp_hungry = null
+		for jp_person in js.persons:
+			if jp_person.display_name == "Danu":
+				jp_keeper = jp_person
+			elif jp_person.display_name == "Ratri":
+				jp_family = jp_person
+			elif jp_person.display_name == "Bimo":
+				jp_hungry = jp_person
+		for jp_person in [jp_keeper, jp_family, jp_hungry]:
+			jp_person.busy_until_tick = 0
+			jp_person.food = 0
+		jp_keeper.pos = Geo.VILLAGE_A
+		jp_family.pos = Geo.VILLAGE_A + Vector2(1.5, 0)
+		jp_hungry.pos = Geo.VILLAGE_A + Vector2(-1.5, 0)
+		jp_family.hunger = 56.0
+		jp_hungry.hunger = 68.0
+		js.field_by_village["A"] = 21.9
+		js.coal_by_village["A"] = 5.0
+		js.pump_by_village["A"] = true
+		if ruined:
+			js.world.find_kind("sumur", "A").condition = 0.0
+		js.minute_of_day = 719.0
+		je.tick()
+		js.minute_of_day = 764.0
+		for jp_person in [jp_keeper, jp_family, jp_hungry]:
+			jp_person.busy_until_tick = js.tick_count + 1
+		je.tick()
+		check(int(js.lunch_by_village["A"]["recipient_id"])
+			== (jp_family.person_id if ruined else jp_hungry.person_id),
+			"pompa %s mengubah penerima jatah" % ("roboh" if ruined else "hidup"))
+
 	print("RESULT: %d PASS, %d FAIL" % [passes, failures])
 	quit(1 if failures > 0 else 0)

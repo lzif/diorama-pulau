@@ -1,5 +1,18 @@
 # Diorama Pulau — Godot 4 Android
 
+v0.6.0 Siapa duluan dapat makan, 18 Desember 2026. Jam
+12.45 penjaga lumbung tiap desa memilih satu penerima pertama:
+stok tipis keluarga penjaga didahulukan dan yang disalip ingat,
+stok cukup yang paling lapar duluan. Beri atau ambil bekal
+sebelum giliran mengubah siapa yang dapat. Luruskan dan Mengaku
+masuk grid Dunia warga, jawaban tuduhan satu batas jarak 5,2.
+Upah Bantu Kerja ditulis di tombol dari satu rencana yang sama
+dengan eksekusi, termasuk bonus penyelesaian krisis. Sumur
+roboh mematikan pompa desanya. Baki lapak pasar menunjukkan
+kelas stok desa, mangkuk jatah berpindah dengan gestur ulur
+dan terima plus ketuk kayu. Ghost Bangun mengikuti kind dan
+radius sebenarnya, panduan tidak mati diam-diam lewat tengah
+hari, pinch zoom jalan sambil joystick dipegang.
 v0.5.0 Paket B: desa terbaca saat pemain berhenti menekan
 tombol, 18 Desember 2026. Pose aktivitas warga terlihat tanpa
 HUD (kerja mengayun, makan tangan ke mulut, pesta tangan ke

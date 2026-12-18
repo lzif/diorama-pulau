@@ -9,6 +9,7 @@ const SimPreview = preload("res://scripts/sim/sim_preview.gd")
 const HudScript = preload("res://scripts/hud.gd")
 const WorldBuilder = preload("res://scripts/world_builder.gd")
 const Geo = preload("res://scripts/geo.gd")
+const BuildingRecord = preload("res://scripts/sim/building_record.gd")
 
 var failures := 0
 var passes := 0
@@ -65,6 +66,7 @@ func _run() -> void:
 	_test_help_patient_float_weather()
 	await _test_sheet_refresh_pill_queue()
 	_test_greeter_free_order()
+	_test_help_plan()
 	await _test_destroy_integrity()
 	print("RESULT: %d PASS, %d FAIL" % [passes, failures])
 	quit(1 if failures > 0 else 0)
@@ -197,7 +199,7 @@ func _test_honest_costs() -> void:
 	me.pos = Geo.VILLAGE_A + Vector2(2.6, 3.4)
 	state.field_by_village["A"] = 68.0
 	prev = SimPreview.all(engine, state.persons[1].person_id, -1, Vector2(0, 1))
-	check(String(prev["bantu"]["desc"]).contains("upah 1 pangan"),
+	check(String(prev["bantu"]["desc"]).contains("Upah 1 pangan"),
 		"A2 bantu preview upah pangan")
 
 
@@ -688,3 +690,159 @@ func _row_text(row: Node) -> String:
 			out += String(node.text) + " "
 		out += _row_text(node)
 	return out
+
+
+## help_plan satu sumber: preview dan eksekusi angka sama,
+## termasuk bonus penyelesaian krisis sebelum produksi.
+func _test_help_plan() -> void:
+	# Bantuan ketiga stok 10: 10 + 18 bonus + 2,5 produksi
+	# - 1 upah = 29,5 dan pemain menerima satu pangan.
+	var pair = _fresh(7301)
+	var state = pair[0]
+	var engine = pair[1]
+	var me = state.player()
+	var pasar = state.world.find_kind("pasar", "A")
+	me.pos = pasar.pos + Vector2(pasar.radius + 1.0, 0)
+	me.food = 0
+	me.fatigue = 0.0
+	state.field_by_village["A"] = 10.0
+	state.tension_food = true
+	state.tension_village = "A"
+	state.tension_help = 2
+	var rng_before = state.rng.state
+	var prev = SimPreview.all(engine, -1, pasar.building_id, Vector2(0, 1))
+	check(String(prev["bantu"]["wage_kind"]) == "pangan"
+		and String(prev["bantu"]["desc"]).contains("Upah 1 pangan"),
+		"preview bantuan ketiga menjanjikan upah pangan")
+	check(state.rng.state == rng_before
+		and float(state.field_by_village["A"]) == 10.0
+		and state.tension_help == 2,
+		"preview bantu murni nol RNG nol mutasi")
+	var plan = engine.actions.help_plan(me, null, pasar)
+	check(float(plan["bonus"]) == 18.0
+		and float(plan["production"]) == 2.5
+		and float(plan["field_after"]) == 30.5
+		and bool(plan["completes_tension"]),
+		"rencana bonus produksi hasil sebelum upah persis")
+	engine.actions._help_work(me, null, pasar)
+	check(me.food == 1
+		and absf(float(state.field_by_village["A"]) - 29.5) < 0.001
+		and not state.tension_food,
+		"eksekusi bantuan ketiga stok 29,5 upah masuk")
+	# Bantuan kedua: belum bonus, tanpa upah.
+	pair = _fresh(7302)
+	state = pair[0]
+	engine = pair[1]
+	me = state.player()
+	pasar = state.world.find_kind("pasar", "A")
+	me.pos = pasar.pos + Vector2(pasar.radius + 1.0, 0)
+	me.food = 0
+	me.fatigue = 0.0
+	state.field_by_village["A"] = 10.0
+	state.tension_food = true
+	state.tension_village = "A"
+	state.tension_help = 1
+	plan = engine.actions.help_plan(me, null, pasar)
+	check(String(plan["wage_kind"]) == "tanpa"
+		and int(plan["help_progress"]) == 2
+		and float(plan["bonus"]) == 0.0,
+		"bantuan kedua tanpa bonus tanpa upah")
+	engine.actions._help_work(me, null, pasar)
+	check(me.food == 0 and state.tension_help == 2
+		and absf(float(state.field_by_village["A"]) - 12.5) < 0.001,
+		"eksekusi bantuan kedua persis rencana")
+	# Tepat 25 sesudah produksi belum upah, di atasnya upah.
+	for stock in [22.5, 22.51]:
+		pair = _fresh(7303)
+		state = pair[0]
+		engine = pair[1]
+		me = state.player()
+		pasar = state.world.find_kind("pasar", "A")
+		me.pos = pasar.pos + Vector2(pasar.radius + 1.0, 0)
+		state.field_by_village["A"] = stock
+		plan = engine.actions.help_plan(me, null, pasar)
+		check(String(plan["wage_kind"]) == ("tanpa" if stock == 22.5 else "pangan"),
+			"batas upah stok %s" % str(stock))
+	# Alat wajah lama tidak dihitung, alat sendiri produksi 4.
+	pair = _fresh(7304)
+	state = pair[0]
+	engine = pair[1]
+	me = state.player()
+	pasar = state.world.find_kind("pasar", "A")
+	me.pos = pasar.pos + Vector2(pasar.radius + 1.0, 0)
+	state.field_by_village["A"] = 20.0
+	var tool = BuildingRecord.new()
+	tool.building_id = 99901
+	tool.kind = "alat"
+	tool.village = "A"
+	tool.pos = me.pos
+	tool.owner_person_id = 999
+	tool.condition = 100.0
+	state.world.buildings.append(tool)
+	check(float(engine.actions.help_plan(me, null, pasar)["production"]) == 2.5,
+		"alat wajah lama tidak menaikkan produksi")
+	tool.owner_person_id = me.person_id
+	check(float(engine.actions.help_plan(me, null, pasar)["production"]) == 4.0,
+		"alat sendiri produksi 4")
+	# Bengkel berhenti: angkut bara, krisis tidak maju.
+	pair = _fresh(7305)
+	state = pair[0]
+	engine = pair[1]
+	me = state.player()
+	var shop = state.world.find_kind("bengkel", "A")
+	me.pos = shop.pos + Vector2(shop.radius + 1.0, 0)
+	me.food = 0
+	me.wood = 0
+	me.fatigue = 0.0
+	state.workshop_by_village["A"] = false
+	state.coal_by_village["A"] = 1.0
+	state.tension_food = true
+	state.tension_village = "A"
+	state.tension_help = 2
+	plan = engine.actions.help_plan(me, null, shop)
+	check(String(plan["wage_kind"]) == "bara"
+		and not bool(plan["completes_tension"]),
+		"bengkel berhenti rencana angkut bara")
+	engine.actions._help_work(me, null, shop)
+	check(float(state.coal_by_village["A"]) == 3.0
+		and me.food == 0 and me.wood == 0
+		and state.tension_help == 2,
+		"bengkel berhenti bara naik krisis tetap")
+	# Kuil surplus mungkin, bukan pasti, preview tidak mengundi.
+	pair = _fresh(7306)
+	state = pair[0]
+	engine = pair[1]
+	me = state.player()
+	var temple = state.world.find_kind("kuil", "A")
+	me.pos = temple.pos + Vector2(temple.radius + 1.0, 0)
+	state.field_by_village["A"] = 50.0
+	plan = engine.actions.help_plan(me, null, temple)
+	check(String(plan["wage_kind"]) == "surplus-mungkin"
+		and not bool(plan["certain"]),
+		"kuil surplus upah mungkin bukan pasti")
+	state.field_by_village["A"] = 30.0
+	plan = engine.actions.help_plan(me, null, temple)
+	check(String(plan["wage_kind"]) == "tanpa",
+		"kuil tanpa surplus tanpa upah pangan")
+	# Bantuan desa B saat A krisis tidak menyelesaikan A.
+	pair = _fresh(7307)
+	state = pair[0]
+	engine = pair[1]
+	me = state.player()
+	var pasar_b = state.world.find_kind("pasar", "B")
+	me.pos = pasar_b.pos + Vector2(pasar_b.radius + 1.0, 0)
+	me.food = 0
+	me.fatigue = 0.0
+	state.field_by_village["B"] = 30.0
+	state.tension_food = true
+	state.tension_village = "A"
+	state.tension_help = 2
+	plan = engine.actions.help_plan(me, null, pasar_b)
+	check(String(plan["village"]) == "B"
+		and float(plan["bonus"]) == 0.0
+		and String(plan["wage_kind"]) == "pangan",
+		"bantuan B rencana desa B tanpa bonus A")
+	engine.actions._help_work(me, null, pasar_b)
+	check(state.tension_food and state.tension_help == 2
+		and me.food == 1,
+		"bantuan B tidak menyelesaikan krisis A")

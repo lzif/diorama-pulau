@@ -40,6 +40,41 @@ func accusation_for(listener, speaker_id: int) -> Dictionary:
 		"rumor_id": int(best.get("rumor_id", -1))}
 
 
+## Satu kalimat jatah hari ini dari mulut yang terlibat.
+## Sebelum 12.45 penjaga mengumumkan aturannya, sesudahnya
+## penerima, yang disalip, dan penjaga mengingat alasannya.
+## Nama yang sudah hilang membuat kalimatnya dilewati.
+func lunch_text(person) -> String:
+	if person == null or not person.alive:
+		return ""
+	var rec: Dictionary = state.lunch_by_village.get(person.village, {})
+	if int(rec.get("day", -1)) != state.day \
+			or int(rec.get("recipient_id", -1)) < 0:
+		if person.job == "penjaga lumbung" \
+				and state.minute_of_day < 765.0:
+			return "Jam 12.45 di alun-alun. Kalau tipis, keluarga dulu."
+		return ""
+	var keeper = state.person_by_id(int(rec.get("keeper_id", -1)))
+	var recipient = state.person_by_id(int(rec.get("recipient_id", -1)))
+	var skipped = state.person_by_id(int(rec.get("skipped_id", -1)))
+	if keeper == null or recipient == null:
+		return ""
+	if person.person_id == keeper.person_id:
+		if skipped != null:
+			return "Stok tinggal sedikit. Aku dahulukan orang rumah, %s masih antre." % skipped.display_name
+		if bool(rec.get("favor", false)):
+			return "Stok tinggal sedikit. Mangkuk pertama buat %s, orang rumah." % recipient.display_name
+		return "Mangkuk pertama tadi buat %s, dia paling lapar." % recipient.display_name
+	if person.person_id == recipient.person_id:
+		if bool(rec.get("favor", false)):
+			return "%s mendahulukanku, stok lagi tipis." % keeper.display_name
+		return "%s memanggilku duluan buat mangkuk pertama." % keeper.display_name
+	if skipped != null and person.person_id == skipped.person_id:
+		return "Aku masih antre waktu %s memanggil %s." % [
+			keeper.display_name, recipient.display_name]
+	return ""
+
+
 func _source_by_id(rumor_id: int) -> Dictionary:
 	for rumor in state.rumors:
 		if int(rumor.get("rumor_id", -2)) == rumor_id:
@@ -53,7 +88,8 @@ func _source_by_id(rumor_id: int) -> Dictionary:
 func answer(action: String, speaker, listener) -> String:
 	if listener == null or not listener.alive:
 		return "Dekati warga yang menuduhmu dulu."
-	if speaker.pos.distance_to(listener.pos) > 4.2:
+	# Satu batas jarak yang sama dengan resolver, 5,2 unit.
+	if speaker.pos.distance_to(listener.pos) > 5.2:
 		return "Dekati %s dulu untuk menjawab tuduhannya." \
 			% listener.display_name
 	var accusation = accusation_for(listener, speaker.person_id)

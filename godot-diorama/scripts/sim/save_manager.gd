@@ -271,6 +271,22 @@ static func _semantically_valid(d: Dictionary) -> bool:
 			"onboarding_done"]:
 		if not _bool_dict_ok(d, key):
 			return false
+	if d.has("lunch_by_village"):
+		if not (d["lunch_by_village"] is Dictionary):
+			return false
+		for village_key in d["lunch_by_village"].keys():
+			if not _village_ok(village_key):
+				return false
+			var lunch = d["lunch_by_village"][village_key]
+			if not (lunch is Dictionary) or not _fields_ok(lunch,
+					["day", "keeper_id", "recipient_id", "skipped_id"],
+					[], ["favor"]):
+				return false
+			for id_key in ["day", "keeper_id", "recipient_id",
+					"skipped_id"]:
+				if lunch.has(id_key) and float(lunch[id_key]) \
+						!= floor(float(lunch[id_key])):
+					return false
 	# Named limit: nilai relations tidak dibaca kode mana pun,
 	# jadi hanya tipe dictionary yang dicek di sini.
 	if d.has("relations") and not (d["relations"] is Dictionary):

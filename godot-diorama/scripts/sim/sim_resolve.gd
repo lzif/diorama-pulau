@@ -494,8 +494,15 @@ func _resolve_help(r: Dictionary, me, person_id: int,
 				kind_name(building.kind), building.village]
 	else:
 		r["label"] = "Bantu " + person.display_name
-	var wage = e.actions.help_wage(me, person, building)
-	r["desc"] = "Lelah +9, lapar +5. Hasil: %s" % wage
+	var plan = e.actions.help_plan(me, person, building)
+	r["plan"] = plan
+	r["wage_text"] = String(plan["wage_text"])
+	r["wage_short"] = String(plan["wage_short"])
+	r["wage_kind"] = String(plan["wage_kind"])
+	# Upah dan desa di depan: sel grid cuma dua baris deskripsi.
+	var wage_sentence = String(plan["wage_text"])
+	r["desc"] = "%s. Lelah +9, lapar +5" % (
+		wage_sentence.substr(0, 1).to_upper() + wage_sentence.substr(1))
 	if person != null and building != null:
 		r["desc"] += ". %s ikut mengingat" % person.display_name
 	if me.fatigue >= 92.0:
@@ -600,8 +607,8 @@ func _resolve_pump(r: Dictionary, me, building_id: int,
 	var on = bool(state.pump_by_village.get(well.village, false))
 	r["label"] = ("Matikan Pompa Desa " if on else "Nyalakan Pompa Desa ") \
 		+ well.village
-	r["desc"] = "Pompa desa %s %s, bara desa %s %s" % [well.village,
-		"mati, ladang kering pelan" if on else "menyala, ladang terairi",
+	r["desc"] = "Pompa desa %s %s, +0,25 pangan/jam jika bara cukup, bara desa %s %s" % [well.village,
+		"menyala" if on else "mati",
 		well.village,
 		SimFestival.fmt_stock(float(state.coal_by_village[well.village]))]
 	if _cooldown_fail(r, "pompa", well.village,
@@ -628,10 +635,13 @@ func _resolve_destroy(r: Dictionary, me, building_id: int,
 	var target = r["building"]
 	var own = target.owner_person_id == me.person_id
 	r["label"] = "Hancurkan " + kind_name(target.kind)
-	r["desc"] = "%s desa %s%s. Dapat 1 kayu, lelah +6%s" % [
+	r["desc"] = "%s desa %s%s. Dapat 1 kayu, lelah +6%s%s" % [
 		kind_name(target.kind), target.village,
 		" milikmu" if own else " bukan milikmu",
-		"" if own else ", warga melihat dan mengingat"]
+		"" if own else ", warga melihat dan mengingat",
+		". Pompa ikut mati" if target.kind == "sumur" \
+			and bool(state.pump_by_village.get(target.village, false))
+			else ""]
 	return r
 
 

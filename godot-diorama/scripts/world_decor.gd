@@ -5,6 +5,8 @@ extends RefCounted
 ## masuk batch statis yang sama, tanpa footprint baru.
 
 const Geo = preload("res://scripts/geo.gd")
+const StaticBatcher = preload("res://scripts/static_batcher.gd")
+static var _stall_fruit_meshes: Array = []
 const WOOD := Color(0.52, 0.38, 0.25)
 const WOOD_DARK := Color(0.40, 0.29, 0.19)
 const CREAM := Color(0.96, 0.90, 0.76)
@@ -98,15 +100,11 @@ static func stall_trim(stall: Node3D, canopy: Color,
 		var x = -1.35 + float(i) * 0.45
 		Geo.sphere(stall, Vector3(x, 2.34, 1.02), 0.13,
 			canopy if i % 2 == 0 else CREAM, Vector3(1, 0.7, 0.5))
+	# Baki kosong tetap terbaca bentuknya. Buah adalah mesh
+	# terpisah per lapak, diganti menurut kelas stok desa.
 	for tray in [-0.85, 0.0, 0.85]:
 		Geo.box(stall, Vector3(tray, 0.92, 0.28), Vector3(0.78, 0.14, 0.62),
 			WOOD_DARK)
-		for i in 4:
-			Geo.sphere(stall,
-				Vector3(tray - 0.22 + float(i % 2) * 0.44, 1.10,
-					0.14 + float(i / 2) * 0.30),
-				0.16, [Color(0.94, 0.52, 0.28), Color(0.68, 0.84, 0.36),
-				Color(0.96, 0.78, 0.32)][i % 3])
 	for i in 5:
 		var x = -1.1 + float(i) * 0.55
 		Geo.box(stall, Vector3(x, 2.08, 0.78), Vector3(0.34, 0.42, 0.04),
@@ -215,3 +213,45 @@ static func house_ridge(house: Node3D, roof_color: Color) -> void:
 	for sx in [-2.08, 2.08]:
 		Geo.box(house, Vector3(sx, 2.42, 0),
 			Vector3(0.22, 0.26, 3.85), WOOD_DARK)
+
+
+## Mesh buah lapak untuk 0 sampai 3 baki terisi. Tiga varian
+## disiapkan sekali dan dipakai ulang semua lapak, buah per
+## varian digabung jadi satu mesh vertex-color. Baki tengah
+## terisi duluan supaya stok tipis terbaca dari jauh.
+static func stall_fruit_mesh(trays: int) -> Mesh:
+	if trays <= 0:
+		return null
+	while _stall_fruit_meshes.size() < 3:
+		var count = _stall_fruit_meshes.size() + 1
+		var pivot := Node3D.new()
+		var order = [0.0, -0.85, 0.85]
+		for t in count:
+			var tray: float = order[t]
+			for i in 4:
+				Geo.sphere(pivot,
+					Vector3(tray - 0.22 + float(i % 2) * 0.44, 1.10,
+						0.14 + float(i / 2) * 0.30),
+					0.16, [Color(0.94, 0.52, 0.28),
+					Color(0.68, 0.84, 0.36),
+					Color(0.96, 0.78, 0.32)][i % 3])
+		StaticBatcher.batch_direct(pivot)
+		var merged: Mesh = null
+		for child in pivot.get_children():
+			if child is MeshInstance3D:
+				merged = (child as MeshInstance3D).mesh
+		_stall_fruit_meshes.append(merged)
+		pivot.free()
+	return _stall_fruit_meshes[mini(trays, 3) - 1]
+
+
+## Satu MeshInstance3D buah di bawah root lapak, ditandai
+## no_batch supaya batch statis tidak menelannya dan fade
+## serta roboh lapak tetap serempak lewat root-nya.
+static func stall_fruit_node(trays: int) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = "StallFruit"
+	mi.set_meta("no_batch", true)
+	mi.mesh = stall_fruit_mesh(trays)
+	mi.visible = trays > 0
+	return mi

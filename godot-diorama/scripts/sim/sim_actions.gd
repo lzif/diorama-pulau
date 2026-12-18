@@ -59,39 +59,93 @@ func _give_take(action: String, me, near) -> String:
 	return "Kamu mengambil %s dari %s. Dia melihatnya." % [item, near.display_name]
 
 
-## Upah bantu yang akan diterima, dihitung dari aturan yang sama
-## dengan eksekusi supaya tombol tidak menjanjikan yang lain.
-func help_wage(me, near, locked_place = null) -> String:
+## Satu rencana bantu murni untuk preview dan eksekusi.
+## Menghitung desa, kemajuan bantuan krisis, bonus penyelesaian,
+## produksi, jenis upah, dan kepastiannya tanpa mengubah state
+## dan tanpa mengundi RNG. Bonus krisis masuk sebelum produksi
+## dan upah, persis urutan eksekusi, jadi tombol tidak pernah
+## menjanjikan hasil yang berbeda dari yang diterima.
+func help_plan(me, near, locked_place = null) -> Dictionary:
 	var b = locked_place if locked_place != null else state.world.nearest(
 		me.pos, ["ladang", "bengkel", "kuil", "pasar", "sumur"], 7.0)
+	var plan := {"building": b, "person": near, "village": "",
+		"branch": "none", "wage_kind": "tanpa", "wage_text": "",
+		"wage_short": "tanpa upah", "certain": false,
+		"production": 0.0, "bonus": 0.0, "help_progress": state.tension_help,
+		"completes_tension": false, "field_before": 0.0,
+		"field_after": 0.0, "has_tool": false}
 	if b == null and near == null:
-		return "dekati tempat kerja atau warga"
-	if b != null and b.kind == "bengkel":
-		if not bool(state.workshop_by_village.get(b.village, false)):
-			return "angkut bara, bengkel desa %s jalan lagi" % b.village
-		if float(state.coal_by_village[b.village]) < 0.5:
-			return "bengkel kehabisan bara, belum ada hasil"
-		return "upah 1 kayu, bara desa %s -0,5" % b.village
+		plan["wage_text"] = "dekati tempat kerja atau warga"
+		return plan
 	var village = b.village if b != null else near.village
+	plan["village"] = village
+	plan["field_before"] = float(state.field_by_village[village])
+	plan["field_after"] = plan["field_before"]
+	if b != null and b.kind == "bengkel":
+		plan["branch"] = "bengkel"
+		if not bool(state.workshop_by_village.get(b.village, false)):
+			plan["wage_kind"] = "bara"
+			plan["wage_short"] = "angkut bara"
+			plan["wage_text"] = "angkut bara, bengkel desa %s jalan lagi" % b.village
+		elif float(state.coal_by_village[b.village]) < 0.5:
+			plan["wage_text"] = "bengkel kehabisan bara, belum ada hasil"
+		else:
+			plan["wage_kind"] = "kayu"
+			plan["wage_short"] = "upah 1 kayu"
+			plan["certain"] = true
+			plan["wage_text"] = "upah 1 kayu, bara desa %s -0,5" % b.village
+		return plan
+	# Kemajuan krisis hanya dari tempat lokal desa krisis, bukan
+	# bantu warga langsung dan bukan bengkel. Bonus penyelesaian
+	# 18 pangan masuk lumbung sebelum produksi dan upah dihitung.
+	var helps_tension = state.tension_food and b != null \
+		and b.village == state.tension_village
+	if helps_tension:
+		plan["help_progress"] = state.tension_help + 1
+		plan["completes_tension"] = plan["help_progress"] >= 3
+	if plan["completes_tension"]:
+		plan["bonus"] = clampf(120.0 - plan["field_before"], 0.0, 18.0)
+		plan["field_after"] = plan["field_before"] + plan["bonus"]
 	if b != null and b.kind == "kuil":
-		return "percaya desa %s naik, pangan hanya dari surplus" % village
-	var field_now = float(state.field_by_village[village])
-	var gained = 0.0
-	if field_now < 90.0:
-		var has_tool = false
-		for rec_b in state.world.buildings:
-			if rec_b.kind == "alat" and rec_b.condition > 0.0 \
-					and rec_b.owner_person_id == me.person_id:
-				has_tool = true
-		gained = minf(4.0 if has_tool else 2.5, 90.0 - field_now)
-	if field_now + gained > 25.0:
-		return "upah 1 pangan dari lumbung desa %s" % village
-	return "lumbung desa %s tipis, tanpa upah pangan" % village
+		plan["branch"] = "kuil"
+		if plan["field_after"] > 40.0:
+			plan["wage_kind"] = "surplus-mungkin"
+			plan["wage_short"] = "pangan mungkin"
+			plan["wage_text"] = "percaya desa %s naik, pangan mungkin dari surplus" % village
+		else:
+			plan["wage_short"] = "percaya naik"
+			plan["wage_text"] = "percaya desa %s naik, tanpa upah pangan" % village
+		return plan
+	plan["branch"] = "pangan"
+	for rec_b in state.world.buildings:
+		if rec_b.kind == "alat" and rec_b.condition > 0.0 \
+				and rec_b.owner_person_id == me.person_id:
+			plan["has_tool"] = true
+			break
+	if plan["field_after"] < 90.0:
+		plan["production"] = minf(
+			4.0 if plan["has_tool"] else 2.5,
+			90.0 - plan["field_after"])
+	plan["field_after"] = plan["field_after"] + plan["production"]
+	if plan["field_after"] > 25.0:
+		plan["wage_kind"] = "pangan"
+		plan["wage_short"] = "upah 1 pangan"
+		plan["certain"] = true
+		plan["wage_text"] = "upah 1 pangan dari lumbung desa %s" % village
+	else:
+		plan["wage_text"] = "lumbung desa %s tipis, tanpa upah pangan" % village
+	return plan
+
+
+## Upah bantu yang akan diterima, dari rencana yang sama
+## dengan eksekusi supaya tombol tidak menjanjikan yang lain.
+func help_wage(me, near, locked_place = null) -> String:
+	return String(help_plan(me, near, locked_place)["wage_text"])
 
 
 func _help_work(me, near, locked_place = null) -> String:
-	var b = locked_place if locked_place != null else state.world.nearest(
-		me.pos, ["ladang", "bengkel", "kuil", "pasar", "sumur"], 7.0)
+	var plan = help_plan(me, near, locked_place)
+	var b = plan["building"]
 	if b == null and near == null:
 		return "Dekati ladang, bengkel, kuil, pasar, atau warga untuk bantu kerja."
 	if me.fatigue >= 92.0:
@@ -105,52 +159,46 @@ func _help_work(me, near, locked_place = null) -> String:
 		return "Tempat ini sudah cukup dibantu untuk sekarang, kembali nanti."
 	me.fatigue = clampf(me.fatigue + 9.0, 0.0, 100.0)
 	me.hunger = clampf(me.hunger + 5.0, 0.0, 100.0)
-	if b != null and b.kind == "bengkel":
-		if not bool(state.workshop_by_village.get(b.village, false)):
+	var village = String(plan["village"])
+	if plan["branch"] == "bengkel":
+		if plan["wage_kind"] == "bara":
 			state.coal_by_village[b.village] = clampf(
 				float(state.coal_by_village[b.village]) + 2.0, 0.0, 40.0)
 			return "Kamu mengangkut batu bara, bengkel desa %s bisa jalan lagi." % b.village
 		state.coal_by_village[b.village] = float(state.coal_by_village[b.village]) - 0.5
 		me.wood += 1
 		return "Kamu bantu di bengkel, dapat 1 kayu hasil olahan."
+	# Bonus penyelesaian diterapkan tepat sekali lewat jalur
+	# krisis yang sama, sebelum produksi dan upah rencana.
 	if state.tension_food and b != null \
 			and b.village == state.tension_village:
-		state.tension_help += 1
-		if state.tension_help >= 3:
+		state.tension_help = int(plan["help_progress"])
+		if plan["completes_tension"]:
 			e._resolve_tension("bantu")
-	var village = b.village if b != null else near.village
-	if b != null and b.kind == "kuil":
+	if plan["branch"] == "kuil":
 		state.trust_by_village[village] = clampf(
 			float(state.trust_by_village[village]) + 2.0, 0.0, 100.0)
 		if state.witness(b.pos, "bantu-kuil", me.person_id, 1.2,
 				"Pendatang membantu kuil.") > 0:
 			state.add_reputation("kuil", me.person_id, 0, 1.5, 1.0, 0)
-		# Makanan dari kuil hanya kalau lumbung surplus, dan tidak
-		# selalu. Bantu kuil bukan mesin makanan.
+		# Makanan dari kuil hanya kalau lumbung surplus sesudah
+		# bonus, dan tidak selalu. Undian hanya saat selesai,
+		# tidak pernah di preview.
 		if float(state.field_by_village[village]) > 40.0 \
 				and state.rng.randf() < 0.5:
 			state.field_by_village[village] = float(state.field_by_village[village]) - 1.0
 			me.food += 1
 			return "Kamu bantu bersih-bersih kuil, diberi makanan dari surplus."
 		return "Kamu bantu bersih-bersih kuil. Kepercayaan warga naik, perut tetap urusanmu."
-	# Ladang, pasar, sumur, atau bantu warga langsung. Hasil dibatasi
-	# kebutuhan desa: lumbung penuh tidak butuh panen tambahan, dan
-	# upah makanan hanya dari surplus.
-	var gained = 0.0
-	var has_tool = false
-	for rec_b in state.world.buildings:
-		if rec_b.kind == "alat" and rec_b.condition > 0.0 \
-				and rec_b.owner_person_id == me.person_id:
-			has_tool = true
-	var field_now = float(state.field_by_village[village])
-	if field_now < 90.0:
-		gained = minf(4.0 if has_tool else 2.5, 90.0 - field_now)
-		state.field_by_village[village] = field_now + gained
+	# Ladang, pasar, sumur, atau bantu warga langsung. Produksi
+	# dan upah persis rencana: hasil sebelum upah di atas 25
+	# membayar 1 pangan, di bawahnya lumbung tipis tanpa upah.
+	state.field_by_village[village] = float(plan["field_after"])
 	if near != null:
 		state.remember(near, "bantu", me.person_id, 1.5,
 			"Pendatang membantu kerja.")
 		state.add_reputation(near.faction, me.person_id, 0, 1.0, 1.0, -0.5)
-	if float(state.field_by_village[village]) > 25.0:
+	if plan["wage_kind"] == "pangan":
 		state.field_by_village[village] = float(state.field_by_village[village]) - 1.0
 		me.food += 1
 		return "Kamu bantu kerja, desa dapat pangan, kamu dapat makanan."

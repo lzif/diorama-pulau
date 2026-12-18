@@ -28,10 +28,19 @@ var _dragging := false
 ## True saat analog HUD dipegang: seret satu jari lain tidak
 ## boleh memutar kamera liar, cubit dua jari tetap zoom.
 var joystick_active := false
+var joystick_pos := Vector2.ZERO
 
 
 ## Jarak preset dewa supaya seluruh garis pantai muat: layar
 ## makin sempit relatif tinggi, kamera makin mundur.
+## Satu langkah cubit: jarak dua jari berubah, zoom mengikuti.
+static func pinch_goal(goal: float, prev_dist: float,
+		cur_dist: float) -> float:
+	if prev_dist <= 0.0:
+		return goal
+	return clampf(goal + (cur_dist - prev_dist) * 0.0022, 0.0, 1.0)
+
+
 static func god_distance(aspect: float) -> float:
 	return 130.0 * clampf(1.7778 / maxf(aspect, 0.4), 1.0, 1.55)
 
@@ -76,8 +85,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _touches.size() >= 2:
 			var pts: Array = _touches.values()
 			var d: float = (pts[0] as Vector2).distance_to(pts[1] as Vector2)
-			if _pinch_dist > 0.0:
-				_zoom_goal = clampf(_zoom_goal + (d - _pinch_dist) * 0.0022, 0.0, 1.0)
+			_zoom_goal = pinch_goal(_zoom_goal, _pinch_dist, d)
 			_pinch_dist = d
 		elif _touches.size() == 1 and not joystick_active:
 			yaw -= sd.relative.x * 0.0052
@@ -85,6 +93,16 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	# Cubit sambil joystick dipegang: jari joystick tidak pernah
+	# sampai ke kamera karena HUD menanganinya, jadi posisinya
+	# jadi jangkar dan satu jari kamera lain yang bergerak.
+	if joystick_active and _touches.size() == 1:
+		var other: Vector2 = _touches.values()[0]
+		var d = other.distance_to(joystick_pos)
+		_zoom_goal = pinch_goal(_zoom_goal, _pinch_dist, d)
+		_pinch_dist = d
+	elif joystick_active and _touches.is_empty():
+		_pinch_dist = 0.0
 	zoom_t = lerpf(zoom_t, _zoom_goal, clampf(delta * 3.2, 0.0, 1.0))
 	var ease_t := zoom_t * zoom_t * (3.0 - 2.0 * zoom_t)
 	var god_target := Vector3(0, 2.5, 0)

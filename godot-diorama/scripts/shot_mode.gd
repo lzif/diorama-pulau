@@ -160,6 +160,89 @@ static func setup(m) -> Array:
 					m._shot_work_hold = true
 					m._player._work_phase = 0.42
 					m._player.work_phase_hold = true
+		"jatah", "lapak":
+			# Stok tipis desa A: satu baki lapak, penjaga
+			# mendahulukan keluarga di alun-alun.
+			m._sim.field_by_village["A"] = 10.0
+			m._sim.field_by_village["B"] = 80.0
+			var keeper = null
+			var family = null
+			var hungry = null
+			for person in m._sim.persons:
+				if person.village != "A" or not person.alive \
+						or person.person_id == m._sim.player_person_id:
+					continue
+				if person.job == "penjaga lumbung" and keeper == null:
+					keeper = person
+			for person in m._sim.persons:
+				if person.village != "A" or not person.alive \
+						or person == keeper \
+						or person.person_id == m._sim.player_person_id:
+					continue
+				if family == null and keeper != null \
+						and person.family_id == keeper.family_id:
+					family = person
+				elif hungry == null:
+					hungry = person
+			if ctx == "lapak":
+				var stall = m._sim.world.find_kind("pasar", "A")
+				me.pos = stall.pos + Vector2(-2.8, -2.8)
+				m._player.global_position = Vector3(me.pos.x,
+					m._world_data.height_at(me.pos.x, me.pos.y) + 0.4,
+					me.pos.y)
+				m._lock_kind = "kerja"
+				m._lock_person_id = -1
+				m._lock_building_id = stall.building_id
+				m._lock_label = "Lapak Pasar desa A"
+				m._hud.set_context_kind(m._lock_kind, m._lock_label)
+				m._camera_rig.yaw = atan2(me.pos.x - stall.pos.x,
+					me.pos.y - stall.pos.y)
+			else:
+				m._sim.minute_of_day = 765.0
+				keeper.pos = Geo.VILLAGE_A + Vector2(-1.2, 0.6)
+				family.pos = Geo.VILLAGE_A + Vector2(1.4, 0.2)
+				hungry.pos = Geo.VILLAGE_A + Vector2(0.2, -2.2)
+				keeper.food = 0
+				family.food = 0
+				family.hunger = 56.0
+				hungry.food = 0
+				hungry.hunger = 68.0
+				for person in [keeper, family, hungry]:
+					person.target = person.pos
+					person.path.clear()
+					person.busy_until_tick = m._sim.tick_count + 100000
+					var node = m._npc_nodes.get(person.person_id, null)
+					if node != null:
+						node.global_position = Vector3(person.pos.x,
+							m._world_data.height_at(person.pos.x, person.pos.y),
+							person.pos.y)
+						node._snap_from = person.pos
+						node._snap_to = person.pos
+						node._snap_t = 1.0
+				m._sim.lunch_by_village["A"] = {"day": m._sim.day,
+					"keeper_id": keeper.person_id,
+					"recipient_id": family.person_id,
+					"skipped_id": hungry.person_id, "favor": true}
+				me.pos = Geo.VILLAGE_A + Vector2(0.4, 5.2)
+				m._player.global_position = Vector3(me.pos.x,
+					m._world_data.height_at(me.pos.x, me.pos.y) + 0.4,
+					me.pos.y)
+				m._lock_kind = "warga"
+				m._lock_person_id = family.person_id
+				m._lock_building_id = -1
+				m._lock_label = "%s · %s" % [family.display_name, family.job]
+				m._hud.set_context_kind(m._lock_kind, m._lock_label)
+				var keeper_node = m._npc_nodes.get(keeper.person_id, null)
+				var family_node = m._npc_nodes.get(family.person_id, null)
+				if keeper_node != null:
+					keeper_node.play_gesture("ulur", 999.0)
+				if family_node != null:
+					family_node.play_gesture("terima", 999.0)
+				m._fx.spawn_transfer(keeper.pos, family.pos, true)
+				m._fx.hold_transfer_mid()
+				m._camera_rig.yaw = 0.15
+			m._camera_rig.zoom_t = 1.0
+			m._camera_rig.set_preset("karakter")
 		_:
 			var labels := {"bengkel": "Bengkel Uap",
 				"makhluk": "Makhluk Kuno", "lahan": "Lahan Kosong"}

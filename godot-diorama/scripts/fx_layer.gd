@@ -14,6 +14,9 @@ var _ghost_box: MeshInstance3D
 var _ghost_ring: MeshInstance3D
 var _effects: Array = []
 var _elapsed := 0.0
+var ghost_kind := ""
+var ghost_radius := 0.0
+var _hold_transfer := false
 var _tip_base := 2.35
 
 
@@ -93,11 +96,22 @@ func set_player_pos(pos: Vector3) -> void:
 
 
 ## Bayangan titik bangun, sama persis dengan titik eksekusi.
-func set_ghost(pos: Vector2, radius: float, valid: bool) -> void:
+func set_ghost(pos: Vector2, radius: float, valid: bool,
+		kind: String = "") -> void:
 	_ghost.visible = true
+	ghost_kind = kind
+	ghost_radius = radius
 	_ghost.position = Vector3(pos.x, _ground_y(pos.x, pos.y) + 0.05, pos.y)
 	var s = maxf(radius, 0.6) / 0.95
 	_ghost_ring.scale = Vector3(s, 1.0, s)
+	# Kotak bayangan mengikuti tapak dan tinggi kind sebenarnya,
+	# rumah besar tidak lagi digambar seukuran peti.
+	var height = 2.6 if kind in ["rumah", "gudang", "menara"] \
+		else 1.7 if kind == "pohon" else 0.9
+	var footprint = maxf(radius, 0.6) * 1.5
+	_ghost_box.scale = Vector3(footprint / 0.95, height / 0.9,
+		footprint / 0.8)
+	_ghost_box.position.y = height * 0.5
 	var color = Color(0.45, 0.95, 0.82) if valid else Color(0.98, 0.45, 0.38)
 	(_ghost_box.material_override as StandardMaterial3D).albedo_color = \
 		Color(color, 0.35)
@@ -171,13 +185,31 @@ func spawn_lightning(pos: Vector2) -> void:
 	_effects.append({"node": node, "t": 0.0, "life": 1.6, "kind": "bolt"})
 
 
-## Satu bekal berpindah dari pemberi ke penerima.
-func spawn_transfer(from_pos: Vector2, to_pos: Vector2) -> void:
+## Satu bekal berpindah dari pemberi ke penerima. Jatah
+## memakai mangkuk kayu rendah, transfer biasa bola emas.
+func spawn_transfer(from_pos: Vector2, to_pos: Vector2,
+		bowl: bool = false) -> void:
 	var node := Node3D.new()
 	add_child(node)
-	Geo.sphere(node, Vector3.ZERO, 0.17, Color(0.95, 0.72, 0.32))
+	if bowl:
+		Geo.cyl(node, Vector3.ZERO, 0.20, 0.14,
+			Color(0.52, 0.36, 0.20), Vector3.ZERO, 12, null, 0.27)
+		Geo.sphere(node, Vector3(0, 0.09, 0), 0.16,
+			Color(0.94, 0.72, 0.34), Vector3(1, 0.55, 1))
+	else:
+		Geo.sphere(node, Vector3.ZERO, 0.17, Color(0.95, 0.72, 0.32))
 	_effects.append({"node": node, "t": 0.0, "life": 0.9,
-		"kind": "transfer", "from": from_pos, "to": to_pos})
+		"kind": "transfer", "from": from_pos, "to": to_pos,
+		"bowl": bowl})
+
+
+## Tahan transfer di pertengahan lintasan, khusus screenshot
+## bukti seperti nebang ditahan di tengah ayunan.
+func hold_transfer_mid() -> void:
+	_hold_transfer = true
+	for fx in _effects:
+		if String(fx["kind"]) == "transfer":
+			fx["t"] = float(fx["life"]) * 0.5
 
 
 func _process(delta: float) -> void:
@@ -187,7 +219,8 @@ func _process(delta: float) -> void:
 		_marker_ring.rotation.y += delta * 0.8
 	var alive: Array = []
 	for fx in _effects:
-		fx["t"] = float(fx["t"]) + delta
+		if not (_hold_transfer and String(fx["kind"]) == "transfer"):
+			fx["t"] = float(fx["t"]) + delta
 		var t = float(fx["t"]) / float(fx["life"])
 		var node = fx["node"] as Node3D
 		if t >= 1.0:

@@ -36,5 +36,8 @@ static func all(e, person_id: int, building_id: int,
 			"building_id": r["building_id"],
 			"village": r["village"], "at": r["at"],
 			"cost_minutes": r["cost_minutes"],
-			"cost_resources": r["cost_resources"]}
+			"cost_resources": r["cost_resources"],
+			"wage_text": String(r.get("wage_text", "")),
+			"wage_short": String(r.get("wage_short", "")),
+			"wage_kind": String(r.get("wage_kind", ""))}
 	return out

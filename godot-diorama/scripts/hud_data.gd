@@ -123,7 +123,8 @@ static func category_actions(cat: String, context: String) -> Array:
 				"warga":
 					return ["makan", "tidur", "bicara",
 						"beri-makanan", "ambil-makanan",
-						"beri-kayu", "ambil-kayu", "bantu", "pukul"]
+						"beri-kayu", "ambil-kayu", "bantu", "pukul",
+						"luruskan", "mengaku"]
 				"bengkel", "kerja":
 					return ["makan", "tidur", "bantu", "pompa",
 						"hancurkan", "tanah-naik", "tanah-turun"]

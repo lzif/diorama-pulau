@@ -125,6 +125,10 @@ func _destroy_structure(me, locked = null) -> String:
 	if best == null:
 		return "Tidak ada struktur cukup dekat untuk dihancurkan."
 	best.condition = 0.0
+	if best.kind == "sumur":
+		# Sumur roboh mematikan pompa desa itu juga, sebelum
+		# waktu aksi maju. Desa lain tidak disentuh.
+		state.pump_by_village[best.village] = false
 	me.wood += 1
 	me.fatigue = clampf(me.fatigue + 6.0, 0.0, 100.0)
 	e.nav.build(state.world)

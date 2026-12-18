@@ -32,6 +32,7 @@ func _run() -> void:
 	await _test_kronik_drag()
 	await _test_work_unit()
 	await _test_main_integration()
+	await _test_exact_person_and_ghost()
 	print("GRID WORK: %d PASS %d FAIL" % [_passes, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -53,6 +54,10 @@ func _test_categories() -> void:
 	_check("Kuasa makhluk relevan, lahan terpangkas",
 		HudData.category_actions("Kuasa", "makhluk").size() == 7
 		and HudData.category_actions("Kuasa", "lahan").size() == 4)
+	_check("Dunia warga 11 sel luruskan mengaku ikut",
+		HudData.category_actions("Dunia", "warga").size() == 11
+		and HudData.category_actions("Dunia", "warga").has("luruskan")
+		and HudData.category_actions("Dunia", "warga").has("mengaku"))
 	_check("Dunia warga sosial, lahan fisik",
 		HudData.category_actions("Dunia", "warga").has("beri-kayu")
 		and HudData.category_actions("Dunia", "lahan").has("hancurkan")
@@ -319,5 +324,178 @@ func _test_main_integration() -> void:
 	main._on_game_action("makan", -1, -1)
 	_check("makan tetap instan", not main._work.active
 		and me.food == 1 and me.hunger < 40.0)
+	main.queue_free()
+	await process_frame
+
+
+func _cell_by_title(hud, title: String) -> Button:
+	for cell in hud._sheet_list.get_children():
+		if cell is Button:
+			for node in cell.get_children():
+				if node is VBoxContainer:
+					for sub in node.get_children():
+						if sub is Label and String(sub.text) == title:
+							return cell
+	return null
+
+
+## Tap warga kedua lalu tekan tombol frame yang sama: nama,
+## preview, marker, dan hasil harus orang kedua, bukan lama.
+func _test_exact_person_and_ghost() -> void:
+	var main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	var sim = main._sim
+	var me = sim.player()
+	sim.onboarding_stage = 99
+	var bimo = null
+	var ratri = null
+	for person in sim.persons:
+		if person.display_name == "Bimo":
+			bimo = person
+		elif person.display_name == "Ratri":
+			ratri = person
+	var base = Vector2(-21, -7)
+	_place_player(main, base + Vector2(0, 4.0), Vector2(0, -1))
+	me.pos = base + Vector2(0, 4.0)
+	bimo.pos = base + Vector2(-1.6, 1.8)
+	ratri.pos = base + Vector2(1.6, 1.8)
+	for person in [bimo, ratri]:
+		person.target = person.pos
+		person.path.clear()
+		person.busy_until_tick = sim.tick_count + 100000
+		var node = main._npc_nodes[person.person_id]
+		node.global_position = Vector3(person.pos.x,
+			main._world_data.height_at(person.pos.x, person.pos.y),
+			person.pos.y)
+		node._snap_from = person.pos
+		node._snap_to = person.pos
+		node._snap_t = 1.0
+	main._camera_rig.yaw = 0.0
+	main._camera_rig.zoom_t = 1.0
+	main._camera_rig.set_preset("karakter")
+	main._camera_rig._smooth_target = main._player.global_position \
+		+ Vector3(0, 1.35, 0)
+	main._camera_rig._smooth_dist = 9.5
+	await process_frame
+	await process_frame
+	var cam = main._camera_rig._camera as Camera3D
+	var ratri_node = main._npc_nodes[ratri.person_id]
+	var screen = cam.unproject_position(
+		ratri_node.global_position + Vector3(0, 1.1, 0))
+	main._lock_person_id = bimo.person_id
+	main._lock_kind = "warga"
+	main._refresh_lock_context(me)
+	main._tap_select(screen)
+	_check("tap Ratri lock dan preview langsung pindah",
+		main._lock_person_id == ratri.person_id
+		and int(main._last_previews["bicara"]["person_id"])
+			== ratri.person_id
+		and main._hud._primary_btn.text.contains("Ratri"),
+		main._hud._primary_btn.text)
+	main._hud._primary_btn.pressed.emit()
+	_check("Bicara frame sama hasil dari Ratri",
+		int(main._engine.last_result["person_id"]) == ratri.person_id
+		and String(main._engine.last_result["text"]).contains("Ratri"))
+	await process_frame
+	var marker_pos = main._fx._marker.global_position
+	_check("marker mengikuti badan Ratri",
+		Vector2(marker_pos.x, marker_pos.z).distance_to(ratri.pos) < 0.6,
+		str(marker_pos))
+	# Beri lewat Lainnya sesudah tap ulang juga tepat orang.
+	me.food = 1
+	bimo.food = 0
+	ratri.food = 0
+	main._lock_person_id = bimo.person_id
+	main._refresh_lock_context(me)
+	main._tap_select(screen)
+	main._hud._toggle_sheet("Lainnya")
+	await process_frame
+	var beri_cell = _cell_by_title(main._hud, "Beri Pangan")
+	_check("sel Beri Pangan Lainnya ada", beri_cell != null)
+	if beri_cell != null:
+		beri_cell.pressed.emit()
+	_check("Beri frame sama masuk tas Ratri bukan Bimo",
+		ratri.food == 1 and bimo.food == 0 and me.food == 0)
+	# Ghost Bangun mengikuti kind dan radius sebenarnya.
+	main._sheet_open = "Bangun"
+	main._ghost_build_kind = "rumah"
+	main._update_marker_and_ghost()
+	_check("ghost Bangun rumah radius 2,2 bukan peti",
+		main._fx.ghost_kind == "rumah"
+		and absf(main._fx.ghost_radius - 2.2) < 0.001
+		and main._fx._ghost_box.scale.x > 3.0)
+	main._sheet_open = "Dunia"
+	main._lock_kind = "lahan"
+	main._update_marker_and_ghost()
+	_check("ghost Dunia tanah menang atas lahan",
+		main._fx.ghost_kind == ""
+		and absf(main._fx.ghost_radius - 1.6) < 0.001)
+	main._sheet_open = ""
+	# Onboarding tidak mati lewat jam 12, snooze sesi saja.
+	sim.onboarding_stage = 0
+	sim.onboarding_done = {}
+	sim.day = 2
+	sim.minute_of_day = 800.0
+	main._guide_snoozed = false
+	main._update_onboarding(me)
+	_check("panduan tetap hidup hari kedua lewat tengah hari",
+		sim.onboarding_stage == 0
+		and main._hud._guide_label.text != "")
+	main._guide_snoozed = true
+	main._update_onboarding(me)
+	_check("abaikan hanya snooze sesi milestone tetap",
+		sim.onboarding_stage == 0
+		and main._hud._guide_label.text == "")
+	main._guide_snoozed = false
+	main._advance_onboarding("tidur")
+	_check("tidur pertama tidak mematikan milestone lain",
+		bool(sim.onboarding_done.get("tidur", false))
+		and sim.onboarding_stage == 0)
+	main._advance_onboarding("bicara")
+	main._advance_onboarding("bantu")
+	main._advance_onboarding("makan")
+	_check("semua milestone selesai panduan tutup",
+		sim.onboarding_stage == 99)
+	# Upah pasti hilang tengah animasi: batal nol biaya.
+	var pasar = sim.world.find_kind("pasar", "A")
+	sim.field_by_village["A"] = 68.0
+	me.food = 0
+	me.fatigue = 0.0
+	_place_player(main, pasar.pos + Vector2(pasar.radius + 1.0, 0),
+		Vector2(0, 1))
+	me.pos = pasar.pos + Vector2(pasar.radius + 1.0, 0)
+	main._on_game_action("bantu", -1, pasar.building_id)
+	_check("bantu mulai upah pangan disetujui",
+		main._work.active
+		and String(main._work.cfg.get("approved_wage", "")) == "pangan")
+	sim.field_by_village["A"] = 10.0
+	var fatigue_before: float = me.fatigue
+	main._update_work(3.0)
+	_check("upah hilang tengah animasi batal nol biaya",
+		not main._work.active and me.food == 0
+		and absf(me.fatigue - fatigue_before) < 0.01
+		and String(main._engine.last_result["text"]).contains("upah pangan"),
+		main._hud._toast.text + " food=" + str(me.food)
+			+ " fatigue=" + str(me.fatigue))
+	# Pinch sambil joystick: jangkar jari joystick.
+	var rig = main._camera_rig
+	rig._zoom_goal = 0.5
+	rig.joystick_active = true
+	rig.joystick_pos = Vector2(100, 600)
+	rig._touches = {7: Vector2(300, 600)}
+	rig._pinch_dist = 200.0
+	rig._touches[7] = Vector2(350, 600)
+	rig._process(0.016)
+	var goal_after = rig._zoom_goal
+	_check("pinch jari kedua zoom walau joystick dipegang",
+		goal_after > 0.5, str(goal_after))
+	rig.joystick_pos = Vector2(50, 600)
+	rig._process(0.016)
+	_check("pinch gerak jari joystick ikut zoom",
+		rig._zoom_goal > goal_after, str(rig._zoom_goal))
+	rig._touches.clear()
+	rig.joystick_active = false
 	main.queue_free()
 	await process_frame

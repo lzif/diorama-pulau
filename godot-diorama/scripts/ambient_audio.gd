@@ -9,6 +9,7 @@ var muted := false
 var _sea: AudioStreamPlayer
 var _machine: AudioStreamPlayer
 var _birds: AudioStreamPlayer
+var _knock: AudioStreamPlayer
 var _sea_target := -60.0
 var _machine_target := -60.0
 var _birds_target := -60.0
@@ -18,6 +19,10 @@ func _ready() -> void:
 	_sea = _make_player("sea")
 	_machine = _make_player("machine")
 	_birds = _make_player("birds")
+	_knock = AudioStreamPlayer.new()
+	_knock.stream = make_knock()
+	_knock.volume_db = -14.0
+	add_child(_knock)
 	var cfg := ConfigFile.new()
 	if cfg.load("user://diorama-settings.cfg") == OK:
 		muted = bool(cfg.get_value("audio", "muted", false))
@@ -31,6 +36,32 @@ func _make_player(kind: String) -> AudioStreamPlayer:
 	add_child(player)
 	player.play()
 	return player
+
+
+## Ketuk kayu pendek saat mangkuk jatah sampai. Bus mute
+## yang sama mematikan bunyi ini juga.
+func play_knock() -> void:
+	if _knock != null:
+		_knock.play()
+
+
+static func make_knock() -> AudioStreamWAV:
+	var frames := int(RATE * 0.18)
+	var data := PackedByteArray()
+	data.resize(frames * 2)
+	for i in frames:
+		var t := float(i) / RATE
+		var env := exp(-t * 28.0)
+		var v := sin(TAU * 185.0 * t) * 0.55 * env \
+			+ sin(TAU * 420.0 * t) * 0.22 * env
+		data.encode_s16(i * 2,
+			int(clampf(v, -1.0, 1.0) * 32767.0))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = RATE
+	stream.stereo = false
+	stream.data = data
+	return stream
 
 
 func set_muted(value: bool) -> void:
@@ -144,7 +175,7 @@ func update_from_sim(sim: RefCounted, ppos: Vector2) -> void:
 				sim.workshop_by_village.get(village, false)) \
 				if kind == "bengkel" else bool(
 				sim.pump_by_village.get(village, false))
-			if running and d < machine_dist:
+			if running and b.condition > 0.0 and d < machine_dist:
 				machine_dist = d
 				machine_running = true
 	set_context(ppos.length(), machine_running, machine_dist,

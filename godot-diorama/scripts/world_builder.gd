@@ -14,6 +14,7 @@ var window_mats: Array[StandardMaterial3D] = []
 var roofs: Array[Dictionary] = []  # {node, center, half} untuk fade kamera
 var crystals: Array[Node3D] = []
 var gears: Array[Dictionary] = []
+var stalls: Array[Dictionary] = []  # {node, root, village, trays}
 var smokes: Array[Dictionary] = []  # {node, kind, village}
 var world_data: RefCounted = null
 var _terrain_mi: MeshInstance3D
@@ -72,6 +73,7 @@ func build() -> Dictionary:
 		"roofs": roofs,
 		"crystals": crystals,
 		"gears": gears,
+		"stalls": stalls,
 		"smokes": smokes,
 		"occupied": occupied,
 	}
@@ -625,10 +627,10 @@ func _build_village(center: Vector2, temple_heavy: bool) -> void:
 	var stall_a := center + Vector2(-5.3, -4.9)
 	var stall_b := center + Vector2(5.3, 4.9)
 	_build_market_stall(village,
-		Vector3(stall_a.x, _ground_y(stall_a.x, stall_a.y), stall_a.y), 0.8)
+		Vector3(stall_a.x, _ground_y(stall_a.x, stall_a.y), stall_a.y), 0.8, tag)
 	_register_occupied(stall_a, 1.8, "pasar" + tag + "1")
 	_build_market_stall(village,
-		Vector3(stall_b.x, _ground_y(stall_b.x, stall_b.y), stall_b.y), -2.4)
+		Vector3(stall_b.x, _ground_y(stall_b.x, stall_b.y), stall_b.y), -2.4, tag)
 	_register_occupied(stall_b, 1.8, "pasar" + tag + "2")
 	waypoints.append(Vector3(stall_a.x + 1.6, base_y, stall_a.y + 1.8))
 	waypoints.append(Vector3(stall_b.x - 1.6, base_y, stall_b.y - 1.8))
@@ -863,6 +865,7 @@ func _build_workshop(parent: Node3D, pos: Vector3, rot_y: float, s: float, villa
 		var ang := float(i) / 6.0 * TAU
 		Geo.box(gear, Vector3(cos(ang) * 0.82, sin(ang) * 0.82, 0),
 			Vector3(0.26, 0.26, 0.2), BRASS, Vector3(0, 0, ang))
+	StaticBatcher.batch_direct(gear)
 	gears.append({"node": gear, "village": village_tag})
 	Decor.workshop_silhouette(shop)
 	Decor.workshop_pole(shop, lamp_mats)
@@ -932,7 +935,8 @@ func _build_lamp(parent: Node3D, pos: Vector3, with_light: bool) -> void:
 		lamp.add_child(light)
 		lamp_lights.append(light)
 
-func _build_market_stall(parent: Node3D, pos: Vector3, rot_y: float) -> void:
+func _build_market_stall(parent: Node3D, pos: Vector3, rot_y: float,
+		village_tag: String = "A") -> void:
 	var stall := Node3D.new()
 	stall.position = pos
 	stall.rotation.y = rot_y
@@ -951,6 +955,10 @@ func _build_market_stall(parent: Node3D, pos: Vector3, rot_y: float) -> void:
 	Geo.box(stall, Vector3(0, 2.42, 0), Vector3(3.1, 0.12, 2.0), canopy_color,
 		Vector3(0.10, 0, 0))
 	Decor.stall_trim(stall, canopy_color, lamp_mats)
+	var fruit = Decor.stall_fruit_node(3)
+	stall.add_child(fruit)
+	stalls.append({"node": fruit, "root": stall,
+		"village": village_tag, "trays": 3})
 	var collider = Geo.collider_box(parent, pos + Vector3(0, 1.1, 0),
 		Vector3(2.8, 2.4, 1.8), rot_y)
 	_register_fadeable(stall, pos + Vector3(0, 1.4, 0),
