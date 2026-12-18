@@ -68,6 +68,9 @@ var _ambient: Node = null
 var _shot_work_hold := false
 var _guide_snoozed := false
 var _ghost_build_kind := "peti"
+var _sapa_done := false
+var _prune_day := -1
+var _homes_minute := -1
 
 const TIME_PRESETS := Daylight.PRESETS
 
@@ -249,10 +252,16 @@ func _process(delta: float) -> void:
 		_player.fall_impact = 0.0
 	if _sim != null and _player != null \
 			and _sim.player_person_id != _known_player_id:
+		# G1: kerja wajah lama batal sebelum badan baru mewarisinya.
+		_cancel_work("Batal, tidak ada biaya.")
 		_known_player_id = WorldSync.sync_identity(self, _sim,
 			_known_player_id, _npc_nodes, _player, _world_data,
 			NpcScript)
+		WorldSync.prune_npcs(_sim, _npc_nodes)
 		SaveManager.save(_sim)
+	if _sim != null and _sim.day != _prune_day:
+		_prune_day = _sim.day
+		WorldSync.prune_npcs(_sim, _npc_nodes)
 	_update_work(delta)
 	_tick_sim(delta)
 	for crystal in _world.get("crystals", []):
@@ -261,6 +270,10 @@ func _process(delta: float) -> void:
 		c.position.y = 3.1 + sin(_elapsed * 1.7 + c.global_position.x) * 0.16
 	WorldSync.sync_machines(_world, _sim, delta)
 	WorldSync.sync_stalls(_world, _sim)
+	if int(_sim.minute_of_day) != _homes_minute:
+		_homes_minute = int(_sim.minute_of_day)
+		WorldSync.sync_homes(_world, _sim)
+	_maybe_sapa()
 	WorldSync.drive_engines(_dynamic_nodes, _sim, delta)
 	if _creature != null:
 		_creature.sim_minute = _sim.minute_of_day
@@ -389,6 +402,26 @@ func _tick_sim(delta: float) -> void:
 		float(_sim.belief_by_village["A"]), float(_sim.belief_by_village["B"])])
 
 
+## Penyapa mengangkat telapak sekali saat kamera karakter
+## mendekat di dunia baru. Sekali saja, tanpa menahan pemain.
+func _maybe_sapa() -> void:
+	if _sapa_done or not _fresh_world or _sim == null:
+		return
+	if _camera_rig == null or _camera_rig.zoom_t < 0.55:
+		return
+	var greeter = _sim.person_by_id(_sim.greeter_person_id)
+	var me = _sim.player()
+	if greeter == null or me == null or not greeter.alive:
+		_sapa_done = true
+		return
+	if me.pos.distance_to(greeter.pos) > 8.0:
+		return
+	_sapa_done = true
+	var node = _npc_nodes.get(greeter.person_id, null)
+	if node != null and is_instance_valid(node):
+		node.play_gesture("sapa", 0.9)
+
+
 ## Mangkuk jatah terbang dari penjaga ke penerima hanya saat
 ## kejadian masih menit ini dan dekat pemain. Lompatan waktu
 ## lewat aksi melewatkan FX lama, hasil sim tetap utuh.
@@ -397,6 +430,8 @@ func _play_jatah_fx(e) -> void:
 		return
 	var rec: Dictionary = _sim.lunch_by_village.get(e.variant, {})
 	if int(rec.get("day", -1)) != _sim.day:
+		return
+	if int(rec.get("recipient_id", -1)) != e.person_id:
 		return
 	var me = _sim.player()
 	var recipient = _sim.person_by_id(e.person_id)
@@ -418,6 +453,14 @@ func _play_jatah_fx(e) -> void:
 		to_pos = Vector2(gp2.x, gp2.z)
 		recip_node.play_gesture("terima", 1.2)
 	_fx.spawn_transfer(from_pos, to_pos, true)
+	if bool(rec.get("favor", false)):
+		var skipped = _sim.person_by_id(
+			int(rec.get("skipped_id", -1)))
+		if skipped != null and skipped.alive \
+				and skipped.village == e.variant:
+			var snode = _npc_nodes.get(skipped.person_id, null)
+			if snode != null and is_instance_valid(snode):
+				snode.play_gesture("disalip", 1.4)
 	if _ambient != null:
 		get_tree().create_timer(0.9).timeout.connect(
 			_ambient.play_knock)
@@ -708,18 +751,18 @@ func _on_game_action(action: String, person_id: int = -1,
 		if shake_node == null:
 			shake_node = _builder.structure_root(building.building_id)
 	if action == "bantu":
-		# Warga sasaran ikut bekerja di tempat selama durasi,
-		# tidak jalan pergi lalu commit gagal jarak.
+		# G1: tahan langkah sasaran hanya selama animasi, tanpa
+		# utang busy_until_tick yang bisa menghanguskan jatah.
 		var person = resolved.get("person", null)
 		if person != null:
-			person.busy_until_tick = maxi(person.busy_until_tick,
-				_sim.tick_count + 8)
+			_engine.hold_person_for_help(person.person_id)
 	if action.begins_with("bangun-"):
 		_ghost_build_kind = action.trim_prefix("bangun-")
 	var fall_dir: Vector2 = (at - me.pos)
 	fall_dir = fall_dir.normalized() if fall_dir.length() > 0.05 \
 		else facing
-	_work.begin({"action": action, "person_id": use_person,
+	_work.begin({"action": action, "actor_id": me.person_id,
+		"person_id": use_person,
 		"building_id": int(resolved["building_id"])
 			if building != null else use_building,
 		"village": village, "facing": facing, "at": at,
@@ -737,6 +780,7 @@ func _on_game_action(action: String, person_id: int = -1,
 func _cancel_work(message: String) -> void:
 	if _work == null or not _work.active:
 		return
+	_engine.release_person_hold()
 	_work.cleanup(true)
 	_player.stop_work()
 	_hud.set_work_progress("", 0.0)
@@ -758,7 +802,8 @@ func _update_work(delta: float) -> void:
 		or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_A) \
 		or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_D)
 	var me = _sim.player()
-	if moving or me == null or not me.alive or me.health <= 0.0:
+	if moving or me == null or not me.alive or me.health <= 0.0 \
+			or me.person_id != int(_work.cfg.get("actor_id", -1)):
 		_cancel_work("Batal, tidak ada biaya.")
 		return
 	var result: String = _work.advance(delta)
@@ -766,6 +811,7 @@ func _update_work(delta: float) -> void:
 		+ " · gerak untuk batal", _work.progress())
 	if result != "finished":
 		return
+	_engine.release_person_hold()
 	var cfg: Dictionary = _work.cfg.duplicate()
 	_player.stop_work()
 	_hud.set_work_progress("", 0.0)
@@ -819,16 +865,35 @@ func _commit_action(action: String, person_id: int = -1,
 		var at: Vector2 = result.get("at", me.pos)
 		var from_pos: Vector2 = result.get("from", me.pos)
 		_fx.spawn_ring(at, Color(0.45, 0.95, 0.85))
-		_fx.spawn_float(at, String(result.get("float_text", "")),
-			Color(1.0, 0.92, 0.72))
+		var target_node = _npc_nodes.get(
+			int(result.get("person_id", -1)), null)
+		if target_node != null and not is_instance_valid(target_node):
+			target_node = null
+		var target_text = String(result.get("target_float_text", ""))
+		if target_text != "":
+			_fx.spawn_float(at, target_text,
+				Color(1.0, 0.92, 0.72), target_node)
+		else:
+			_fx.spawn_float(at, String(result.get("float_text", "")),
+				Color(1.0, 0.92, 0.72))
 		if action == "makan":
 			_player.play_meal()
 		if action in ["beri-makanan", "beri-kayu", "rayu"]:
-			_fx.spawn_transfer(from_pos, at)
+			_fx.spawn_transfer(from_pos, at, false,
+				"kayu" if action == "beri-kayu" else "pangan",
+				target_node)
+			if target_node != null:
+				target_node.play_gesture("raih", 0.9)
 		if action == "bantu" and int(result.get("food_delta", 0)) > 0:
-			_fx.spawn_transfer(at, from_pos)
+			_fx.spawn_transfer(at, from_pos, false, "pangan")
+		if action == "bantu" and int(result.get("wood_delta", 0)) > 0:
+			_fx.spawn_transfer(at, from_pos, false, "kayu")
 		if action in ["ambil-makanan", "ambil-kayu", "minta-bekal"]:
-			_fx.spawn_transfer(at, from_pos)
+			_fx.spawn_transfer(at, from_pos, false,
+				"kayu" if action == "ambil-kayu" else "pangan",
+				null, target_node)
+			if target_node != null:
+				target_node.play_gesture("dekap", 0.9)
 		_advance_onboarding(action)
 	if action in ["tanah-naik", "tanah-turun"] \
 			and bool(result.get("ok", false)):

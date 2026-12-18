@@ -60,7 +60,8 @@ static func fmt_minutes(minutes: int) -> String:
 func _base(action: String) -> Dictionary:
 	var minutes = int(e.ACTION_MINUTES.get(action, 0))
 	return {"action": action, "ok": true, "reason": "",
-		"label": action, "desc": "", "danger": false,
+		"label": action, "desc": "", "desc_short": "",
+		"danger": false,
 		"cost_text": fmt_minutes(minutes) if minutes > 0 else "gratis",
 		"cost_minutes": minutes, "cost_resources": {},
 		"person": null, "building": null, "person_id": -1,
@@ -611,6 +612,16 @@ func _resolve_pump(r: Dictionary, me, building_id: int,
 		"menyala" if on else "mati",
 		well.village,
 		SimFestival.fmt_stock(float(state.coal_by_village[well.village]))]
+	# Deskripsi sel dua baris persis: desa dan arah bara di
+	# baris pertama, hasil atau penghematan di baris kedua.
+	r["desc_short"] = "%s · air berhenti\nhemat 0,1 bara/jam" \
+		% well.village if on else \
+		"%s · pakai 0,1 bara\n≤0,25 pangan/jam" % well.village
+	# Menyalakan butuh ladang utuh juga, ditolak sebelum
+	# cooldown. Mematikan yang sedang jalan tetap boleh.
+	if not on and not state.world.irrigation_ready(well.village):
+		return _fail(r, "Pompa desa %s tidak bisa dinyalakan, ladang desa %s sudah roboh. Irigasi %s putus permanen, tidak ada biaya." % [
+			well.village, well.village, well.village])
 	if _cooldown_fail(r, "pompa", well.village,
 			"Pompa desa %s baru saja diubah." % well.village):
 		return r
@@ -635,13 +646,21 @@ func _resolve_destroy(r: Dictionary, me, building_id: int,
 	var target = r["building"]
 	var own = target.owner_person_id == me.person_id
 	r["label"] = "Hancurkan " + kind_name(target.kind)
-	r["desc"] = "%s desa %s%s. Dapat 1 kayu, lelah +6%s%s" % [
+	# Sumur dan ladang sama-sama memutus irigasi permanen,
+	# diperingatkan di depan sebelum kayu dan lelah disebut.
+	# Pompa yang sudah padam tetap disebut tidak bisa hidup lagi.
+	var irrigation_warning = ""
+	if target.kind in ["sumur", "ladang"]:
+		irrigation_warning = " Pompa ikut mati. Irigasi %s putus permanen." \
+			% target.village \
+			if bool(state.pump_by_village.get(target.village, false)) \
+			else " Pompa tidak bisa dinyalakan lagi. Irigasi %s putus permanen." \
+			% target.village
+	r["desc"] = "%s desa %s%s.%s Dapat 1 kayu, lelah +6%s" % [
 		kind_name(target.kind), target.village,
 		" milikmu" if own else " bukan milikmu",
-		"" if own else ", warga melihat dan mengingat",
-		". Pompa ikut mati" if target.kind == "sumur" \
-			and bool(state.pump_by_village.get(target.village, false))
-			else ""]
+		irrigation_warning,
+		"" if own else ", warga melihat dan mengingat"]
 	return r
 
 

@@ -30,6 +30,7 @@ static func all(e, person_id: int, building_id: int,
 		var r = e.resolver.resolve(action, person_id, building_id,
 			facing, false)
 		out[action] = {"label": r["label"], "desc": r["desc"],
+			"desc_short": String(r.get("desc_short", "")),
 			"cost": r["cost_text"], "danger": r["danger"],
 			"ok": r["ok"], "reason": r["reason"],
 			"person_id": r["person_id"],

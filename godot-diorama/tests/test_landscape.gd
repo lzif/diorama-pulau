@@ -5,6 +5,7 @@ extends SceneTree
 const Builder = preload("res://scripts/world_builder.gd")
 const Flora = preload("res://scripts/flora.gd")
 const Geo = preload("res://scripts/geo.gd")
+const Daylight = preload("res://scripts/daylight.gd")
 
 var _passes := 0
 var _failures := 0
@@ -30,6 +31,7 @@ func _run() -> void:
 	_placement(builder)
 	_trees(builder)
 	_terrain(builder)
+	_palette(builder)
 	builder.free()
 	print("LANDSCAPE %d PASS %d FAIL" % [_passes, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -104,3 +106,35 @@ func _terrain(b: Builder) -> void:
 		var r := vertices[indices[i + 2]]
 		valid = valid and (q - p).cross(r - p).y < 0.0
 	_check(valid and not indices.is_empty(), "medan berindeks dengan sisi atas solid")
+
+
+func _palette(b: Builder) -> void:
+	# Rumput daratan didominasi hijau, preset pagi hangat kehijauan,
+	# dan daun flora tetap hijau. Posisi dan RNG tidak berubah,
+	# itu dijaga _placement di atas.
+	var arrays := b._terrain_mi.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var sum := Vector3.ZERO
+	var count := 0
+	for i in vertices.size():
+		if vertices[i].y > 1.6:
+			sum += Vector3(colors[i].r, colors[i].g, colors[i].b)
+			count += 1
+	var avg := sum / float(maxi(count,1))
+	var pagi: Dictionary = Daylight.PRESETS["pagi"]
+	var ambient: Color = pagi["ambient"]
+	var fog: Color = pagi["fog"]
+	var sun: Color = pagi["sun_color"]
+	_check(count > 0 and avg.y > avg.x and avg.y > avg.z
+		and ambient.g > ambient.r and ambient.g > ambient.b
+		and fog.g > fog.r and sun.r > sun.g and sun.g > sun.b,
+		"Palet pagi lebih hijau hangat")
+	var leaf_ok := false
+	for pine in [true,false]:
+		var tree_arrays := Flora.tree(pine).surface_get_arrays(0)
+		var tree_colors: PackedColorArray = tree_arrays[Mesh.ARRAY_COLOR]
+		for c in tree_colors:
+			if c.g > c.r + 0.12 and c.g > c.b + 0.12:
+				leaf_ok = true
+	_check(leaf_ok, "Daun flora hijau hangat")

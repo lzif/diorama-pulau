@@ -18,7 +18,10 @@ var roofs: Array[Dictionary] = []  # {node, center, half} untuk fade kamera
 var crystals: Array[Node3D] = []
 var gears: Array[Dictionary] = []
 var stalls: Array[Dictionary] = []  # {node, root, village, trays}
-var smokes: Array[Dictionary] = []  # {node, kind, village}
+var smokes: Array[Dictionary] = []  # {node, root, kind, village, building_id}
+var wells: Array[Dictionary] = []  # {node, root, village, shimmer, pump_on}
+var homes: Array[Dictionary] = []  # {building_id, root, village, pos, radius, window_mat, smoke}
+var emissive_nodes: Array[MeshInstance3D] = []
 var world_data: RefCounted = null
 var _terrain_mi: MeshInstance3D
 var _terrain_body: StaticBody3D
@@ -56,6 +59,7 @@ func build() -> Dictionary:
 	nature.build_rocks_and_flowers()
 	StaticBatcher.batch_world(self, roofs)
 	_assign_structure_ids()
+	_collect_emissive_nodes(self)
 	_validate_layout()
 	return {
 		"player_spawn": Vector3(Geo.VILLAGE_A.x + 2.6, 0, Geo.VILLAGE_A.y + 3.4),
@@ -71,6 +75,9 @@ func build() -> Dictionary:
 		"gears": gears,
 		"stalls": stalls,
 		"smokes": smokes,
+		"wells": wells,
+		"homes": homes,
+		"emissive_nodes": emissive_nodes,
 		"occupied": occupied,
 	}
 
@@ -162,6 +169,85 @@ func _assign_structure_ids() -> void:
 				best_d = d
 				best_id = i + 1
 		entry["building_id"] = best_id
+	# Kaitkan asap ke bangunan pemilik root-nya. Asap rumah tidak
+	# punya tag desa saat dibuat, parent root adalah sumbernya.
+	for smoke in smokes:
+		for entry in roofs:
+			if entry["root"] != smoke.get("root"):
+				continue
+			var bid := int(entry.get("building_id", -1))
+			smoke["building_id"] = bid
+			if bid > 0 and bid <= occupied.size():
+				var label := String(occupied[bid - 1]["name"])
+				for kind in ["rumah", "kuil", "bengkel", "pasar", "sumur"]:
+					if label.begins_with(kind):
+						smoke["village"] = "B" if label.substr(
+							kind.length(),1) == "B" else "A"
+						break
+			break
+	# Daftar rumah statis untuk sync_homes. Material jendela dan
+	# emitter cerobong dititipkan architecture pada root rumah.
+	homes.clear()
+	for entry in roofs:
+		var bid := int(entry.get("building_id", -1))
+		if bid <= 0 or bid > occupied.size():
+			continue
+		var footprint: Dictionary = occupied[bid - 1]
+		var label := String(footprint["name"])
+		if not label.begins_with("rumah"):
+			continue
+		var root := entry["root"] as Node3D
+		var smoke_node = root.get_meta("smoke_node") if root.has_meta("smoke_node") else null
+		if smoke_node == null:
+			for smoke in smokes:
+				if smoke.get("root") == root and smoke["kind"] == "rumah":
+					smoke_node = smoke["node"]
+					break
+		homes.append({
+			"building_id": bid,
+			"root": root,
+			"village": "B" if label.substr(5,1) == "B" else "A",
+			"pos": footprint["pos"],
+			"radius": float(footprint["radius"]),
+			"window_mat": root.get_meta("window_mat", null),
+			"smoke": smoke_node,
+			"occupied": false,
+			"warm": false,
+		})
+	homes.sort_custom(func(a, b):
+		return int(a["building_id"]) < int(b["building_id"]))
+	# Sumur juga dikaitkan ke ID supaya view bisa cek kondisi record.
+	for well in wells:
+		for entry in roofs:
+			if entry["root"] == well["root"]:
+				well["building_id"] = int(entry.get("building_id", -1))
+				break
+
+
+## Node emissive kecil dan air sumur tidak ikut shadow pass.
+## Daylight menjaga setting ini sesudah fade kamera tiap frame.
+func _collect_emissive_nodes(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		var mat: Material = mi.material_override
+		if mat == null and mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			mat = mi.mesh.surface_get_material(0)
+		var no_shadow := mi.has_meta("no_shadow")
+		if mat is StandardMaterial3D \
+				and (mat as StandardMaterial3D).emission_enabled:
+			no_shadow = true
+		if mat is ShaderMaterial:
+			var shader := (mat as ShaderMaterial).shader
+			if shader != null and shader.resource_path in [
+					"res://scripts/well_water.gdshader",
+					"res://scripts/forge_flame.gdshader"]:
+				no_shadow = true
+		if no_shadow:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if mi not in emissive_nodes:
+				emissive_nodes.append(mi)
+	for child in node.get_children():
+		_collect_emissive_nodes(child)
 
 ## Root view struktur statis untuk digoyang saat dihancurkan.
 

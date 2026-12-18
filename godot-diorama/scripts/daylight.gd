@@ -3,12 +3,12 @@ extends RefCounted
 const PRESETS := {
 	"pagi": {
 		"sun_rot": Vector3(-48, -41, 0),
-		"sun_color": Color("ffebc9"), "sun_energy": 1.06,
-		"zenith": Color("429acd"), "horizon": Color("ffe9bd"),
-		"ambient": Color("d2e1ff"), "ambient_energy": 0.32,
-		"fog": Color("c3e1dc"), "fog_density": 0.0025,
-		"lamp": 0.0, "lamp_glow": 0.32, "rune": 1.0, "window": 0.12,
-		"night": 0.0, "exposure": 0.9,
+		"sun_color": Color("ffe3ae"), "sun_energy": 1.10,
+		"zenith": Color("3f9db8"), "horizon": Color("ffe7b0"),
+		"ambient": Color("d9e8c2"), "ambient_energy": 0.34,
+		"fog": Color("cfe3bd"), "fog_density": 0.0025,
+		"lamp": 0.0, "lamp_glow": 0.04, "rune": 1.0, "window": 0.05,
+		"night": 0.0, "exposure": 0.92,
 	},
 	"senja": {
 		"sun_rot": Vector3(-23, 68, 0),
@@ -33,18 +33,37 @@ const PRESETS := {
 var sun := DirectionalLight3D.new()
 var env := Environment.new()
 var sky_mat := ShaderMaterial.new()
+var _shadow_guard: Node
+
+
+## Fade kamera menyalakan lagi cast_shadow semua node bangunan.
+## Penjaga prioritas akhir ini mematikan lagi node emissive kecil
+## dan air sumur sesudah fade, tanpa mengubah transparansinya.
+class _ShadowGuard:
+	extends Node
+	var nodes: Array = []
+
+	func _process(_delta: float) -> void:
+		for node in nodes:
+			if node != null and is_instance_valid(node):
+				(node as MeshInstance3D).cast_shadow = \
+					GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func setup(parent: Node3D) -> void:
 	sun.shadow_enabled = true
-	sun.shadow_bias = 0.035
-	sun.shadow_normal_bias = 0.9
+	sun.shadow_bias = 0.025
+	sun.shadow_normal_bias = 0.38
 	# Satu peta bayangan. Jangkauannya mengikuti zoom agar kaki, lis atap
 	# dan daun tetap membentuk siluet jelas saat kamera mendekat.
+	# Mode dewa dibatasi supaya peta 1024 tidak menyebar terlalu tipis.
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 36.0
+	sun.directional_shadow_max_distance = 160.0
 	sun.shadow_blur = 1.28
 	parent.add_child(sun)
+	_shadow_guard = _ShadowGuard.new()
+	_shadow_guard.process_priority = 1000
+	parent.add_child(_shadow_guard)
 	var shader := Shader.new()
 	shader.code = """
 shader_type sky;
@@ -66,7 +85,14 @@ void sky(){
 	float star = 1.-smoothstep(.02,.135,length(fract(cell)-.5));
 	col += star*smoothstep(.84,.99,seed)*night*smoothstep(.05,.18,d.y);
 	float sun = max(dot(d,LIGHT0_DIRECTION),0.);
-	col += vec3(1.,.75,.49)*(pow(sun,84.)*.62 + 2.*smoothstep(.997,.998,sun));
+	float day_disc = pow(sun,84.)*.62 + 2.*smoothstep(.997,.998,sun);
+	// Malam hari cakram yang sama menjadi bulan sabit pucat.
+	vec3 bite_dir = normalize(LIGHT0_DIRECTION + vec3(.014,.007,0.));
+	float bite = smoothstep(.9981,.9988,max(dot(d,bite_dir),0.));
+	float moon_disc = smoothstep(.9985,.9991,sun) * (1.-bite);
+	float moon_halo = pow(sun,180.)*.20;
+	col += vec3(1.,.75,.49)*day_disc*(1.-night);
+	col += vec3(.82,.90,1.)*(moon_disc*1.35 + moon_halo)*night;
 	COLOR = col;
 }
 """
@@ -95,7 +121,9 @@ func apply(t: Dictionary, world: Dictionary, zoom: float, elapsed: float) -> voi
 	sun.light_color = t.sun_color
 	sun.light_energy = t.sun_energy
 	var close := smoothstep(0.05,1.0,zoom)
-	sun.directional_shadow_max_distance = lerpf(192.0, 32.0, close)
+	sun.directional_shadow_max_distance = lerpf(160.0, 34.0, close)
+	if _shadow_guard != null:
+		_shadow_guard.nodes = world.get("emissive_nodes", [])
 	for key in ["zenith", "horizon", "night"]:
 		sky_mat.set_shader_parameter(key,t[key])
 	env.ambient_light_color = t.ambient
@@ -113,12 +141,32 @@ func apply(t: Dictionary, world: Dictionary, zoom: float, elapsed: float) -> voi
 			"kuil": light.light_energy = pulse*(1.0 + t.lamp)
 			"bengkel": light.light_energy = hearth*(1.25 + t.lamp)
 			_: light.light_energy = t.lamp
+	# Kaca mati siang hari berwarna biru. Warna hangat aslinya
+	# disimpan sekali di meta supaya senja dan malam kembali oranye.
+	var glass_base := Color("5d93b8").lerp(Color("16283f"), t.night)
 	for mat: StandardMaterial3D in world.get("lamp_mats", []):
-		mat.emission_energy_multiplier = t.lamp_glow * hearth
+		if not mat.has_meta("warm_color"):
+			mat.set_meta("warm_color", mat.emission)
+		var warm: Color = mat.get_meta("warm_color")
+		var glow: float = float(t.lamp_glow) * hearth
+		var lit := clampf(glow / 1.15, 0.0, 1.0)
+		mat.albedo_color = glass_base.lerp(warm, lit)
+		mat.emission = glass_base.lerp(warm, lit)
+		mat.emission_energy_multiplier = glow
 	for mat: StandardMaterial3D in world.get("rune_mats", []):
 		mat.emission_energy_multiplier = t.rune * pulse
 	for mat: StandardMaterial3D in world.get("window_mats", []):
-		mat.emission_energy_multiplier = t.window
+		if not mat.has_meta("warm_color"):
+			mat.set_meta("warm_color", mat.emission)
+		var warm: Color = mat.get_meta("warm_color")
+		# sync_homes menitipkan faktor penghuni per material rumah.
+		# Material jendela lain tanpa faktor memakai terang penuh.
+		var factor := float(mat.get_meta("home_factor")) if mat.has_meta("home_factor") else 1.0
+		var glow: float = float(t.window) * factor
+		var lit := clampf(glow / 1.05, 0.0, 1.0)
+		mat.albedo_color = glass_base.lerp(warm, lit)
+		mat.emission = glass_base.lerp(warm, lit)
+		mat.emission_energy_multiplier = glow
 
 
 static func blend(a: Dictionary, b: Dictionary, t: float) -> Dictionary:

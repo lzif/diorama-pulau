@@ -9,6 +9,11 @@ const BRASS := Color("ffbb54")
 const STEEL := Color("516375")
 const EDGE := Color("cbdfdd")
 const LINEN := Color("ffdda8")
+## Warna mangkuk satu sumber: mangkuk di tangan dan mangkuk
+## terbang jatah di fx_layer membaca konstanta yang sama.
+const BOWL_OUTER := Color("436d77")
+const BOWL_RIM := LINEN
+const BOWL_MEAL := Color("ffe9c4")
 
 
 static func tool(arm: Node3D, kind: String) -> Node3D:
@@ -53,9 +58,9 @@ static func tool(arm: Node3D, kind: String) -> Node3D:
 static func bowl(body: Node3D) -> Node3D:
 	var m := Carving.new()
 	m.profile(Vector3.ZERO, [[-0.113, 0.096, 0.096], [-0.072, 0.132, 0.132],
-		[0.045, 0.163, 0.163], [0.059, 0.149, 0.149]], Color("436d77"))
-	m.band(Vector3(0, 0.021, 0), Vector3(0.161, 0.018, 0.161), LINEN)
-	m.bead(Vector3(0, 0.044, 0), Vector3(0.141, 0.067, 0.141), LINEN)
+		[0.045, 0.163, 0.163], [0.059, 0.149, 0.149]], BOWL_OUTER)
+	m.band(Vector3(0, 0.021, 0), Vector3(0.161, 0.018, 0.161), BOWL_RIM)
+	m.bead(Vector3(0, 0.044, 0), Vector3(0.141, 0.067, 0.141), BOWL_MEAL)
 	var node := m.mount(body)
 	node.visible = false
 	return node

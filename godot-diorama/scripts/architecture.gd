@@ -23,6 +23,27 @@ const SIDE := Basis(Vector3.FORWARD, PI*0.5)
 
 var b
 
+const AO_OUTER := Color("6a563d")
+const AO_INNER := Color("46362a")
+
+
+## Cincin grounding gelap di bawah bangunan. Masuk mesh utama model
+## atau mesh yang nanti digabung batcher, bukan node transparan baru.
+func _ao(m, center: Vector3, radii: Vector2) -> void:
+	var frame := Basis(Vector3.RIGHT * radii.x, Vector3.UP,
+		Vector3.BACK * radii.y)
+	m.turn(center,[Vector2(1.0,0.0),Vector2(0.965,0.032)],AO_OUTER,18,frame)
+	var inner := Basis(Vector3.RIGHT * radii.x * 0.84, Vector3.UP,
+		Vector3.BACK * radii.y * 0.84)
+	m.turn(center + Vector3.UP * 0.012,
+		[Vector2(1.0,0.0),Vector2(0.97,0.03)],AO_INNER,18,inner)
+
+
+func _ao_mesh(parent: Node3D, center: Vector3, radii: Vector2) -> void:
+	var m := Timber.new()
+	_ao(m,center,radii)
+	m.mount(parent)
+
 
 func _root(parent: Node3D, pos: Vector3, angle := 0.0, size := 1.0) -> Node3D:
 	var root := Node3D.new()
@@ -46,6 +67,7 @@ func _build_house(parent: Node3D, pos: Vector3, rot_y: float, s: float, idx: int
 	var m := Timber.new()
 	var glass := Timber.new()
 	b._foundation(house,Vector2(3.93,3.36))
+	_ao(m,Vector3(0.15,0.085,0),Vector2(2.45,2.02))
 	m.board(Vector3(0,0.34,0),Vector3(4.03,0.19,3.49),WALNUT)
 	m.board(Vector3(0,eave*0.5,0),Vector3(3.6,eave,3.02),plaster)
 	Shingles.roof(m,eave,Vector3(4.37,rise,3.76),roof,plaster)
@@ -100,15 +122,20 @@ func _build_house(parent: Node3D, pos: Vector3, rot_y: float, s: float, idx: int
 			m.board(p+Vector3.UP*(0.4-j*0.36),Vector3(0.584,0.085,0.594),OAK)
 		m.board(p+Vector3.UP*0.54,Vector3(0.71,0.16,0.71),BUTTER)
 		m.board(p+Vector3.UP*0.615,Vector3(0.421,0.035,0.42),IRON)
-		_add_smoke(house,p+Vector3.UP*0.67,0.54,7)
+		var smoke := _add_smoke(house,p+Vector3.UP*0.67,0.54,10)
+		house.set_meta("smoke_node",smoke)
 	m.mount(house)
 	if idx%2 == 0:
 		Props.crate(house,Vector3(2.28,0.09,0.66),0.83)
 	else:
 		Props.barrel(house,Vector3(2.21,0.09,0),0.88)
 	var win := Geo.emissive_mat(Color("ffaf52"),0.25)
+	win.set_meta("home_factor",0.05)
 	b.window_mats.append(win)
-	glass.mount(house,win)
+	house.set_meta("window_mat",win)
+	var glass_node := glass.mount(house,win)
+	glass_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glass_node.set_meta("no_shadow",true)
 	var collider := Geo.collider_box(parent,pos+Vector3.UP*1.6*s,Vector3(3.9,4.4,3.3)*s,rot_y)
 	b._register_fadeable(house,pos+Vector3.UP*2.0*s,Vector3(2.6,2.3,2.3)*s,collider)
 	return house
@@ -117,6 +144,7 @@ func _build_house(parent: Node3D, pos: Vector3, rot_y: float, s: float, idx: int
 func _build_temple(parent: Node3D, pos: Vector3, s: float) -> void:
 	var temple := _root(parent,pos+Vector3.DOWN*0.08,0,s)
 	b._foundation(temple,Vector2(7.9,6.9),0.30)
+	_ao_mesh(temple,Vector3(0,0.085,0.15),Vector2(4.38,3.88))
 	Landmarks.temple(b,temple)
 	var collider := Geo.collider_box(parent,pos+Vector3.UP*2.4*s,Vector3(7,5.6,6)*s)
 	b._register_fadeable(temple,pos+Vector3.UP*2.7*s,Vector3(4.1,3.0,3.5)*s,collider)
@@ -126,9 +154,10 @@ func _build_workshop(parent: Node3D, pos: Vector3, rot_y: float,
 		s: float, village_tag: String = "A") -> void:
 	var shop := _root(parent,pos+Vector3.DOWN*0.08,rot_y,s)
 	b._foundation(shop,Vector2(6.0,4.8))
+	_ao_mesh(shop,Vector3(0.35,0.085,0.15),Vector2(3.78,2.88))
 	Landmarks.shop(b,shop,village_tag)
 	Props.cart(shop,Vector3(-3.62,0.09,0.41),-0.08)
-	_add_smoke(shop,Vector3(2.19,7.25,-1.2),1.16,15,"bengkel",village_tag)
+	_add_smoke(shop,Vector3(2.19,7.25,-1.2),1.16,18,"bengkel",village_tag)
 	var collider := Geo.collider_box(parent,pos+Vector3.UP*2.4*s,Vector3(7.6,5.8,5.0)*s,rot_y)
 	b._register_fadeable(shop,pos+Vector3.UP*2.6*s,Vector3(4.2,2.9,3.0)*s,collider)
 
@@ -136,6 +165,10 @@ func _build_workshop(parent: Node3D, pos: Vector3, rot_y: float,
 func _build_well(parent: Node3D, pos: Vector3, village_tag: String = "A") -> void:
 	var well := _root(parent,pos)
 	var m := Timber.new()
+	_ao(m,Vector3(0.45,0.068,0.1),Vector2(2.18,1.58))
+	# Plint batu rendah menambatkan cincin sumur ke plaza.
+	m.turn(Vector3(0,0.045,0),[Vector2(1.46,0.0),Vector2(1.38,0.19),
+		Vector2(1.30,0.25)],STONE.darkened(0.16),18)
 	# Tiga lapis batu berselang membentuk cincin berongga.
 	for j in 3:
 		var r := 1.27 if j == 2 else 1.18
@@ -148,13 +181,29 @@ func _build_well(parent: Node3D, pos: Vector3, village_tag: String = "A") -> voi
 			var block := STONE.lightened(0.051*((i*7+j)%5)+0.14*(j/2))
 			m.cut([p*r+h,q*r+h,q*0.855+h,p*0.855+h],
 				Vector3.UP*[0.42,0.292,0.2][j],block)
+	# Bekas aus pucat di bibir batu tepat di bawah mulut pipa
+	# vertikal di (0,85, 0,49). Tiga segmen mengikuti lengkung rim.
+	var pipe_dir := Vector2(0.85,0.49).normalized()
+	var radial := Vector3(pipe_dir.x,0,pipe_dir.y)
+	var tangent := Vector3(-pipe_dir.y,0,pipe_dir.x)
+	for i in 3:
+		var turn := Basis(Vector3.UP,float(i - 1) * 0.34)
+		var at := turn * radial * 1.02 + Vector3.UP * 1.074
+		m.board(at,Vector3(0.30,0.018,0.40),Color("e8d9b8"),
+			Basis(turn * radial,Vector3.UP,turn * tangent))
 	# Gelombang kecil di bawah tali ember, air tidak menutup bibir batu.
 	var mat := Geo.emissive_mat(Color("257f99"),0.19)
 	var water := Geo.cyl(well,Vector3(0,0.792,0),0.88,0.07,Color.WHITE,Vector3.ZERO,24,mat)
 	var shimmer := ShaderMaterial.new()
 	shimmer.shader = preload("res://scripts/well_water.gdshader")
+	shimmer.set_shader_parameter("pump_on",0.0)
 	water.material_override = shimmer
 	water.set_meta("no_batch",true)
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	water.set_meta("no_shadow",true)
+	well.set_meta("shimmer",shimmer)
+	b.wells.append({"node":well,"root":well,"village":village_tag,
+		"shimmer":shimmer,"pump_on":false})
 	for x: float in [-1.055,1.055]:
 		m.board(Vector3(x,1.76,0),Vector3(0.194,1.96,0.23),OAK)
 		m.board(Vector3(x,1.12,0),Vector3(0.244,0.25,0.269),WALNUT)
@@ -190,7 +239,7 @@ func _build_well(parent: Node3D, pos: Vector3, village_tag: String = "A") -> voi
 	m.post(pump+Vector3(-0.48,1.28,0),0.083,1.05,COPPER,8,SIDE)
 	m.post(pump+Vector3(-0.94,1.121,0),0.086,0.44,COPPER)
 	m.mount(well)
-	_add_smoke(well,pump+Vector3.UP*1.947,0.38,6,"pompa",village_tag)
+	_add_smoke(well,pump+Vector3.UP*1.947,0.38,8,"pompa",village_tag)
 	var collider := Geo.collider_box(well,Vector3(0.4,1.1,0.2),Vector3(3.4,2.4,2.4))
 	b._register_fadeable(well,pos+Vector3(0.4,1.6,0.2),Vector3(2.0,1.9,1.5),collider)
 
@@ -198,6 +247,7 @@ func _build_well(parent: Node3D, pos: Vector3, village_tag: String = "A") -> voi
 func _build_lamp(parent: Node3D, pos: Vector3, with_light: bool) -> void:
 	var lamp := _root(parent,pos)
 	var m := Timber.new()
+	_ao(m,Vector3(0,0.018,0),Vector2(0.54,0.54))
 	m.turn(Vector3.ZERO,[Vector2(0.288,-0.04),Vector2(0.255,0.25),
 		Vector2(0.157,0.36),Vector2(0.122,0.56)],IRON)
 	m.post(Vector3.UP*1.452,0.092,2.055,OAK)
@@ -217,7 +267,10 @@ func _build_lamp(parent: Node3D, pos: Vector3, with_light: bool) -> void:
 	m.mount(lamp)
 	var glass := Geo.emissive_mat(Color("ffae4a"),0.4)
 	b.lamp_mats.append(glass)
-	Geo.cyl(lamp,Vector3(0,2.681,0),0.177,0.437,Color.WHITE,Vector3.ZERO,6,glass,0.219)
+	var glass_node := Geo.cyl(lamp,Vector3(0,2.681,0),0.177,0.437,
+		Color.WHITE,Vector3.ZERO,6,glass,0.219)
+	glass_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glass_node.set_meta("no_shadow",true)
 	var center := Geo.VILLAGE_A if pos.x < 0 else Geo.VILLAGE_B
 	if absf(pos.x-center.x-5.2) < 0.01 and absf(pos.z-center.y) < 0.01:
 		Props.sign(lamp, Vector3(0.24,0,1.18), 0.0 if pos.x < 0 else PI)
@@ -247,6 +300,7 @@ func _build_market_stall(parent: Node3D,pos: Vector3,rot_y: float,
 		village_tag: String = "A") -> void:
 	var stall := _root(parent,pos,rot_y)
 	var m := Timber.new()
+	_ao(m,Vector3(0,0.018,0.05),Vector2(1.78,1.08))
 	var canopy: Color = [Color("d44d37"),Color("248682"),
 		Color("e79b2a")][b.rng.randi_range(0,2)]
 	for x: float in [-1.236,1.236]:
@@ -287,17 +341,24 @@ func _build_market_stall(parent: Node3D,pos: Vector3,rot_y: float,
 				hem.append(edge+Vector3(-0.224*cos(ang),-0.125-0.131*sin(ang),0))
 			hem.append(edge+Vector3.RIGHT*0.224)
 			m.cut(hem,Vector3.BACK*0.053,color)
-	# Talinya dilengkungkan oleh berat panji. Baki kosong tetap tampak.
-	for i in 5:
-		var a := Vector3((i-2)*0.448,1.932+0.041*(i-2)*(i-2),0.88)
-		m.cut([a+Vector3.LEFT*0.166,a+Vector3.DOWN*0.244,a+Vector3.RIGHT*0.166],
-			Vector3.BACK*0.042,Decor.COLORS[(i+1)%8])
-		m.beam(a-Vector3(0.248,0.039*(i-2),0),a+Vector3(0.248,0.039*(i-2),0),0.041,0.052,WALNUT)
-	for x: float in [-0.85,0,0.85]:
+	# Bekas gesekan lebar di meja dan kain terlipat rata. Keduanya
+	# tetap ada saat stok kosong, tanpa karung yang terlihat penuh.
+	m.board(Vector3(0,0.878,0.13),Vector3(2.62,0.018,0.92),
+		Color("c9a06b"),Basis.IDENTITY,0.06)
+	m.board(Vector3(1.02,0.902,0.72),Vector3(0.62,0.045,0.30),
+		Color("e8d7ae"),Basis(Vector3.UP,0.16),0.035)
+	m.board(Vector3(1.02,0.932,0.72),Vector3(0.52,0.035,0.24),
+		Color("7e2f2b"),Basis(Vector3.UP,0.16),0.03)
+	for tray_index in 3:
+		var x: float = [-0.85,0.0,0.85][tray_index]
 		m.board(Vector3(x,0.942,0.13),Vector3(0.8,0.15,1.009),WALNUT)
 		for i: float in [-1.0,1.0]:
 			m.board(Vector3(x+i*0.371,1.017,0.13),Vector3(0.055,0.185,1.03),HONEY)
 			m.board(Vector3(x,1.017,0.13+i*0.482),Vector3(0.741,0.185,0.076),OAK)
+		# Bekas cat di tepi depan baki tetap tinggal saat kosong.
+		var paint: Color = [Color("a4c739"),Color("eb5538"),
+			Color("ffb42e")][tray_index]
+		m.board(Vector3(x,1.035,0.657),Vector3(0.68,0.075,0.018),paint)
 	var hook := Vector3(1.307,1.926,0.867)
 	m.post(hook+Vector3.UP*0.368,0.025,0.487,WALNUT)
 	for j in 2:
@@ -305,39 +366,49 @@ func _build_market_stall(parent: Node3D,pos: Vector3,rot_y: float,
 	m.mount(stall)
 	var mat := Geo.emissive_mat(Color("ffa244"))
 	b.lamp_mats.append(mat)
-	Geo.cyl(stall,hook,0.122,0.266,Color.WHITE,Vector3.ZERO,8,mat)
-	Props.sack(stall,Vector3(1.492,0.036,-0.169),0.87)
+	var lamp_glass := Geo.cyl(stall,hook,0.122,0.266,
+		Color.WHITE,Vector3.ZERO,8,mat)
+	lamp_glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lamp_glass.set_meta("no_shadow",true)
 	var fruit := Decor.stall_fruit_node(3)
 	stall.add_child(fruit)
 	b.stalls.append({"node":fruit,"root":stall,"village":village_tag,"trays":3})
 	var collider := Geo.collider_box(parent,pos+Vector3.UP*1.1,Vector3(2.8,2.4,1.8),rot_y)
-	b._register_fadeable(stall,pos+Vector3.UP*1.4,Vector3(1.8,1.5,1.2),collider)
+	# Puncak panji kain sekitar 3,17. Pusat dan setengah tinggi
+	# digeser bersama supaya batas bawah fade tetap -0,1.
+	b._register_fadeable(stall,pos+Vector3.UP*1.56,Vector3(1.8,1.66,1.2),collider)
 
 
 func _add_smoke(parent: Node3D, pos: Vector3, scale_v: float, amount: int,
-		kind: String = "rumah", village_tag: String = "") -> void:
+		kind: String = "rumah", village_tag: String = "") -> CPUParticles3D:
 	var particles := CPUParticles3D.new()
 	particles.position = pos
 	particles.amount = amount
-	particles.lifetime = 2.85
-	particles.preprocess = 2.4
+	particles.lifetime = 3.45
+	particles.preprocess = 2.9
 	particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	particles.emission_sphere_radius = 0.07 * scale_v
-	particles.direction = Vector3(0.4,1,0.15)
-	particles.spread = 13.0
-	particles.initial_velocity_min = 0.88*scale_v
-	particles.initial_velocity_max = 1.52*scale_v
-	particles.gravity = Vector3(0.42,0.17,0.093)
-	particles.scale_amount_min = scale_v*0.82
-	particles.scale_amount_max = scale_v*1.35
+	particles.direction = Vector3(0.34,1,0.13)
+	particles.spread = 10.0
+	particles.initial_velocity_min = 0.78*scale_v
+	particles.initial_velocity_max = 1.28*scale_v
+	particles.gravity = Vector3(0.34,0.30,0.08)
+	particles.damping_min = 0.04
+	particles.damping_max = 0.10
+	# Kepulan lebih besar dan pekat supaya terbaca dari kamera dewa,
+	# tetap satu emitter yang sama per cerobong.
+	particles.scale_amount_min = scale_v*1.08
+	particles.scale_amount_max = scale_v*1.68
 	var growth := Curve.new()
-	growth.add_point(Vector2(0,0.19))
-	growth.add_point(Vector2(0.57,0.84))
+	growth.add_point(Vector2(0,0.30))
+	growth.add_point(Vector2(0.52,0.88))
 	growth.add_point(Vector2(1,1))
 	particles.scale_amount_curve = growth
 	var fade := Gradient.new()
-	fade.offsets = PackedFloat32Array([0,0.24,1])
-	fade.colors = PackedColorArray([Color(0.82,0.66,0.54,0.06),Color(1,0.92,0.8,0.38),Color(1,1,1,0)])
+	fade.offsets = PackedFloat32Array([0,0.22,0.72,1])
+	fade.colors = PackedColorArray([
+		Color(0.78,0.66,0.56,0.18),Color(0.98,0.90,0.80,0.54),
+		Color(1,0.96,0.90,0.30),Color(1,1,1,0)])
 	particles.color_ramp = fade
 	var puff := SphereMesh.new()
 	puff.radius = 0.48
@@ -347,8 +418,13 @@ func _add_smoke(parent: Node3D, pos: Vector3, scale_v: float, amount: int,
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.roughness = 1.0
 	puff.material = mat
 	particles.mesh = puff
 	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Asap rumah hanya dinyalakan sync_homes pada giliran pagi.
+	particles.emitting = kind != "rumah"
 	parent.add_child(particles)
-	b.smokes.append({"node":particles,"kind":kind,"village":village_tag})
+	b.smokes.append({"node":particles,"root":parent,"kind":kind,
+		"village":village_tag,"building_id":-1})
+	return particles

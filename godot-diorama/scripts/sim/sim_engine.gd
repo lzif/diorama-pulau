@@ -30,8 +30,15 @@ var apprentice: RefCounted
 var followers: RefCounted
 var resolver: RefCounted
 ## Hasil aksi terakhir terstruktur untuk HUD dan efek dunia:
-## ok, text, at (koordinat penerima atau lokasi), float_text.
+## ok, text, at (koordinat penerima atau lokasi), float_text
+## (perubahan tas pemain), target_float_text (perubahan di
+## sasaran beri/ambil, kosong untuk aksi lain).
 var last_result: Dictionary = {}
+## ID sementara sasaran Bantu selama animasi kerja koordinator.
+## Runtime saja, tidak masuk save, dan hanya dibaca _move_person
+## supaya langkahnya tertahan tanpa dianggap sibuk oleh jatah,
+## penyembuh, atau aturan lain. -1 berarti tidak ada tahanan.
+var _held_person_id: int = -1
 
 
 func _init(state_v: RefCounted) -> void:
@@ -47,13 +54,35 @@ func _init(state_v: RefCounted) -> void:
 	apprentice = SimApprentice.new(self)
 	followers = SimFollowers.new(self)
 	resolver = SimResolve.new(self)
-	# Save lama bisa membawa kombinasi sumur roboh pompa hidup.
-	# Normalkan saat mesin dibuat, hasil lama tidak ditagih balik.
+	# Save lama bisa membawa kombinasi sumur atau ladang roboh
+	# tapi pompa hidup. Normalkan saat mesin dibuat, hasil lama
+	# tidak ditagih balik.
 	for v in ["A", "B"]:
-		if bool(state.pump_by_village.get(v, false)):
-			var well = state.world.find_kind("sumur", v)
-			if well == null or well.condition <= 0.0:
-				state.pump_by_village[v] = false
+		if bool(state.pump_by_village.get(v, false)) \
+				and not state.world.irrigation_ready(v):
+			state.pump_by_village[v] = false
+
+
+## Tahan langkah satu warga selama animasi Bantu. Koordinator
+## memanggil ini saat kerja dimulai, menggantikan penulisan
+## busy_until_tick untuk Bantu. ID tidak sah melepas tahanan.
+func hold_person_for_help(person_id: int) -> void:
+	_held_person_id = person_id if person_id > 0 else -1
+
+
+## Lepas tahanan Bantu. Tanpa argumen melepas apa pun yang
+## tertahan, dengan ID hanya melepas kalau ID itu yang tertahan
+## supaya pembatalan lama tidak melepas tahanan kerja baru.
+## Koordinator wajib memanggil ini di jalur batal dan begitu
+## animasi selesai, sebelum pemeriksaan upah dan commit.
+func release_person_hold(person_id: int = -1) -> void:
+	if person_id < 0 or person_id == _held_person_id:
+		_held_person_id = -1
+
+
+## ID warga yang langkahnya sedang tertahan, -1 kalau tidak ada.
+func held_person_id() -> int:
+	return _held_person_id
 
 
 ## Satu tick = 1 menit game. Hari game 720 tick di kecepatan main
@@ -152,15 +181,20 @@ func _hourly_rules() -> void:
 			state.emit("workshop",
 				"Bengkel desa %s berhenti, batu bara habis." % v)
 	# Pompa menyala: bakar batu bara ekstra, ladang terairi.
+	# Bengkel di atas sudah memakai baranya lebih dulu. Irigasi
+	# butuh sumur dan ladang utuh, dan tambahan pangan hanya
+	# mengisi ruang ke 120 tanpa membuang surplus di atasnya.
+	# Mesin aktif tetap membakar bara di batas produksi.
 	for v in ["A", "B"]:
 		if bool(state.pump_by_village.get(v, false)):
-			var well = state.world.find_kind("sumur", v)
-			if well == null or well.condition <= 0.0:
+			if not state.world.irrigation_ready(v):
 				state.pump_by_village[v] = false
 				continue
 			if float(state.coal_by_village[v]) > 0.100001:
 				state.coal_by_village[v] = float(state.coal_by_village[v]) - 0.1
-				state.field_by_village[v] = clampf(float(state.field_by_village[v]) + 0.25, 0.0, 120.0)
+				var stock = float(state.field_by_village[v])
+				state.field_by_village[v] = stock \
+					+ clampf(120.0 - stock, 0.0, 0.25)
 			else:
 				state.pump_by_village[v] = false
 				state.emit("pump", "Pompa desa %s mati, batu bara habis." % v)
@@ -241,8 +275,13 @@ func _schedule_target(p) -> Vector2:
 		p.activity = "tidur"
 		var home = state.building_by_id(p.home_building_id)
 		# Tidur di dekat rumahnya sendiri, sisi berbeda per orang.
-		return home.pos + _person_offset(p, home.radius + 0.9) \
-			if home != null else center + _person_offset(p, 3.0)
+		# Alamat hilang, roboh, bukan rumah, atau beda desa jatuh
+		# ke tujuan cadangan di pusat, bukan tidur di puing.
+		if home != null and home.condition > 0.0 \
+				and home.kind in ["rumah", "rumah-pemain"] \
+				and home.village == p.village:
+			return home.pos + _person_offset(p, home.radius + 0.9)
+		return center + _person_offset(p, 3.0)
 	if hour < 7.0:
 		p.activity = "sarapan"
 		return center + Vector2(3.0, 1.0) + _person_offset(p, 1.2)
@@ -274,6 +313,10 @@ func _schedule_target(p) -> Vector2:
 
 
 func _move_person(p) -> void:
+	# Tahanan Bantu hanya menahan langkah di sini. Jatah dan
+	# aturan sibuk lain membaca busy_until_tick, bukan ID ini.
+	if p.person_id == _held_person_id:
+		return
 	if state.tick_count < p.busy_until_tick:
 		return
 	# Reaksi sifat dan ingatan: warga yang mengingat perbuatan buruk
@@ -407,6 +450,7 @@ func _snapshot(me, near) -> Dictionary:
 	return {"food": me.food, "wood": me.wood, "health": me.health,
 		"hunger": me.hunger, "fatigue": me.fatigue,
 		"near_health": near.health if near != null else -1.0,
+		"near_hunger": near.hunger if near != null else -1.0,
 		"near_food": near.food if near != null else -1,
 		"near_wood": near.wood if near != null else -1,
 		"near_name": near.display_name if near != null else "",
@@ -444,6 +488,26 @@ func _finish(resolved: Dictionary, me, ok: bool, msg: String,
 				- float(before["near_health"])))
 			if dn != 0:
 				parts.append("%s badan %+d" % [near.display_name, dn])
+	# Angka di atas sasaran beri/ambil membaca perubahan sasaran
+	# sendiri dari snapshot sebelum waktu maju, bukan tas pemain.
+	# Ambil tidak mengarang kenaikan lapar, kayu tidak mengubah
+	# lapar, dan lapar hanya tampil sebesar penurunan nyatanya.
+	var target_float_text = ""
+	if ok and near != null and action in ["beri-makanan",
+			"ambil-makanan", "beri-kayu", "ambil-kayu"]:
+		var item = "pangan" if action.ends_with("makanan") else "kayu"
+		var d_item = int(after["near_food"]) - int(before["near_food"]) \
+			if item == "pangan" \
+			else int(after["near_wood"]) - int(before["near_wood"])
+		if d_item != 0:
+			target_float_text = "%s %+d %s" % [
+				near.display_name, d_item, item]
+			if action == "beri-makanan":
+				var d_near_hunger = int(round(
+					float(after["near_hunger"])
+					- float(before["near_hunger"])))
+				if d_near_hunger != 0:
+					target_float_text += " · lapar %+d" % d_near_hunger
 	last_result = {"ok": ok, "text": msg, "action": action,
 		"reason": "" if ok else String(resolved["reason"]),
 		"cost": String(resolved["cost_text"]),
@@ -453,6 +517,7 @@ func _finish(resolved: Dictionary, me, ok: bool, msg: String,
 		"at": resolved["at"], "from": before["pos"],
 		"to": resolved["at"],
 		"float_text": " · ".join(parts),
+		"target_float_text": target_float_text,
 		"person_id": int(resolved["person_id"]),
 		"building_id": int(resolved["building_id"]),
 		"village": String(resolved["village"]),
@@ -477,6 +542,7 @@ func do_action(action: String, target_person_id: int = -1,
 			"cost_text": "", "cost_minutes": 0, "cost_resources": {},
 			"at": Vector2.ZERO, "from": Vector2.ZERO,
 			"to": Vector2.ZERO, "float_text": "",
+			"target_float_text": "",
 			"person_id": -1, "building_id": -1, "village": ""}
 		return ""
 	var resolved = resolver.resolve(action, target_person_id,

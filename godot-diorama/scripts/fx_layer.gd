@@ -4,6 +4,11 @@ extends Node3D
 
 const Timber = preload("res://scripts/timber.gd")
 const Geo = preload("res://scripts/geo.gd")
+const HandProps = preload("res://scripts/hand_props.gd")
+
+## Mesh transfer dibuat sekali lalu dipakai ulang: bungkusan
+## pangan, bilah kayu, dan dua bagian mangkuk jatah.
+static var _transfer_meshes := {}
 
 var world_data: RefCounted = null
 var _marker: Node3D
@@ -164,7 +169,11 @@ static func shard_transform(i: int, t: float) -> Transform3D:
 	return Transform3D(spin.scaled(Vector3.ONE*(1.0-t*t)),p)
 
 
-func spawn_float(pos: Vector2, text: String, color: Color) -> void:
+## Label melayang. Bila follow diisi, label mengikuti posisi
+## node itu selama masih valid, misalnya di atas warga yang
+## bergerak; node hilang mengakhiri labelnya.
+func spawn_float(pos: Vector2, text: String, color: Color,
+		follow: Node3D = null) -> void:
 	if text == "":
 		return
 	var label := Label3D.new()
@@ -177,7 +186,9 @@ func spawn_float(pos: Vector2, text: String, color: Color) -> void:
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.position = Vector3(pos.x, _ground_y(pos.x, pos.y) + 2.3, pos.y)
 	add_child(label)
-	_effects.append({"node": label, "t": 0.0, "life": 2.2, "kind": "float"})
+	_effects.append({"node": label, "t": 0.0, "life": 2.2,
+		"kind": "float", "follow": follow,
+		"follow_id": follow.get_instance_id() if follow != null else 0})
 
 
 ## Hujan singkat: garis air miring dan cincin genangan,
@@ -225,30 +236,90 @@ func spawn_lightning(pos: Vector2) -> void:
 	_effects.append({"node": node, "t": 0.0, "life": 1.6, "kind": "bolt"})
 
 
-## Satu bekal berpindah dari pemberi ke penerima. Jatah
-## memakai mangkuk kayu rendah, transfer biasa bola emas.
+## Barang berpindah dari pemberi ke penerima dalam 0,9 detik.
+## bowl=true mangkuk jatah, warnanya sama dengan mangkuk di
+## tangan. kind "pangan" bungkusan segitiga linen berikat,
+## kind "kayu" dua bilah berikat, kind kosong bola emas lama.
+## to_node dan from_node opsional: ujung lintasan mengikuti
+## node itu selama valid, node hilang mengakhiri efeknya.
 func spawn_transfer(from_pos: Vector2, to_pos: Vector2,
-		bowl: bool = false) -> void:
+		bowl: bool = false, kind: String = "",
+		to_node: Node3D = null, from_node: Node3D = null) -> void:
 	var node := Node3D.new()
 	add_child(node)
 	if bowl:
-		var turned := Timber.new()
-		turned.turn(Vector3.ZERO,[Vector2(0.139,-0.131),Vector2(0.249,-0.047),
-			Vector2(0.296,0.067)],Color("8f4530"),12)
-		turned.post(Vector3.UP*0.071,0.302,0.041,Color("f6b352"),12)
-		turned.mount(node)
-		var meal := Timber.new()
-		meal.turn(Vector3.ZERO,[Vector2(0.259,0.079),Vector2(0.198,0.162),
-			Vector2(0.084,0.197)],Color("ffe1a2"),9)
-		for i in 3:
-			meal.post(Vector3(0.115*cos(i*2),0.175,0.115*sin(i*2)),0.055,
-				0.061,Color("ec743b") if i == 0 else Color("769b3f"),6)
-		meal.mount(node)
+		_mount_cached(node, "bowl")
+		_mount_cached(node, "meal")
+	elif kind in ["pangan", "kayu"]:
+		_mount_cached(node, kind)
 	else:
+		kind = ""
 		Geo.sphere(node, Vector3.ZERO, 0.17, Color(0.95, 0.72, 0.32))
 	_effects.append({"node": node, "t": 0.0, "life": 0.9,
 		"kind": "transfer", "from": from_pos, "to": to_pos,
-		"bowl": bowl})
+		"bowl": bowl, "item": kind,
+		"to_node": to_node, "from_node": from_node,
+		"to_id": to_node.get_instance_id() if to_node != null else 0,
+		"from_id": from_node.get_instance_id()
+			if from_node != null else 0})
+
+
+static func _mount_cached(parent: Node3D, key: String) -> MeshInstance3D:
+	if not _transfer_meshes.has(key):
+		_transfer_meshes[key] = _build_transfer_mesh(key)
+	var item := MeshInstance3D.new()
+	item.mesh = _transfer_meshes[key]
+	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(item)
+	return item
+
+
+static func _build_transfer_mesh(key: String) -> ArrayMesh:
+	var m := Timber.new()
+	match key:
+		"bowl":
+			# Ukuran besar dari mangkuk hand_props, cat yang sama:
+			# luar biru kehijauan, bibir krem.
+			m.turn(Vector3.ZERO, [Vector2(0.139, -0.131),
+				Vector2(0.249, -0.047), Vector2(0.296, 0.067)],
+				HandProps.BOWL_OUTER, 12)
+			m.post(Vector3.UP * 0.071, 0.302, 0.041,
+				HandProps.BOWL_RIM, 12)
+		"meal":
+			m.turn(Vector3.ZERO, [Vector2(0.259, 0.079),
+				Vector2(0.198, 0.162), Vector2(0.084, 0.197)],
+				HandProps.BOWL_MEAL, 9)
+			for i in 3:
+				m.post(Vector3(0.115 * cos(i * 2), 0.175,
+					0.115 * sin(i * 2)), 0.055, 0.061,
+					Color("ec743b") if i == 0 else Color("769b3f"), 6)
+		"pangan":
+			# Bungkusan segitiga linen, simpul merah bata di
+			# puncak dan cap tiga bulir di muka, seperti karung.
+			m.cut([Vector3(-0.27, -0.20, 0), Vector3(0.27, -0.20, 0),
+				Vector3(0, 0.30, 0)], Vector3.BACK * 0.24,
+				Color("f2d099"))
+			m.beam(Vector3(0, 0.28, 0.012), Vector3(0, -0.18, 0.012),
+				0.045, 0.03, Color("d9b878"))
+			m.post(Vector3(0, 0.31, -0.12), 0.075, 0.11,
+				Color("ae5940"), 8)
+			for i in range(-1, 2):
+				m.board(Vector3(0.075 * i, -0.06 - absf(i) * 0.035, 0.0),
+					Vector3(0.05, 0.13, 0.03), Color("ab6036"),
+					Basis(Vector3.BACK, -i * 0.46), 0.02)
+		"kayu":
+			# Dua bilah kayu bertumpuk miring, diikat dua tali
+			# gelap. Siluet lebar rendah, beda jelas dari segitiga.
+			m.board(Vector3(-0.02, 0.095, -0.045),
+				Vector3(0.64, 0.13, 0.075), Color("b66a36"),
+				Basis(Vector3.BACK, 0.06), 0.02)
+			m.board(Vector3(0.02, -0.095, 0.045),
+				Vector3(0.64, 0.13, 0.075), Color("96522c"),
+				Basis(Vector3.BACK, -0.05), 0.02)
+			for x in [-0.19, 0.19]:
+				m.board(Vector3(x, 0, -0.085), Vector3(0.075, 0.36, 0.17),
+					Color("58312a"), Basis.IDENTITY, 0.015)
+	return m.mesh()
 
 
 ## Tahan transfer di pertengahan lintasan, khusus screenshot
@@ -274,6 +345,21 @@ func _process(delta: float) -> void:
 		if t >= 1.0:
 			node.queue_free()
 			continue
+		# Node yang diikuti hilang di tengah jalan: efek selesai
+		# di situ, tidak diganti tetangga dan tidak melompat.
+		var follow = fx.get("follow", null)
+		var to_node = fx.get("to_node", null)
+		var from_node = fx.get("from_node", null)
+		# Referensi node yang sudah bebas terbaca null, jadi ID
+		# yang membedakan tidak pernah diisi dari sudah hilang.
+		if (int(fx.get("follow_id", 0)) != 0
+				and not is_instance_valid(follow)) \
+				or (int(fx.get("to_id", 0)) != 0
+					and not is_instance_valid(to_node)) \
+				or (int(fx.get("from_id", 0)) != 0
+					and not is_instance_valid(from_node)):
+			node.queue_free()
+			continue
 		match String(fx["kind"]):
 			"chips":
 				_scatter((node as MultiMeshInstance3D).multimesh, t)
@@ -282,6 +368,10 @@ func _process(delta: float) -> void:
 				node.scale = Vector3(s, 1.0, s)
 				(node.get_child(0) as MeshInstance3D).transparency = t*t
 			"float":
+				if follow != null:
+					var gp = (follow as Node3D).global_position
+					node.position.x = gp.x
+					node.position.z = gp.z
 				node.position.y += delta * 0.75
 				(node as Label3D).modulate.a = 1.0 - t * t
 			"bolt":
@@ -294,9 +384,18 @@ func _process(delta: float) -> void:
 			"transfer":
 				var a: Vector2 = fx["from"]
 				var b: Vector2 = fx["to"]
+				if from_node != null:
+					var gp = (from_node as Node3D).global_position
+					a = Vector2(gp.x, gp.z)
+				if to_node != null:
+					var gp = (to_node as Node3D).global_position
+					b = Vector2(gp.x, gp.z)
 				var p = a.lerp(b, t)
 				node.position = Vector3(p.x,
 					_ground_y(p.x, p.y) + 1.15 + sin(t * PI) * 0.55, p.y)
+				if String(fx.get("item", "")) != "":
+					node.rotation.y = sin(t * PI) * 0.7
+					node.rotation.z = sin(t * PI) * 0.16
 		alive.append(fx)
 	_effects = alive
 	while _effects.size() > 14:

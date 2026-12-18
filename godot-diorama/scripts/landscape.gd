@@ -76,9 +76,9 @@ func _build_terrain() -> void:
 func _terrain_color(x: float, h: float, z: float) -> Color:
 	var wave := sin(x * 0.56 + z * 0.36) * cos(x * 0.3 - z * 0.58)
 	var meadow := 0.5 + 0.28 * wave + 0.22 * sin(x * 0.24 + cos(z * 0.32))
-	var turf := Color("578b5d").lerp(Color("97b85a"), meadow)
+	var turf := Color("4f9153").lerp(Color("aabd57"), meadow)
 	var slope := smoothstep(4.4, 6.5, h)
-	turf = turf.lerp(Color("457959"), 0.68 * slope)
+	turf = turf.lerp(Color("3f7d55"), 0.68 * slope)
 	var sand := Color("d19d70").lerp(Color("f4d595"), smoothstep(0.12, 0.71, h))
 	var beach := smoothstep(0.72, 1.19, h + wave * 0.21)
 	return sand.lerp(turf, beach)

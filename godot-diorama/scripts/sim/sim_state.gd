@@ -182,6 +182,26 @@ static func restore(saved: Dictionary, occupied: Array,
 			fresh_world.buildings.append(sb)
 	s.world.buildings = fresh_world.buildings
 	s.world.apply_height_deltas(saved.get("height_deltas", {}))
+	# Alamat v9 lama dicek sesudah pencocokan bangunan: warga
+	# hidup hanya boleh menunjuk rumah utuh sedesa. Alamat ke
+	# puing, bangunan lain, desa lain, atau ID hilang dicabut.
+	# Referensi historis tokoh mati dan pemain tidak disentuh.
+	for person in s.persons:
+		if not person.alive \
+				or person.person_id == s.player_person_id \
+				or person.home_building_id < 0:
+			continue
+		var home = s.building_by_id(person.home_building_id)
+		if home == null or home.condition <= 0.0 \
+				or home.kind not in ["rumah", "rumah-pemain"] \
+				or home.village != person.village:
+			person.home_building_id = -1
+	# Kombinasi lama pompa hidup dengan sumur atau ladang roboh
+	# dipadamkan saat load, tanpa penagihan balik.
+	for v in ["A", "B"]:
+		if bool(s.pump_by_village.get(v, false)) \
+				and not s.world.irrigation_ready(v):
+			s.pump_by_village[v] = false
 	return s
 
 

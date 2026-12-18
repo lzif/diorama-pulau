@@ -132,9 +132,24 @@ func help_plan(me, near, locked_place = null) -> Dictionary:
 		plan["wage_short"] = "upah 1 pangan"
 		plan["certain"] = true
 		plan["wage_text"] = "upah 1 pangan dari lumbung desa %s" % village
+	elif plan["field_after"] >= 22.0:
+		# Ambang pilih kasih 22 dan ambang upah di atas 25 beda.
+		# Hasil sudah mengangkat stok keluar kelas tipis, jadi
+		# teksnya tidak lagi bilang lumbung tipis.
+		plan["wage_text"] = "Tanpa upah · pangan untuk desa"
 	else:
 		plan["wage_text"] = "lumbung desa %s tipis, tanpa upah pangan" % village
 	return plan
+
+
+## Angka hasil produksi dengan koma desimal, tanpa nol ekor.
+static func _fmt_amount(value: float) -> String:
+	var text = "%.2f" % value
+	while text.ends_with("0"):
+		text = text.left(text.length() - 1)
+	if text.ends_with("."):
+		text = text.left(text.length() - 1)
+	return text.replace(".", ",")
 
 
 ## Upah bantu yang akan diterima, dari rencana yang sama
@@ -202,6 +217,9 @@ func _help_work(me, near, locked_place = null) -> String:
 		state.field_by_village[village] = float(state.field_by_village[village]) - 1.0
 		me.food += 1
 		return "Kamu bantu kerja, desa dapat pangan, kamu dapat makanan."
+	if float(plan["field_after"]) >= 22.0:
+		return "Kamu bantu kerja, desa dapat %s pangan. Tanpa upah · pangan untuk desa." \
+			% _fmt_amount(float(plan["production"]))
 	return "Kamu bantu kerja, desa dapat pangan. Lumbung tipis, tidak ada upah makanan."
 
 

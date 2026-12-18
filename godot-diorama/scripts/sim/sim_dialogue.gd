@@ -42,8 +42,10 @@ func accusation_for(listener, speaker_id: int) -> Dictionary:
 
 ## Satu kalimat jatah hari ini dari mulut yang terlibat.
 ## Sebelum 12.45 penjaga mengumumkan aturannya, sesudahnya
-## penerima, yang disalip, dan penjaga mengingat alasannya.
-## Nama yang sudah hilang membuat kalimatnya dilewati.
+## penerima, yang disalip, dan penjaga mengingat keputusannya
+## saat itu, bukan menghitung ulang dari stok sekarang.
+## Bicara tetap pendek, tidak menuduh pemain, tidak menambah
+## rumor. Nama yang sudah hilang membuat kalimatnya dilewati.
 func lunch_text(person) -> String:
 	if person == null or not person.alive:
 		return ""
@@ -60,21 +62,25 @@ func lunch_text(person) -> String:
 	if keeper == null:
 		return ""
 	if person.person_id == keeper.person_id:
-		if skipped != null:
-			return "Stok tinggal sedikit. Aku dahulukan orang rumah, %s masih antre." % skipped.display_name
-		if recipient == null:
-			return "Mangkuk pertama tadi sudah kubagikan."
 		if bool(rec.get("favor", false)):
-			return "Stok tinggal sedikit. Mangkuk pertama buat %s, orang rumah." % recipient.display_name
-		return "Mangkuk pertama tadi buat %s, dia paling lapar." % recipient.display_name
+			if recipient == null or skipped == null:
+				return ""
+			return "Tadi kudahulukan orang rumah. Waktu itu %s masih antre." \
+				% skipped.display_name
+		if recipient == null:
+			return ""
+		return "Mangkuk pertama tadi buat %s. Waktu itu dia paling lapar." \
+			% recipient.display_name
 	if recipient != null and person.person_id == recipient.person_id:
 		if bool(rec.get("favor", false)):
-			return "%s mendahulukanku, stok lagi tipis." % keeper.display_name
-		return "%s memanggilku duluan buat mangkuk pertama." % keeper.display_name
+			return "Tadi %s mendahulukanku. Stok waktu itu lagi tipis." \
+				% keeper.display_name
+		return "Tadi %s memanggilku duluan buat mangkuk pertama." \
+			% keeper.display_name
 	if skipped != null and person.person_id == skipped.person_id:
 		if recipient == null:
-			return "Aku masih antre waktu %s membagikan mangkuk pertama." % keeper.display_name
-		return "Aku masih antre waktu %s memanggil %s." % [
+			return ""
+		return "Tadi aku masih antre waktu %s memanggil %s." % [
 			keeper.display_name, recipient.display_name]
 	return ""
 

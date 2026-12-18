@@ -96,6 +96,7 @@ func _run() -> void:
 	_test_semantic_corruption()
 	_test_migrations()
 	_test_creature_dead_and_repath()
+	_test_old_home_and_pump_restore()
 	_test_resume_equivalence()
 	_test_catchup_equivalence()
 	_test_sim30()
@@ -156,6 +157,8 @@ func _test_app_path_resume() -> void:
 	check(walker2.target.distance_to(walker.target) < 0.01
 		and walker2.path.size() == 2 and walker2.activity == "kerja",
 		"target jalur aktivitas warga pulih")
+	check(walker2.home_building_id == -1,
+		"alamat rumah roboh dicabut sesudah load rute kerja utuh")
 	check(restored.world == world_data2,
 		"referensi dunia view dipertahankan")
 	check(absf(restored.world.height_at(0.0, 0.0) - height_before) < 0.05,
@@ -443,6 +446,50 @@ func _test_creature_dead_and_repath() -> void:
 		"warga sudah tiba tidak repath A star berulang")
 
 
+## Save v9 lama: alamat ke puing, desa lain, dan bangunan bukan
+## rumah dicabut saat restore, alamat sah tetap. Pompa hidup
+## dengan ladang roboh dipadamkan, pompa desa utuh tetap.
+func _test_old_home_and_pump_restore() -> void:
+	var state = SimState.create(occupied(), 8088)
+	var house_a = state.world.find_kind("rumah", "A")
+	var occupants: Array = []
+	for person in state.persons:
+		if person.home_building_id == house_a.building_id:
+			occupants.append(person)
+	house_a.condition = 0.0
+	var stray = state.persons[3]
+	stray.home_building_id = state.world.find_kind(
+		"rumah", "B").building_id
+	var well_home = state.persons[4]
+	well_home.home_building_id = state.world.find_kind(
+		"sumur", "A").building_id
+	var missing_home = state.persons[5]
+	missing_home.home_building_id = 987654
+	var valid_home = state.persons[6]
+	var valid_house_id = valid_home.home_building_id
+	state.world.find_kind("ladang", "A").condition = 0.0
+	state.pump_by_village["A"] = true
+	state.pump_by_village["B"] = true
+	var restored = SimState.restore(state.to_dict(0), occupied())
+	var restored_occupants_ok = occupants.size() == 2
+	for person in occupants:
+		var restored_person = restored.person_by_id(person.person_id)
+		restored_occupants_ok = restored_occupants_ok \
+			and restored_person.home_building_id == -1
+	check(restored_occupants_ok,
+		"restore alamat dua penghuni rumah roboh dicabut")
+	check(restored.person_by_id(stray.person_id).home_building_id == -1
+		and restored.person_by_id(well_home.person_id).home_building_id == -1
+		and restored.person_by_id(missing_home.person_id).home_building_id == -1,
+		"restore alamat desa lain bukan rumah dan hilang dicabut")
+	check(restored.person_by_id(valid_home.person_id).home_building_id
+			== valid_house_id,
+		"restore alamat rumah utuh sedesa tetap")
+	check(not bool(restored.pump_by_village["A"])
+		and bool(restored.pump_by_village["B"]),
+		"restore pompa hidup ladang roboh mati B tetap")
+
+
 ## Jalan terus lawan save lalu load di tengah dan sesaat sebelum
 ## pergantian hari: nol selisih keputusan.
 func _test_resume_equivalence() -> void:
@@ -547,10 +594,18 @@ func _test_sim30() -> void:
 		var ids: Dictionary = {}
 		var dup = false
 		var dead_links = 0
+		var bad_home_links = 0
 		for p in state.persons:
 			if ids.has(p.person_id):
 				dup = true
 			ids[p.person_id] = true
+			if p.alive and p.person_id != state.player_person_id \
+					and p.home_building_id > 0:
+				var home = state.building_by_id(p.home_building_id)
+				if home == null or home.condition <= 0.0 \
+						or home.kind not in ["rumah", "rumah-pemain"] \
+						or home.village != p.village:
+					bad_home_links += 1
 			if p.pos.distance_to(start_pos.get(p.person_id, p.pos)) > 1.0:
 				moved += 1
 			if p.hunger > 95.0:
@@ -571,5 +626,7 @@ func _test_sim30() -> void:
 			"Sim30 seed %d nol warga macet sehari penuh" % seed_v)
 		check(not dup and dead_links == 0,
 			"Sim30 seed %d nol ID ganda" % seed_v)
+		check(bad_home_links == 0,
+			"Sim30 seed %d alamat warga rumah utuh sedesa" % seed_v)
 		check(sizes[30] < 200000,
 			"ukuran save hari 30 di bawah 200000 byte seed %d" % seed_v)

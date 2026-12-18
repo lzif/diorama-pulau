@@ -84,7 +84,10 @@ static func garden(b, house: Node3D, village: Node3D, pos: Vector2,
 		m.turn(p,[Vector2(0.21,1.49),Vector2(0.04,1.67)],BLUE)
 		var mat := Geo.emissive_mat(Color("ffae58"))
 		b.lamp_mats.append(mat)
-		Geo.cyl(house,p+Vector3.UP*1.35,0.129,0.29,Color.WHITE,Vector3.ZERO,6,mat)
+		var lamp_glass := Geo.cyl(house,p+Vector3.UP*1.35,0.129,0.29,
+			Color.WHITE,Vector3.ZERO,6,mat)
+		lamp_glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lamp_glass.set_meta("no_shadow", true)
 	var left := pos - side*2.7
 	var y: float = (b._ground_y(left.x,left.y)-house_y)/scale_v
 	if idx%2:
@@ -130,7 +133,53 @@ static func _logs(m, p: Vector3) -> void:
 			m.post(at+Vector3.BACK*0.855,0.118,0.04,HONEY,7,FACING)
 
 
+## Panji kain tebal terlipat di atas nok, satu per baki terisi.
+## Bidang merah tua dan cap tiga bulir krem terbaca dari dua sisi,
+## ujung bawah bergerigi. Semua masuk mesh isi lapak yang dicache,
+## jadi tidak ada node atau draw call tambahan.
+static func _stall_pennant(m, center_x: float) -> void:
+	var cloth := Color("7e2f2b")
+	var cream := Color("ffe5b4")
+	# Gulungan lipatan di puncak nok, sedikit menonjol dari garis atap.
+	m.board(Vector3(center_x,3.075,0),Vector3(0.65,0.13,0.20),cloth,
+		Basis.IDENTITY,0.045)
+	m.board(Vector3(center_x,3.145,0),Vector3(0.65,0.035,0.12),cream,
+		Basis.IDENTITY,0.015)
+	for side: float in [-1.0,1.0]:
+		# Panel mengikuti lereng tenda. Titik bawah dibuat bergerigi
+		# supaya siluetnya tetap kain walau dilihat dari kamera dewa.
+		var top_y := 3.045
+		var top_z := side * 0.055
+		var panel := PackedVector3Array()
+		panel.append(Vector3(center_x - 0.325, top_y, top_z))
+		panel.append(Vector3(center_x + 0.325, top_y, top_z))
+		for i in range(6,-1,-1):
+			var fx := -0.325 + float(i) * 0.65 / 6.0
+			var tooth := 0.075 if i % 2 == 0 else 0.0
+			panel.append(Vector3(center_x + fx,
+				2.60 + tooth, side * (0.50 - tooth * 0.72)))
+		# Ekstrusi ke arah dalam tenda memberi ketebalan kain.
+		var inward := Vector3(0,0.055,-side * 0.075)
+		m.cut(panel, inward, cloth)
+		# Cap tiga bulir: batang krem miring dan tiga biji lonjong
+		# sebagai belah ketupat kecil di permukaan luar panel.
+		var normal := Vector3(0,0.72,side * 0.69).normalized()
+		var face := Vector3(center_x,2.84,side * 0.29) + normal * 0.012
+		var along := Vector3(0,-0.69,side * 0.72).normalized()
+		for i in 3:
+			var grain := face + Vector3.RIGHT * (float(i) - 1.0) * 0.145 \
+				+ along * (0.055 - absf(float(i) - 1.0) * 0.075)
+			var up := along * 0.105
+			var wide := Vector3.RIGHT * 0.052
+			m.cut([grain - up, grain + wide, grain + up, grain - wide],
+				-normal * 0.018, cream)
+		m.beam(face + along * 0.16, face - along * 0.17,
+			0.035,0.018,cream)
+
+
 ## Tiga mesh persediaan dipakai ulang. Baki tengah terisi lebih dulu.
+## Buah dibuat dua tinggi dengan celah, satu menonjol di atas tumpukan,
+## dan tiap baki terisi mendapat satu panji di atas nok.
 static func stall_fruit_mesh(trays: int) -> Mesh:
 	if trays <= 0:
 		return null
@@ -140,12 +189,23 @@ static func stall_fruit_mesh(trays: int) -> Mesh:
 		for t in count:
 			var x: float = [0.0,-0.85,0.85][t]
 			var color: Color = [Color("eb5538"),Color("a4c739"),Color("ffb42e")][t]
-			for i in 6:
-				var fruit := Vector3(x+float(i%2)*0.312-0.156,1.02,
-					0.32*(floorf(i/2.0)-1)+0.13)
-				m.turn(fruit,[Vector2(0.109,0), Vector2(0.162,0.123),
-					Vector2(0.132,0.234),Vector2(0.059,0.268)],color.lightened(0.06*(i%3)))
-				leaf(m,fruit+Vector3.UP*0.24,i*2.34+1,0.13,LEAVES[i%3])
+			# Tiga buah bawah bercelah dan satu buah atas. Pola lama
+			# enam buah kembar tertutup tenda dan terlihat selalu penuh.
+			var spots := [
+				Vector3(x - 0.19,1.02,-0.10),
+				Vector3(x + 0.20,1.02,0.02),
+				Vector3(x - 0.05,1.02,0.36),
+				Vector3(x + 0.03,1.245,0.12),
+			]
+			for i in spots.size():
+				var fruit: Vector3 = spots[i]
+				var lift := 0.035 * float(i % 3)
+				m.turn(fruit,[Vector2(0.112,0), Vector2(0.168,0.125),
+					Vector2(0.136,0.238),Vector2(0.061,0.272)],
+					color.lightened(lift))
+				if i == 1 or i == 3:
+					leaf(m,fruit+Vector3.UP*0.245,i*2.34+1,0.14,LEAVES[i%3])
+			_stall_pennant(m,x)
 		_stall_fruit_meshes.append(m.mesh())
 	return _stall_fruit_meshes[mini(trays,3)-1]
 

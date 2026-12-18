@@ -3,6 +3,7 @@ extends SceneTree
 const View = preload("res://scripts/dynamic_view.gd")
 const Fx = preload("res://scripts/fx_layer.gd")
 const Daylight = preload("res://scripts/daylight.gd")
+const HandProps = preload("res://scripts/hand_props.gd")
 var errors := 0
 var passes := 0
 
@@ -84,4 +85,80 @@ func _test_fx() -> void:
 		"serpihan instanced terpental")
 	fx._process(3.0)
 	_check(fx._effects.is_empty(), "efek satu kali dibersihkan")
+	fx.free()
+	_test_transfer_kinds()
+
+
+func _mesh_colors(mesh: Mesh) -> Array:
+	return mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+
+
+func _has_color(colors: Array, target: Color, tol: float) -> bool:
+	for c in colors:
+		if Vector3(c.r, c.g, c.b).distance_to(
+				Vector3(target.r, target.g, target.b)) < tol:
+			return true
+	return false
+
+
+## Pangan bungkusan segitiga, kayu bilah lebar rendah, mesh
+## dipakai ulang, mangkuk terbang sewarna mangkuk tangan.
+func _test_transfer_kinds() -> void:
+	var fx := Fx.new()
+	root.add_child(fx)
+	fx.spawn_transfer(Vector2.ZERO, Vector2(2, 0), false, "pangan")
+	var food_node = fx._effects[-1]["node"] as Node3D
+	var food_mesh: Mesh = (food_node.get_child(0) as MeshInstance3D).mesh
+	fx.spawn_transfer(Vector2.ZERO, Vector2(2, 0), false, "pangan")
+	var food_node2 = fx._effects[-1]["node"] as Node3D
+	fx.spawn_transfer(Vector2.ZERO, Vector2(2, 0), false, "kayu")
+	var wood_node = fx._effects[-1]["node"] as Node3D
+	var wood_mesh: Mesh = (wood_node.get_child(0) as MeshInstance3D).mesh
+	fx.spawn_transfer(Vector2.ZERO, Vector2(2, 0))
+	var ball_node = fx._effects[-1]["node"] as Node3D
+	var food_box := food_mesh.get_aabb()
+	var wood_box := wood_mesh.get_aabb()
+	_check(food_node.get_child_count() == 1
+		and fx._effects[0]["item"] == "pangan"
+		and food_box.size.y > wood_box.size.y * 1.4
+		and wood_box.size.x > food_box.size.x,
+		"bungkusan segitiga pangan beda siluet bilah kayu")
+	_check((food_node2.get_child(0) as MeshInstance3D).mesh == food_mesh
+		and wood_mesh != food_mesh
+		and ball_node.get_child_count() == 1,
+		"mesh pangan dan kayu dibuat sekali dipakai ulang")
+	fx.spawn_transfer(Vector2.ZERO, Vector2(2, 0), true)
+	var bowl_node = fx._effects[-1]["node"] as Node3D
+	var bowl_colors := _mesh_colors(
+		(bowl_node.get_child(0) as MeshInstance3D).mesh)
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var hand_bowl := HandProps.bowl(holder)
+	var hand_colors := _mesh_colors(
+		(hand_bowl as MeshInstance3D).mesh)
+	_check(bowl_node.get_child_count() == 2
+		and _has_color(bowl_colors, HandProps.BOWL_OUTER, 0.05)
+		and _has_color(bowl_colors, HandProps.BOWL_RIM, 0.05)
+		and _has_color(hand_colors, HandProps.BOWL_OUTER, 0.2)
+		and _has_color(hand_colors, HandProps.BOWL_RIM, 0.2),
+		"mangkuk terbang sewarna mangkuk di tangan")
+	holder.free()
+	fx._process(3.0)
+	_check(fx._effects.is_empty(), "transfer jenis barang dibersihkan")
+	# Ujung lintasan mengikuti node penerima yang bergerak,
+	# dan efek berakhir bila node itu hilang.
+	var target := Node3D.new()
+	target.position = Vector3(2, 0, 0)
+	root.add_child(target)
+	fx.spawn_transfer(Vector2.ZERO, Vector2(2, 0), false, "pangan",
+		target)
+	target.position = Vector3(6, 0, 0)
+	fx._process(0.45)
+	var moving = fx._effects[-1]["node"] as Node3D
+	_check(moving.position.x > 2.5,
+		"ujung transfer mengikuti penerima bergerak")
+	target.free()
+	fx._process(0.1)
+	_check(fx._effects.is_empty(),
+		"penerima hilang efek transfer berakhir")
 	fx.free()

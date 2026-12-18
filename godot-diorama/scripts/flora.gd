@@ -4,8 +4,8 @@ extends RefCounted
 
 const Paint = preload("res://scripts/island_mesh.gd")
 const BARK := Color("744637")
-const PINE := Color("317561")
-const LEAF := Color("729b46")
+const PINE := Color("2f7a5c")
+const LEAF := Color("6fa344")
 const FRUIT := Color("ee793b")
 const GOLD := Color("f6bd55")
 

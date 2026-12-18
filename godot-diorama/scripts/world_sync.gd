@@ -5,15 +5,16 @@ extends RefCounted
 
 const DynamicView = preload("res://scripts/dynamic_view.gd")
 const Decor = preload("res://scripts/world_decor.gd")
+const SimEconomy = preload("res://scripts/sim/sim_economy.gd")
 
 
-## Kelas isi lapak dari stok: kosong, tipis satu baki, cukup
-## dua baki, melimpah tiga baki. Ambang tipis 22 sama dengan
-## pilih kasih jatah dan ketegangan.
+## Kelas isi lapak dari stok mentah: kosong, tipis satu baki,
+## cukup dua baki, melimpah tiga baki. Ambang 1, 22, dan 70.
+## Ambang tipis memakai konstanta yang sama dengan pilih kasih.
 static func stock_trays(stock: float) -> int:
 	if stock <= 1.0:
 		return 0
-	if stock < 22.0:
+	if stock < SimEconomy.THIN_STOCK:
 		return 1
 	if stock <= 70.0:
 		return 2
@@ -32,7 +33,8 @@ static func sync_stalls(world: Dictionary, sim: RefCounted) -> void:
 		var node = entry["node"] as MeshInstance3D
 		if node != null and is_instance_valid(node):
 			node.mesh = Decor.stall_fruit_mesh(want)
-			node.visible = want > 0
+			var root = entry.get("root") as Node3D
+			node.visible = want > 0 and (root == null or root.visible)
 
 
 static func sync_machines(world: Dictionary, sim: RefCounted,
@@ -44,6 +46,9 @@ static func sync_machines(world: Dictionary, sim: RefCounted,
 		if active:
 			(entry["node"] as Node3D).rotation.z += delta * 0.85
 	for entry in world.get("smokes", []):
+		# Asap rumah milik sync_homes. Di sini hanya bengkel dan pompa.
+		if entry["kind"] == "rumah":
+			continue
 		var emitting := true
 		if entry["kind"] == "bengkel":
 			emitting = bool(sim.workshop_by_village.get(
@@ -54,8 +59,135 @@ static func sync_machines(world: Dictionary, sim: RefCounted,
 				entry["village"], false)) \
 				and well != null and well.condition > 0.0
 		var node = entry["node"] as CPUParticles3D
-		if node.emitting != emitting:
+		if node != null and is_instance_valid(node) \
+				and node.emitting != emitting:
 			node.emitting = emitting
+	# Riak air mengikuti sakelar pompa desa yang sama. Uniform
+	# hanya ditulis saat status berubah, bukan tiap frame.
+	for entry in world.get("wells", []):
+		var well = sim.world.find_kind("sumur", entry["village"])
+		var active: bool = bool(sim.pump_by_village.get(entry["village"], false)) \
+			and well != null and well.condition > 0.0
+		if bool(entry.get("pump_on", false)) == active \
+				and entry.has("pump_on"):
+			continue
+		entry["pump_on"] = active
+		var shimmer = entry.get("shimmer") as ShaderMaterial
+		if shimmer != null:
+			shimmer.set_shader_parameter("pump_on", 1.0 if active else 0.0)
+
+
+## Jendela dan asap pagi rumah statis. Koordinator memanggil ini
+## sekali sesudah tick yang berubah, sesudah load, dan sesudah
+## mutasi bangunan. Daylight mengalikan faktor per material ini
+## dengan terang jendela preset waktu tiap frame.
+##
+## Rumah berpenghuni menghangat pada jam tidur hanya bila sedikitnya
+## satu penghuni hidup sudah dekat rumahnya. Rumah kosong tetap
+## redup, rumah roboh mati. Asap pagi pukul 05.30 sampai 08.00
+## bergiliran di antara rumah berpenghuni yang punya cerobong,
+## dan gilirannya mencakup pukul 07.00.
+static func sync_homes(world: Dictionary, sim: RefCounted) -> void:
+	var homes: Array = world.get("homes", [])
+	if homes.is_empty():
+		return
+	var buildings := {}
+	for building in sim.world.buildings:
+		buildings[int(building.building_id)] = building
+	var residents := {}
+	for person in sim.persons:
+		if not person.alive:
+			continue
+		if int(person.person_id) == int(sim.player_person_id):
+			continue
+		var home_id := int(person.home_building_id)
+		if home_id <= 0:
+			continue
+		if not residents.has(home_id):
+			residents[home_id] = []
+		residents[home_id].append(person)
+	var minute := float(sim.minute_of_day)
+	var sleep_time := minute >= 1290.0 or minute < 330.0
+	var morning := minute >= 330.0 and minute < 480.0
+	# Urutan giliran asap menurut ID rumah berpenghuni bercerobong.
+	var chimney_homes: Array = []
+	for home in homes:
+		var bid := int(home["building_id"])
+		var building = buildings.get(bid)
+		if building != null and building.condition > 0.0 \
+				and residents.has(bid) and home.get("smoke") != null:
+			chimney_homes.append(home)
+	chimney_homes.sort_custom(func(a, b):
+		return int(a["building_id"]) < int(b["building_id"]))
+	var smoke_rank := {}
+	for i in chimney_homes.size():
+		smoke_rank[int(chimney_homes[i]["building_id"])] = i
+	for home in homes:
+		var bid := int(home["building_id"])
+		var building = buildings.get(bid)
+		var standing: bool = building != null and building.condition > 0.0
+		var people: Array = residents.get(bid, [])
+		var occupied: bool = standing and not people.is_empty()
+		var warm := false
+		if occupied and sleep_time:
+			var home_pos: Vector2 = building.pos
+			var near := float(building.radius) + 3.3
+			for person in people:
+				if person.pos.distance_to(home_pos) <= near:
+					warm = true
+					break
+		home["occupied"] = occupied
+		home["warm"] = warm
+		var factor := 0.0
+		if warm:
+			factor = 1.0
+		elif occupied:
+			factor = 0.10
+		elif standing:
+			factor = 0.035
+		home["window_factor"] = factor
+		var mat = home.get("window_mat") as StandardMaterial3D
+		if mat != null:
+			mat.set_meta("home_factor", factor)
+		var smoke = home.get("smoke") as CPUParticles3D
+		if smoke != null and is_instance_valid(smoke):
+			var emitting := false
+			if occupied and morning and smoke_rank.has(bid):
+				# Giliran membagi jendela 05.30 sampai 08.00 menurut
+				# urutan ID. Durasi tumpang tindih ringan, jadi selalu
+				# ada cerobong berpenghuni yang mengepul pukul 07.00
+				# tanpa semua rumah menyala bersamaan.
+				var slot := 150.0 / float(maxi(chimney_homes.size(), 1))
+				var duration := clampf(slot * 2.2, 24.0, 150.0)
+				var start := float(smoke_rank[bid]) * slot
+				var rel := fmod(minute - 330.0 - start + 150.0, 150.0)
+				emitting = rel < duration
+			if smoke.emitting != emitting:
+				smoke.emitting = emitting
+			home["smoke_on"] = emitting
+
+
+## Hapus node NPC yang record-nya sudah dibersihkan dari sim.
+## Koordinator memanggil sesudah sinkron identitas dan tick bila
+## hari atau identitas berubah, termasuk sesudah aksi panjang
+## dan debug. Mayat yang masih ada di sim tetap dipertahankan.
+## Mengembalikan ID yang dibuang supaya koordinator bisa memutus
+## referensi efek dan lock lama untuk ID tersebut.
+static func prune_npcs(sim: RefCounted,
+		npc_nodes: Dictionary) -> PackedInt32Array:
+	var alive_ids := {}
+	for person in sim.persons:
+		alive_ids[int(person.person_id)] = true
+	var removed := PackedInt32Array()
+	for person_id in npc_nodes.keys():
+		if alive_ids.has(int(person_id)):
+			continue
+		var node = npc_nodes[person_id]
+		npc_nodes.erase(person_id)
+		removed.append(int(person_id))
+		if node != null and is_instance_valid(node) and node is Node:
+			(node as Node).queue_free()
+	return removed
 
 
 ## Mayat wajah lama jadi satu node warga mati, ciri badan

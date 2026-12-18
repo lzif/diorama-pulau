@@ -1257,5 +1257,262 @@ func _init() -> void:
 			== (jp_family.person_id if ruined else jp_hungry.person_id),
 			"pompa %s mengubah penerima jatah" % ("roboh" if ruined else "hidup"))
 
+	# 0.8.0 P0.2: irigasi butuh sumur dan ladang utuh.
+	var irr = SimState.create(occupied(), 8081)
+	var irr_engine = SimEngine.new(irr)
+	var irr_me = irr.player()
+	var irr_well = irr.world.find_kind("sumur", "A")
+	var irr_field = irr.world.find_kind("ladang", "A")
+	check(irr.world.irrigation_ready("A")
+		and irr.world.irrigation_ready("B"),
+		"irigasi A dan B siap saat sumur ladang utuh")
+	irr_me.pos = irr_well.pos + Vector2(irr_well.radius + 1.0, 0)
+	var on_prev = irr_engine.resolver.resolve("pompa", -1,
+		irr_well.building_id, Vector2(0, 1), true)
+	check(String(on_prev["desc_short"]) == "A · pakai 0,1 bara\n≤0,25 pangan/jam"
+		and String(on_prev["label"]).begins_with("Nyalakan")
+		and int(on_prev["person_id"]) == -1
+		and int(on_prev["building_id"]) == irr_well.building_id
+		and String(on_prev["village"]) == "A",
+		"preview pompa desc_short dua baris sasaran sumur persis")
+	var pump_msg = irr_engine.do_action("pompa", -1,
+		irr_well.building_id)
+	check(bool(irr.pump_by_village["A"])
+		and pump_msg.contains("diperiksa tiap pergantian jam, sesudah bengkel")
+		and irr_engine._cooldown_remaining("pompa", "A") == 25,
+		"pompa nyala menyebut pemeriksaan jam sesudah bengkel")
+	var off_prev = irr_engine.resolver.resolve("pompa", -1,
+		irr_well.building_id, Vector2(0, 1), true)
+	check(String(off_prev["desc_short"]) == "A · air berhenti\nhemat 0,1 bara/jam"
+		and String(off_prev["label"]).begins_with("Matikan")
+		and not bool(off_prev["ok"]),
+		"preview matikan pompa desc_short air berhenti redup cooldown")
+	irr.tick_count += 30
+	pump_msg = irr_engine.do_action("pompa", -1, irr_well.building_id)
+	check(not bool(irr.pump_by_village["A"])
+		and pump_msg.contains("Air berhenti")
+		and pump_msg.contains("hemat 0,1"),
+		"pompa mati menyebut air berhenti dan hemat bara")
+	# Ladang roboh: peringatan di depan, pompa mati, nyalakan
+	# ditolak nol cooldown nol waktu, desa B tidak disentuh.
+	irr.pump_by_village["A"] = true
+	irr.pump_by_village["B"] = true
+	irr.action_cooldowns.clear()
+	irr_me.pos = irr_field.pos + Vector2(irr_field.radius + 1.0, 0)
+	var field_destroy_prev = irr_engine.resolver.resolve(
+		"hancurkan", -1, irr_field.building_id, Vector2(0, 1), true)
+	check(String(field_destroy_prev["desc"]).contains(
+			"Pompa ikut mati. Irigasi A putus permanen."),
+		"preview hancurkan ladang memperingatkan pompa dan irigasi")
+	irr_engine.do_action("hancurkan", -1, irr_field.building_id)
+	check(irr_field.condition <= 0.0
+		and not bool(irr.pump_by_village["A"])
+		and bool(irr.pump_by_village["B"])
+		and not irr.world.irrigation_ready("A")
+		and irr.world.irrigation_ready("B"),
+		"ladang A roboh pompa A mati B tetap jalan")
+	irr_me.pos = irr_well.pos + Vector2(irr_well.radius + 1.0, 0)
+	var tick_before_pump = irr.tick_count
+	var blocked_prev = irr_engine.resolver.resolve("pompa", -1,
+		irr_well.building_id, Vector2(0, 1), true)
+	pump_msg = irr_engine.do_action("pompa", -1, irr_well.building_id)
+	check(not bool(blocked_prev["ok"])
+		and String(blocked_prev["reason"]).contains("ladang desa A sudah roboh")
+		and pump_msg.contains("Irigasi A putus permanen")
+		and irr.tick_count == tick_before_pump
+		and irr_engine._cooldown_remaining("pompa", "A") == 0
+		and not bool(irr.pump_by_village["A"]),
+		"nyalakan pompa ladang roboh ditolak nol biaya nol cooldown")
+	# Peringatan tetap ada saat pompa sudah padam.
+	var well_destroy_prev = irr_engine.resolver.resolve(
+		"hancurkan", -1, irr_well.building_id, Vector2(0, 1), true)
+	check(String(well_destroy_prev["desc"]).contains(
+			"Pompa tidak bisa dinyalakan lagi. Irigasi A putus permanen."),
+		"preview hancurkan sumur pompa padam tetap sebut permanen")
+	# Load lama pompa hidup ladang roboh dipadamkan mesin baru.
+	irr.pump_by_village["A"] = true
+	var irr_engine2 = SimEngine.new(irr)
+	check(not bool(irr.pump_by_village["A"])
+		and bool(irr.pump_by_village["B"]),
+		"load lama pompa hidup ladang roboh dipadamkan")
+	# Surplus di atas 120 tidak dibuang pompa, bara tetap bakar.
+	var surplus = SimState.create(occupied(), 8082)
+	var surplus_engine = SimEngine.new(surplus)
+	surplus.minute_of_day = 659.0
+	surplus.coal_by_village["A"] = 5.0
+	surplus.pump_by_village["A"] = true
+	surplus.field_by_village["A"] = 129.0
+	surplus_engine.tick()
+	check(float(surplus.field_by_village["A"]) == 129.0
+		and absf(float(surplus.coal_by_village["A"]) - 4.55) < 0.001
+		and bool(surplus.pump_by_village["A"]),
+		"pompa stok 129 tetap 129 bara tetap terbakar")
+	# Pompa hidup ladang roboh per jam mati tanpa bakar bara pompa.
+	var ruined_field = SimState.create(occupied(), 8083)
+	var ruined_engine = SimEngine.new(ruined_field)
+	ruined_field.world.find_kind("ladang", "A").condition = 0.0
+	ruined_field.pump_by_village["A"] = true
+	ruined_field.minute_of_day = 659.0
+	ruined_field.coal_by_village["A"] = 5.0
+	ruined_field.field_by_village["A"] = 21.9
+	ruined_engine.tick()
+	check(not bool(ruined_field.pump_by_village["A"])
+		and absf(float(ruined_field.coal_by_village["A"]) - 4.65) < 0.001
+		and absf(float(ruined_field.field_by_village["A"]) - 21.9) < 0.001,
+		"pompa ladang rusak mati tanpa bakar dan air")
+
+	# 0.8.0 P0.4: target_float_text membaca sasaran, bukan pemain.
+	var give_state = SimState.create(occupied(), 8084)
+	var give_engine = SimEngine.new(give_state)
+	var give_me = give_state.player()
+	var give_near = give_state.persons[1]
+	give_me.pos = Geo.VILLAGE_A
+	give_near.pos = give_me.pos + Vector2(1.0, 0)
+	give_me.food = 2
+	give_me.wood = 2
+	give_near.food = 0
+	give_near.wood = 0
+	give_near.hunger = 68.0
+	give_engine.do_action("beri-makanan", give_near.person_id)
+	check(String(give_engine.last_result["target_float_text"])
+			== "%s +1 pangan · lapar -18" % give_near.display_name
+		and String(give_engine.last_result["float_text"]) == "-1 pangan"
+		and give_engine._cooldown_remaining(
+			"beri-makanan", str(give_near.person_id)) == 57,
+		"beri pangan angka sasaran plus lapar pemain minus")
+	give_me.pos = give_near.pos + Vector2(1.0, 0)
+	give_engine.do_action("ambil-makanan", give_near.person_id)
+	check(String(give_engine.last_result["target_float_text"])
+			== "%s -1 pangan" % give_near.display_name
+		and String(give_engine.last_result["float_text"]) == "+1 pangan",
+		"ambil pangan angka sasaran minus tanpa lapar palsu")
+	give_me.pos = give_near.pos + Vector2(1.0, 0)
+	give_engine.do_action("beri-kayu", give_near.person_id)
+	check(String(give_engine.last_result["target_float_text"])
+			== "%s +1 kayu" % give_near.display_name,
+		"beri kayu angka sasaran tanpa lapar")
+	give_me.pos = give_near.pos + Vector2(1.0, 0)
+	give_engine.do_action("ambil-kayu", give_near.person_id)
+	check(String(give_engine.last_result["target_float_text"])
+			== "%s -1 kayu" % give_near.display_name,
+		"ambil kayu angka sasaran minus")
+	give_state.action_cooldowns.clear()
+	give_me.pos = give_near.pos + Vector2(1.0, 0)
+	give_near.hunger = 6.0
+	give_engine.do_action("beri-makanan", give_near.person_id)
+	check(String(give_engine.last_result["target_float_text"])
+			== "%s +1 pangan · lapar -6" % give_near.display_name,
+		"beri pangan lapar enam hanya turun enam")
+
+	# 0.8.0 P0.5: roboh rumah cabut semua alamat.
+	var home_state = SimState.create(occupied(), 8085)
+	var home_engine = SimEngine.new(home_state)
+	var home_me = home_state.player()
+	var doomed_house = home_state.world.find_kind("rumah", "A")
+	var home_occupants: Array = []
+	for person in home_state.persons:
+		if person.home_building_id == doomed_house.building_id:
+			home_occupants.append(person)
+	check(home_occupants.size() == 2, "fixture rumah dihuni dua orang")
+	if home_occupants.size() == 2:
+		var home_sleeper = home_occupants[0]
+		var home_worker = home_occupants[1]
+		home_sleeper.activity = "tidur"
+		home_sleeper.target = doomed_house.pos
+		var sleep_path: Array[Vector2] = [doomed_house.pos]
+		home_sleeper.path = sleep_path
+		home_worker.activity = "kerja"
+		home_worker.target = Geo.VILLAGE_A + Vector2(9.0, 9.0)
+		var work_path: Array[Vector2] = [
+			home_worker.pos + Vector2(1.0, 0), home_worker.target]
+		home_worker.path = work_path
+		home_me.pos = doomed_house.pos \
+			+ Vector2(doomed_house.radius + 1.0, 0)
+		home_engine.sandbox._destroy_structure(home_me, doomed_house)
+		check(home_sleeper.home_building_id == -1
+			and home_worker.home_building_id == -1
+			and home_sleeper.path.is_empty()
+			and home_sleeper.target == home_sleeper.pos
+			and home_worker.path.size() == 2
+			and home_worker.target == Geo.VILLAGE_A + Vector2(9.0, 9.0),
+			"rumah roboh dua alamat cabut rute tidur kosong kerja utuh")
+		home_state.minute_of_day = 22.0 * 60.0
+		var home_fallback = home_engine._schedule_target(home_sleeper)
+		check(home_sleeper.activity == "tidur"
+			and home_fallback.distance_to(Geo.VILLAGE_A) < 6.0
+			and home_fallback.distance_to(doomed_house.pos) > 3.0,
+			"tidur tanpa rumah tujuan cadangan pusat bukan puing")
+	# Alamat ke rumah desa lain juga jatuh ke pusat.
+	var home_stray = home_state.persons[3]
+	home_stray.home_building_id = home_state.world.find_kind(
+		"rumah", "B").building_id
+	home_state.minute_of_day = 22.0 * 60.0
+	var home_stray_target = home_engine._schedule_target(home_stray)
+	check(home_stray_target.distance_to(Geo.VILLAGE_A) < 6.0,
+		"alamat rumah desa lain tujuan tidur cadangan pusat")
+
+	# 0.8.0 G1: ID sementara Bantu hanya menahan langkah.
+	var hold_state = SimState.create(occupied(), 8086)
+	var hold_engine = SimEngine.new(hold_state)
+	var hold_person = hold_state.persons[1]
+	hold_state.minute_of_day = 600.0
+	hold_state.player().pos = Vector2(0, -45)
+	hold_person.pos = Geo.VILLAGE_A
+	hold_person.target = Geo.VILLAGE_A + Vector2(9.0, 0)
+	var hold_path: Array[Vector2] = [hold_person.target]
+	hold_person.path = hold_path
+	hold_person.busy_until_tick = 0
+	hold_engine.hold_person_for_help(hold_person.person_id)
+	for i in 5:
+		hold_engine._move_person(hold_person)
+	check(hold_person.pos == Geo.VILLAGE_A
+		and hold_person.busy_until_tick == 0
+		and hold_engine.held_person_id() == hold_person.person_id,
+		"tahanan Bantu langkah berhenti busy_until tidak ditulis")
+	hold_engine.release_person_hold(hold_person.person_id + 999)
+	check(hold_engine.held_person_id() == hold_person.person_id,
+		"lepas ID lain tidak melepas tahanan Bantu")
+	hold_engine.release_person_hold(hold_person.person_id)
+	hold_engine._move_person(hold_person)
+	check(hold_engine.held_person_id() == -1
+		and hold_person.pos != Geo.VILLAGE_A,
+		"tahanan Bantu lepas warga jalan lagi")
+	# Penjaga tertahan animasi Bantu tetap membagi jatah 12.45.
+	var lunch_hold = SimState.create(occupied(), 8087)
+	var lunch_engine = SimEngine.new(lunch_hold)
+	for person in lunch_hold.persons:
+		person.food = 5
+		person.hunger = 10.0
+		person.busy_until_tick = lunch_hold.tick_count + 100000
+	var hold_keeper = null
+	var hold_family = null
+	var hold_hungry = null
+	for person in lunch_hold.persons:
+		if person.display_name == "Danu":
+			hold_keeper = person
+		elif person.display_name == "Ratri":
+			hold_family = person
+		elif person.display_name == "Bimo":
+			hold_hungry = person
+	for person in [hold_keeper, hold_family, hold_hungry]:
+		person.busy_until_tick = 0
+		person.food = 0
+	hold_keeper.pos = Geo.VILLAGE_A
+	hold_family.pos = Geo.VILLAGE_A + Vector2(1.5, 0)
+	hold_hungry.pos = Geo.VILLAGE_A + Vector2(-1.5, 0)
+	hold_family.hunger = 56.0
+	hold_hungry.hunger = 68.0
+	lunch_hold.field_by_village["A"] = 30.0
+	lunch_hold.minute_of_day = 764.0
+	lunch_engine.hold_person_for_help(hold_keeper.person_id)
+	lunch_engine.tick()
+	check(int(lunch_hold.lunch_by_village["A"]["keeper_id"])
+			== hold_keeper.person_id
+		and int(lunch_hold.lunch_by_village["A"]["recipient_id"])
+			== hold_hungry.person_id
+		and hold_keeper.busy_until_tick == 0,
+		"penjaga tertahan Bantu tetap membagi jatah")
+	lunch_engine.release_person_hold()
+
 	print("RESULT: %d PASS, %d FAIL" % [passes, failures])
 	quit(1 if failures > 0 else 0)

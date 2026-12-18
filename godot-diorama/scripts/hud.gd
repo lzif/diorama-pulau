@@ -502,6 +502,17 @@ func _sheet_actions() -> Array:
 		if not seen.has(String(a)):
 			seen[String(a)] = true
 			actions.append(String(a))
+	# Pompa muncul sebagai sel ke-12 Dunia konteks warga hanya
+	# saat preview resolver benar-benar menemukan sumur dekat.
+	# Kategori dasar Dunia warga tetap 11, Bangun tetap 10, dan
+	# Lainnya tidak kehilangan slot. Sel tetap tampil redup
+	# saat cooldown atau ladang roboh selama sumurnya ada.
+	if _sheet_open == "Dunia" and _context_kind == "warga" \
+			and not seen.has("pompa"):
+		var pump_prev: Dictionary = _previews.get("pompa", {})
+		if int(pump_prev.get("building_id", -1)) > 0:
+			seen["pompa"] = true
+			actions.append("pompa")
 	# Cap 12 sel supaya grid selalu muat satu layar landscape.
 	# Urutan khusus di depan, konteks mengisi sisanya. Kata kerja
 	# yang terpangkas saat acara khusus tetap ada di kategori.
@@ -514,8 +525,9 @@ func _sheet_signature_now() -> String:
 		str(_festival_active), str(_healer_near)]
 	for a in _sheet_actions():
 		var prev: Dictionary = _previews.get(a, {})
-		parts.append("%s|%s|%s|%s|%s|%d|%d|%s" % [a,
+		parts.append("%s|%s|%s|%s|%s|%s|%d|%d|%s" % [a,
 			String(prev.get("label", "")), String(prev.get("desc", "")),
+			String(prev.get("desc_short", "")),
 			String(prev.get("cost", "")), str(prev.get("ok", true)) + String(prev.get("reason", "")),
 			int(prev.get("person_id", -1)),
 			int(prev.get("building_id", -1)),
@@ -565,9 +577,15 @@ func _verb_row(action: String) -> Button:
 	var title = ActionGrid.short_label(action,
 		String(prev.get("label", "")), String(info[0]))
 	var desc = String(prev.get("desc", info[1]))
+	var desc_short = String(prev.get("desc_short", ""))
 	var reason = String(prev.get("reason", ""))
 	var ok = bool(prev.get("ok", true))
-	if not ok and reason != "":
+	if desc_short != "":
+		# Deskripsi pendek dua baris dari resolver menang di sel,
+		# termasuk saat redup. Alasan lengkap tetap muncul di
+		# toast saat sel gagal diketuk.
+		desc = desc_short
+	elif not ok and reason != "":
 		desc = _short_reason(reason)
 	elif action in DialogueSheet.ACTIONS and ok:
 		var hint = "Dia melihatnya sendiri" \

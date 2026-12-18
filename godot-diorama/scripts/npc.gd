@@ -28,6 +28,13 @@ const SNAP_SECONDS := 0.5
 var world_data: RefCounted = null
 var _gesture_kind := ""
 var _gesture_until := 0
+var _gesture_start := 0
+var _gesture_seconds := 0.0
+## Prioritas gestur: jatah mengalahkan beri/ambil, beri/ambil
+## mengalahkan sapa. Gestur lebih rendah yang datang belakangan
+## diabaikan selama gestur lebih tinggi masih berjalan.
+const GESTURE_PRIORITY := {"sapa": 1, "raih": 2, "dekap": 2,
+	"ulur": 3, "terima": 3, "disalip": 3}
 
 
 func _ground_y(x: float, z: float) -> float:
@@ -73,6 +80,7 @@ func _pick_target() -> void:
 ## node ini hanya menggambar dan menganimasikan.
 func bind_person(p: RefCounted, seed_value: int) -> void:
 	person = p
+	_gesture_kind = ""
 	_look_seed = seed_value
 	_dress()
 	global_position = Vector3(p.pos.x, _ground_y(p.pos.x, p.pos.y), p.pos.y)
@@ -99,33 +107,118 @@ func _dress() -> void:
 		_carry = Props.basket(_parts.body)
 
 
-## Gestur sesaat jatah: penjaga mengulurkan lengan, penerima
-## menahan pose suap sampai mangkuk tiba. Jalan tetap jalan,
-## gestur hanya menimpa lengan selama durasinya.
+## Gestur sesaat lewat satu pintu. Jenis yang dikenal:
+## "sapa" angkat telapak sebentar, "ulur" penjaga mengulurkan
+## mangkuk, "terima" penerima menahan dua tangan lalu menyuap
+## di 0,7 detik terakhir, "disalip" menggapai lalu menarik
+## tangan kosong, "raih" meraih barang yang diberi, "dekap"
+## mendekap tas saat barang diambil. Jalan tetap jalan,
+## gestur hanya menimpa lengan, badan dan kepala. Mayat tidak
+## bereaksi. Keranjang dan mangkuk disembunyikan selama gestur,
+## kecuali mangkuk suap di akhir "terima".
 func play_gesture(kind: String, seconds: float = 1.2) -> void:
+	if kind not in GESTURE_PRIORITY:
+		return
+	if person != null and not person.alive:
+		return
+	if _gesture_kind != "" \
+			and Time.get_ticks_msec() <= _gesture_until \
+			and int(GESTURE_PRIORITY[_gesture_kind]) \
+				> int(GESTURE_PRIORITY[kind]):
+		return
 	_gesture_kind = kind
-	_gesture_until = Time.get_ticks_msec() + int(seconds * 1000.0)
+	_gesture_seconds = maxf(seconds, 0.05)
+	_gesture_start = Time.get_ticks_msec()
+	_gesture_until = _gesture_start + int(_gesture_seconds * 1000.0)
+
+
+## Batalkan gestur berjalan, misalnya tokoh pergi atau keadaan
+## berubah sebelum gesturnya selesai.
+func cancel_gesture() -> void:
+	_gesture_kind = ""
+
+
+func _gesture_elapsed() -> float:
+	return float(Time.get_ticks_msec() - _gesture_start) * 0.001
 
 
 func _apply_gesture() -> void:
 	if _gesture_kind == "":
 		return
-	if Time.get_ticks_msec() > _gesture_until:
+	if Time.get_ticks_msec() > _gesture_until \
+			or (person != null and not person.alive):
+		_gesture_kind = ""
+		return
+	# Yang disalip berhenti bereaksi begitu ia sudah makan atau
+	# diberi bekal: tangan kosongnya tidak lagi menunggu.
+	if _gesture_kind == "disalip" and person != null \
+			and (person.food > 0 or person.hunger < 55.0):
 		_gesture_kind = ""
 		return
 	var arm_l := _parts["arm_l"] as Node3D
 	var arm_r := _parts["arm_r"] as Node3D
 	var body := _parts["body"] as Node3D
 	var head := _parts["head"] as Node3D
-	if _gesture_kind == "ulur":
-		body.rotation.x = 0.10
-		arm_r.rotation.x = -1.30
-		arm_l.rotation.x = -0.40
-		head.rotation.x = 0.08
-	elif _gesture_kind == "terima":
-		arm_r.rotation.x = -1.85
-		arm_l.rotation.x = -0.55
-		head.rotation.x = 0.16
+	var elapsed := _gesture_elapsed()
+	var frac := clampf(elapsed / _gesture_seconds, 0.0, 1.0)
+	if _carry != null:
+		_carry.visible = false
+	if _bowl != null:
+		_bowl.visible = false
+	match _gesture_kind:
+		"sapa":
+			# Telapak kanan naik di samping kepala, goyang kecil,
+			# lalu turun lagi. Terbaca juga dari belakang.
+			var lift := sin(frac * PI)
+			arm_r.rotation = Vector3(-0.25 * lift, 0.0,
+				(2.35 + sin(elapsed * 11.0) * 0.22) * lift)
+			arm_l.rotation = Vector3(-0.12, 0.0, -0.10)
+			body.rotation.x = 0.04
+			head.rotation = Vector3(-0.06 * lift, 0.0, 0.08 * lift)
+		"ulur":
+			var reach := smoothstep(0.0, 0.18, elapsed)
+			body.rotation.x = 0.12 * reach
+			arm_r.rotation = Vector3(-1.32 * reach, -0.12, 0.06)
+			arm_l.rotation = Vector3(-0.42 * reach, 0.10, -0.08)
+			head.rotation.x = 0.10 * reach
+		"terima":
+			# Tahan dua tangan menghadap pemberi sampai mangkuk
+			# tiba, lalu suap sebentar walau jadwal sudah berganti.
+			var sip_at := maxf(_gesture_seconds - 0.7, 0.0)
+			if elapsed < sip_at:
+				var hold := smoothstep(0.0, 0.2, elapsed)
+				arm_r.rotation = Vector3(-1.18 * hold, -0.30, 0.10)
+				arm_l.rotation = Vector3(-1.18 * hold, 0.30, -0.10)
+				body.rotation.x = 0.08 * hold
+				head.rotation.x = 0.14 * hold
+			else:
+				if _bowl == null:
+					_bowl = Props.bowl(body)
+				var sip := smoothstep(sip_at, sip_at + 0.35, elapsed)
+				Props.sip(_parts, _bowl, sip)
+		"disalip":
+			# Sempat menggapai ke arah mangkuk, lalu tangan kosong
+			# ditarik turun dan kepala menunduk sebentar.
+			var reach := smoothstep(0.0, 0.30, elapsed) \
+				* (1.0 - smoothstep(0.55, 0.95, elapsed))
+			arm_r.rotation = Vector3(lerpf(-0.38, -1.28, reach),
+				-0.15, lerpf(0.05, 0.22, reach))
+			arm_l.rotation = Vector3(lerpf(-0.20, -0.55, reach),
+				0.10, -0.08)
+			body.rotation.x = lerpf(0.14, 0.04, reach)
+			head.rotation.x = lerpf(0.30, 0.08, reach)
+		"raih":
+			var grab := sin(frac * PI)
+			arm_r.rotation = Vector3(-0.35 - 0.85 * grab, -0.28, 0.08)
+			arm_l.rotation = Vector3(-0.35 - 0.85 * grab, 0.28, -0.08)
+			body.rotation.x = 0.06 + 0.06 * grab
+			head.rotation.x = 0.10 * grab
+		"dekap":
+			var hug := sin(frac * PI)
+			arm_r.rotation = Vector3(-0.55 - 0.45 * hug, -0.85 * hug, 0.05)
+			arm_l.rotation = Vector3(-0.55 - 0.45 * hug, 0.85 * hug, -0.05)
+			body.rotation = Vector3(0.10 * hug, 0.30 * hug, 0.0)
+			head.rotation.x = 0.18 * hug
 
 
 func _process(delta: float) -> void:
@@ -136,6 +229,8 @@ func _process(delta: float) -> void:
 	if _carry != null:
 		_carry.visible = false
 	_animate(delta)
+	if person == null:
+		_apply_gesture()
 	Factory.update_skin(_parts)
 
 
@@ -150,6 +245,7 @@ func _hold_basket() -> void:
 func _animate(delta: float) -> void:
 	if person != null:
 		if not person.alive:
+			_gesture_kind = ""
 			# Mayat terbaring, tidak berjalan atau beranimasi.
 			global_position = Vector3(person.pos.x,
 				_ground_y(person.pos.x, person.pos.y) + 0.25, person.pos.y)
@@ -236,6 +332,66 @@ func _reset_pose() -> void:
 	(_parts["arm_l"] as Node3D).rotation.z = 0.0
 	(_parts["arm_r"] as Node3D).rotation.z = 0.0
 	(_parts["head"] as Node3D).rotation.y = 0.0
+	(_parts["head"] as Node3D).rotation.z = 0.0
+
+
+func _sip_pose(t: float) -> void:
+	var sip := smoothstep(-0.45, 0.8, sin(t * 2.63))
+	if _bowl == null:
+		_bowl = Props.bowl(_parts["body"] as Node3D)
+	if _gesture_kind == "":
+		Props.sip(_parts, _bowl, sip)
+
+
+## Tiga profesi kerja diam punya siluet sendiri, sisanya ayunan
+## lama. Fase dari ID tokoh, jadi tetangga tidak serempak.
+## Keranjang profesi tetap aksesori kerja selama tidak ada gestur.
+func _work_pose(t: float) -> void:
+	var body := _parts["body"] as Node3D
+	var arm_l := _parts["arm_l"] as Node3D
+	var arm_r := _parts["arm_r"] as Node3D
+	var head := _parts["head"] as Node3D
+	if _carry != null and _gesture_kind == "":
+		_carry.visible = true
+	match _job:
+		"petani":
+			# Menabur rendah menyamping: badan membungkuk, tangan
+			# kanan menyapu busur rendah, kiri menahan di pinggang.
+			var sweep := sin(t * 2.35)
+			body.rotation = Vector3(0.30 + 0.05 * cos(t * 2.35),
+				0.22 * sweep, 0.0)
+			head.rotation.x = 0.34
+			arm_r.rotation = Vector3(-0.72 + 0.16 * cos(t * 2.35),
+				-0.25, 0.55 * sweep)
+			arm_l.rotation = Vector3(-0.88, 0.38, -0.12)
+		"penjaga lumbung":
+			# Menghitung di telapak: kiri terbuka diam di depan
+			# dada, kanan mengetuk hitungan, kepala menunduk.
+			var tap := pow(0.5 + 0.5 * sin(t * 5.24), 3.0)
+			body.rotation.x = 0.14
+			head.rotation.x = 0.30
+			arm_l.rotation = Vector3(-1.08, 0.34, -0.06)
+			arm_r.rotation = Vector3(-1.02 - 0.30 * tap, -0.34, 0.06)
+		"pedagang":
+			# Membuka dua lengan menawarkan dagangan, tahan,
+			# lalu jeda tangan rendah sebelum membuka lagi.
+			var cycle := fmod(t, 3.4) / 3.4
+			var offer := smoothstep(0.0, 0.16, cycle) \
+				* (1.0 - smoothstep(0.52, 0.72, cycle))
+			body.rotation.x = 0.08 + 0.10 * offer
+			head.rotation.x = lerpf(0.14, -0.04, offer)
+			arm_r.rotation = Vector3(lerpf(-0.48, -0.92, offer),
+				-0.18, lerpf(0.22, 1.02, offer))
+			arm_l.rotation = Vector3(lerpf(-0.48, -0.92, offer),
+				0.18, lerpf(-0.22, -1.02, offer))
+		_:
+			var effort := pow(0.5 + 0.5 * sin(t * 4.91), 2.4)
+			body.rotation = Vector3(0.088 + effort * 0.226,
+				-0.094 + 0.14 * effort, 0)
+			body.position.y = -0.039 * effort
+			head.rotation.x = 0.154 - effort * 0.08
+			arm_r.rotation.x = -1.59 + effort * 0.97
+			arm_l.rotation.x = -0.61 + cos(t * 4.91) * 0.3
 
 
 func _activity_pose() -> void:
@@ -248,18 +404,32 @@ func _activity_pose() -> void:
 	_reset_pose()
 	match String(person.activity):
 		"kerja":
-			var effort := pow(0.5 + 0.5 * sin(t * 4.91), 2.4)
-			body.rotation = Vector3(0.088 + effort * 0.226, -0.094 + 0.14 * effort, 0)
-			body.position.y = -0.039 * effort
-			head.rotation.x = 0.154 - effort * 0.08
-			arm_r.rotation.x = -1.59 + effort * 0.97
-			arm_l.rotation.x = -0.61 + cos(t * 4.91) * 0.3
-		"makan", "sarapan", "makan siang", "makan di kuil":
-			var sip := smoothstep(-0.45, 0.8, sin(t * 2.63))
-			if _bowl == null:
-				_bowl = Props.bowl(body)
-			if _gesture_kind == "":
-				Props.sip(_parts, _bowl, sip)
+			_work_pose(t)
+		"makan", "makan di kuil":
+			_sip_pose(t)
+		"sarapan", "makan siang":
+			# Label jadwal bukan transaksi: bekal positif boleh
+			# terlihat, tas kosong berarti tangan kosong. Yang
+			# lapar saat makan siang melirik telapak dan menunggu,
+			# tanpa mangkuk berisi makanan.
+			if person.food > 0:
+				_sip_pose(t)
+			elif String(person.activity) == "makan siang" \
+					and person.hunger >= 55.0:
+				var glance := smoothstep(0.72, 0.92,
+					0.5 + 0.5 * sin(t * 1.57))
+				body.rotation.x = 0.12
+				arm_r.rotation = Vector3(-0.82, -0.20, 0.12)
+				arm_l.rotation = Vector3(-0.18, 0.08, -0.08)
+				head.rotation.x = lerpf(0.36, 0.06, glance)
+				head.rotation.y = lerpf(0.18, 0.0, glance)
+			else:
+				body.rotation.x = 0.05
+				arm_r.rotation = Vector3(-0.22 + sin(t * 1.31) * 0.05,
+					0.0, 0.10)
+				arm_l.rotation = Vector3(-0.22 + cos(t * 1.31) * 0.05,
+					0.0, -0.10)
+				head.rotation.x = 0.10
 		"pesta panen":
 			body.position.y = absf(sin(t * 6.0)) * 0.16
 			arm_l.rotation.z = -2.35 + sin(t * 6.0) * 0.25

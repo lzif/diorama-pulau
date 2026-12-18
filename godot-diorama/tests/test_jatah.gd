@@ -210,8 +210,18 @@ func _test_branches() -> void:
 	engine.economy.lunch_check()
 	check(int(state.lunch_by_village["B"]["recipient_id"])
 		== family_b.person_id
-		and absf(float(state.field_by_village["B"]) - 9.64) < 0.001,
-		"desa B memilih penerima sendiri")
+		and int(state.lunch_by_village["B"]["skipped_id"])
+			== hungry_b.person_id
+		and bool(state.lunch_by_village["B"]["favor"])
+		and absf(float(state.field_by_village["B"]) - 9.64) < 0.001
+		and absf(family_b.hunger - 14.0) < 0.001
+		and hungry_b.hunger == 68.0,
+		"desa B memilih penerima sendiri Sinta duluan Hadi disalip")
+	check(engine.dialogue.lunch_text(keeper_b)
+			== "Tadi kudahulukan orang rumah. Waktu itu Hadi masih antre."
+		and engine.dialogue.lunch_text(family_b).contains("mendahulukanku")
+		and engine.dialogue.lunch_text(hungry_b).contains("masih antre"),
+		"dialog jatah desa B dari catatan desa B")
 
 
 func _test_guards() -> void:
@@ -278,12 +288,31 @@ func _test_dialogue() -> void:
 		"penjaga mengumumkan aturan sebelum giliran")
 	state.minute_of_day = 765.0
 	engine.economy.lunch_check()
-	check(engine.dialogue.lunch_text(pair[2]).contains("orang rumah"),
-		"penjaga menjelaskan pilih kasih")
-	check(engine.dialogue.lunch_text(pair[3]).contains("mendahulukanku"),
+	check(engine.dialogue.lunch_text(pair[2])
+			== "Tadi kudahulukan orang rumah. Waktu itu Bimo masih antre.",
+		"penjaga mengingat pilih kasih sebagai ingatan")
+	check(engine.dialogue.lunch_text(pair[3])
+			== "Tadi Danu mendahulukanku. Stok waktu itu lagi tipis.",
 		"penerima ingat didahulukan")
-	check(engine.dialogue.lunch_text(pair[4]).contains("masih antre"),
+	check(engine.dialogue.lunch_text(pair[4])
+			== "Tadi aku masih antre waktu Danu memanggil Ratri.",
 		"yang disalip ingat antre")
+	# Stok naik sesudahnya tidak mengubah ingatan keputusan.
+	state.field_by_village["A"] = 80.0
+	check(engine.dialogue.lunch_text(pair[2]).contains("kudahulukan"),
+		"ingatan jatah tidak dihitung ulang dari stok sekarang")
+	state.field_by_village["A"] = 9.64
+	# Nama yang hilang: kalimat dilewati, bukan nama karangan.
+	var rec_saved: Dictionary = state.lunch_by_village["A"].duplicate()
+	state.lunch_by_village["A"]["skipped_id"] = 999999
+	check(engine.dialogue.lunch_text(pair[2]) == "",
+		"ID disalip hilang kalimat penjaga dilewati")
+	state.lunch_by_village["A"] = rec_saved.duplicate()
+	state.lunch_by_village["A"]["recipient_id"] = 999998
+	check(engine.dialogue.lunch_text(pair[2]) == ""
+		and engine.dialogue.lunch_text(pair[4]) == "",
+		"ID penerima hilang kalimat dilewati")
+	state.lunch_by_village["A"] = rec_saved.duplicate()
 	var me = state.player()
 	me.pos = pair[4].pos + Vector2(1.0, 0)
 	var msg = engine.do_action("bicara", pair[4].person_id)
@@ -306,6 +335,12 @@ func _test_dialogue() -> void:
 		and int(rec2["skipped_id"]) == -1
 		and not bool(rec2["favor"]),
 		"keluarga paling lapar bukan pilih kasih")
+	check(pair[1].dialogue.lunch_text(pair[2])
+			== "Mangkuk pertama tadi buat Ratri. Waktu itu dia paling lapar."
+		and pair[1].dialogue.lunch_text(pair[3])
+			== "Tadi Danu memanggilku duluan buat mangkuk pertama."
+		and pair[1].dialogue.lunch_text(pair[4]) == "",
+		"dialog adil tanpa yang disalip")
 	# Krisis desa A tidak jadi kabar lokal di desa B.
 	pair = stage(10.0)
 	state = pair[0]
@@ -363,20 +398,21 @@ func _test_tick_sleep_give_take() -> void:
 		if e.kind == "jatah":
 			jatah_events += 1
 	check(jatah_events == 0, "tidur tidak memutar FX jatah lama")
-	# Beri tiga menit mulai 12.43 mengubah penerima.
-	pair = stage(10.0)
-	state = pair[0]
-	engine = pair[1]
-	state.minute_of_day = 762.0
-	for p in [pair[2], pair[3], pair[4]]:
-		p.busy_until_tick = state.tick_count + 2
-	me = state.player()
-	me.food = 1
-	me.pos = pair[3].pos + Vector2(1.0, 0)
-	engine.do_action("beri-makanan", pair[3].person_id)
-	check(int(state.lunch_by_village["A"]["recipient_id"])
-		== pair[4].person_id and pair[3].food == 1,
-		"Beri ke Ratri sebelum giliran Bimo yang dapat")
+	# Beri tiga menit mulai 12.42 dan 12.43 mengubah penerima.
+	for start_minute in [762.0, 763.0]:
+		pair = stage(10.0)
+		state = pair[0]
+		engine = pair[1]
+		state.minute_of_day = start_minute
+		for p in [pair[2], pair[3], pair[4]]:
+			p.busy_until_tick = state.tick_count + 2
+		me = state.player()
+		me.food = 1
+		me.pos = pair[3].pos + Vector2(1.0, 0)
+		engine.do_action("beri-makanan", pair[3].person_id)
+		check(int(state.lunch_by_village["A"]["recipient_id"])
+			== pair[4].person_id and pair[3].food == 1,
+			"Beri ke Ratri mulai %d Bimo yang dapat" % int(start_minute))
 	# Ambil bekal Ratri sebelum giliran mengembalikannya.
 	pair = stage(10.0)
 	state = pair[0]

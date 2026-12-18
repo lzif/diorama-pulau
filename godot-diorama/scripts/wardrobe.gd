@@ -138,6 +138,7 @@ static func hat(m: Carving, job: String, trim: Color, hair: Color, style: int) -
 			else:
 				m.bead(Vector3(0.061, 0.505, 0), Vector3.ONE * 0.07, BRASS)
 				m.bead(Vector3(0, 0.156, 0.362), Vector3(0.344, 0.044, 0.129), trim)
+				_grain_mark(m)
 		_:
 			m.band(Vector3(0, 0.213, -0.021), Vector3(0.467, 0.077, 0.439), trim,
 				Vector3(-0.017, 0, -0.031), 12)
@@ -149,6 +150,23 @@ static func hat(m: Carving, job: String, trim: Color, hair: Color, style: int) -
 		var a := (i - (1 if style < 3 else 2)) * 0.4
 		m.bead(Vector3(0.35 * sin(a), -0.058, -0.329 * cos(a)),
 			Vector3(0.122, 0.156 + style * 0.017, 0.101), hair)
+
+
+## Tanda penjaga lumbung: tiga bulir krem menyembul miring di
+## sisi topi, satu noda merah tua di pangkalnya. Motif yang sama
+## dengan cap karung dan bungkusan upah, terbaca dari samping
+## dan belakang-samping, bukan cuma dari depan.
+static func _grain_mark(m: Carving) -> void:
+	var base := Vector3(0.40, 0.27, 0.02)
+	m.bead(base, Vector3(0.055, 0.075, 0.14), Color("7a2e2a"))
+	for i in range(-1, 2):
+		var tip := base + Vector3(0.13, 0.30 - absf(i) * 0.055,
+			i * 0.105)
+		m.rod(base + Vector3(0.01, 0.02, i * 0.045), tip, 0.026,
+			Color("c9a45c"), 0.014)
+		m.bead(tip + Vector3(0.015, 0.045, i * 0.012),
+			Vector3(0.048, 0.115, 0.048), LINEN,
+			Vector3(i * 0.30, 0, -0.42))
 
 
 static func _sprig(m: Carving, p: Vector3) -> void:

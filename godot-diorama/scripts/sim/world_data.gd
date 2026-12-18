@@ -115,6 +115,16 @@ func find_kind(kind: String, village: String = "") -> RefCounted:
 	return null
 
 
+## Irigasi satu desa hanya jalan kalau sumur dan ladang lokal
+## sama-sama masih utuh. Keduanya tidak bisa dibangun ulang,
+## jadi salah satu roboh memutus irigasi desa itu permanen.
+func irrigation_ready(village: String) -> bool:
+	var well = find_kind("sumur", village)
+	var field = find_kind("ladang", village)
+	return well != null and well.condition > 0.0 \
+		and field != null and field.condition > 0.0
+
+
 func nearest(pos: Vector2, kinds: Array, max_dist: float) -> RefCounted:
 	var best: RefCounted = null
 	var best_d = max_dist

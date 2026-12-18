@@ -125,10 +125,20 @@ func _destroy_structure(me, locked = null) -> String:
 	if best == null:
 		return "Tidak ada struktur cukup dekat untuk dihancurkan."
 	best.condition = 0.0
-	if best.kind == "sumur":
-		# Sumur roboh mematikan pompa desa itu juga, sebelum
-		# waktu aksi maju. Desa lain tidak disentuh.
+	if best.kind in ["sumur", "ladang"]:
+		# Sumur atau ladang roboh mematikan pompa desa itu juga,
+		# sebelum waktu aksi maju. Desa lain tidak disentuh.
 		state.pump_by_village[best.village] = false
+	if best.kind in ["rumah", "rumah-pemain"]:
+		# Semua alamat ke rumah ini dicabut, termasuk penghuni
+		# kedua dan rumah tanpa pemilik aktif. Hanya rute tidur
+		# ke puing yang dikosongkan, rute kerja tetap utuh.
+		for person in state.persons:
+			if person.home_building_id == best.building_id:
+				person.home_building_id = -1
+				if person.activity == "tidur":
+					person.path.clear()
+					person.target = person.pos
 	me.wood += 1
 	me.fatigue = clampf(me.fatigue + 6.0, 0.0, 100.0)
 	e.nav.build(state.world)
@@ -154,7 +164,6 @@ func _destroy_structure(me, locked = null) -> String:
 	if best.kind == "rumah" and best.owner_person_id > 0:
 		var homeless = state.person_by_id(best.owner_person_id)
 		if homeless != null:
-			homeless.home_building_id = -1
 			state.remember(homeless, "hancurkan", me.person_id, -6.0,
 				"Pendatang menghancurkan rumahku.")
 	state.witness(best.pos, "hancurkan", me.person_id, severity,
@@ -168,19 +177,24 @@ func _destroy_structure(me, locked = null) -> String:
 func _toggle_pump(me, locked_well = null) -> String:
 	var well = locked_well if locked_well != null \
 		else state.world.nearest(me.pos, ["sumur"], 6.5)
-	if well == null:
+	if well == null or well.condition <= 0.0:
 		return "Dekati sumur pompa desa untuk menyalakan atau mematikan pompa."
 	var v = well.village
+	# Menyalakan butuh sumur dan ladang utuh, ditolak sebelum
+	# cooldown dan biaya. Mematikan pompa yang sedang jalan
+	# selalu boleh supaya sakelar tidak terkunci di posisi hidup.
+	if not bool(state.pump_by_village.get(v, false)) \
+			and not state.world.irrigation_ready(v):
+		return "Pompa desa %s tidak bisa dinyalakan, ladang desa %s sudah roboh. Irigasi %s putus permanen." % [v, v, v]
 	if e._cooldown_blocked("pompa", v, 30):
 		return "Pompa desa %s baru saja diubah, tunggu sebentar." % v
 	state.pump_by_village[v] = not bool(state.pump_by_village[v])
 	state.witness(well.pos, "pompa", me.person_id, 1.0,
 		"Pendatang %s pompa desa %s." % [
 			"menyalakan" if state.pump_by_village[v] else "mematikan", v])
-	return "Pompa desa %s %s. %s" % [v,
-		"menyala" if state.pump_by_village[v] else "mati",
-		"Batu bara terbakar, ladang terairi." if state.pump_by_village[v]
-		else "Batu bara hemat, ladang kering pelan."]
+	if state.pump_by_village[v]:
+		return "Pompa desa %s menyala. Bara dan air diperiksa tiap pergantian jam, sesudah bengkel, sampai +0,25 pangan/jam kalau sisa bara cukup." % v
+	return "Pompa desa %s mati. Air berhenti, bara hemat 0,1 per jam." % v
 
 
 ## Ubah terrain skala kecil di depan pemain, fondasi heightfield

@@ -67,6 +67,7 @@ func _run() -> void:
 	await _test_sheet_refresh_pill_queue()
 	_test_greeter_free_order()
 	_test_help_plan()
+	await _test_pump_cell_warga()
 	await _test_destroy_integrity()
 	print("RESULT: %d PASS, %d FAIL" % [passes, failures])
 	quit(1 if failures > 0 else 0)
@@ -751,18 +752,43 @@ func _test_help_plan() -> void:
 	check(me.food == 0 and state.tension_help == 2
 		and absf(float(state.field_by_village["A"]) - 12.5) < 0.001,
 		"eksekusi bantuan kedua persis rencana")
-	# Tepat 25 sesudah produksi belum upah, di atasnya upah.
-	for stock in [22.5, 22.51]:
+	# Ambang pilih kasih 22 beda dari ambang upah di atas 25.
+	# Stok 21,9 dan 22,5 hasil 2,5 tanpa upah tapi keluar kelas
+	# tipis, stok 22,51 upah 1. Eksekusi langsung tanpa tick
+	# kebutuhan supaya angka hasil dan upah persis rencana.
+	for stock in [21.9, 22.5, 22.51]:
 		pair = _fresh(7303)
 		state = pair[0]
 		engine = pair[1]
 		me = state.player()
 		pasar = state.world.find_kind("pasar", "A")
 		me.pos = pasar.pos + Vector2(pasar.radius + 1.0, 0)
+		me.food = 0
+		me.fatigue = 0.0
 		state.field_by_village["A"] = stock
 		plan = engine.actions.help_plan(me, null, pasar)
-		check(String(plan["wage_kind"]) == ("tanpa" if stock == 22.5 else "pangan"),
+		var wage_expected = 1 if stock > 22.5 else 0
+		check(String(plan["wage_kind"]) == ("pangan" if wage_expected else "tanpa")
+			and float(plan["production"]) == 2.5,
 			"batas upah stok %s" % str(stock))
+		var help_prev = SimPreview.all(engine, -1,
+			pasar.building_id, Vector2(0, 1))
+		if wage_expected:
+			check(String(help_prev["bantu"]["desc"]).contains("Upah 1 pangan"),
+				"preview bantu stok 22,51 upah pangan")
+		else:
+			check(String(help_prev["bantu"]["desc"]).contains(
+					"Tanpa upah · pangan untuk desa")
+				and not String(help_prev["bantu"]["desc"]).contains("tipis"),
+				"preview bantu stok %s tanpa upah bukan tipis" % str(stock))
+		var help_msg = engine.actions._help_work(me, null, pasar)
+		check(me.food == wage_expected
+			and float(state.field_by_village["A"]) >= 22.0
+			and (wage_expected == 1 or (
+				help_msg.contains("2,5 pangan")
+				and help_msg.contains("Tanpa upah · pangan untuk desa"))),
+			"hasil bantu stok %s upah %d stok keluar tipis" % [
+				str(stock), wage_expected])
 	# Alat wajah lama tidak dihitung, alat sendiri produksi 4.
 	pair = _fresh(7304)
 	state = pair[0]
@@ -846,3 +872,89 @@ func _test_help_plan() -> void:
 	check(state.tension_food and state.tension_help == 2
 		and me.food == 1,
 		"bantuan B tidak menyelesaikan krisis A")
+
+
+## Pompa sel ke-12 Dunia konteks warga dekat sumur, desc_short
+## dua baris, sasaran persis sumur, redup cooldown tidak kirim.
+func _test_pump_cell_warga() -> void:
+	var pair = _fresh(7401)
+	var state = pair[0]
+	var engine = pair[1]
+	var me = state.player()
+	var greeter = state.persons[1]
+	var well = state.world.find_kind("sumur", "A")
+	me.pos = well.pos + Vector2(well.radius + 0.5, 0)
+	greeter.pos = me.pos + Vector2(1.0, 0)
+	var prev = SimPreview.all(engine, greeter.person_id, -1,
+		Vector2(0, 1))
+	check(int(prev["pompa"]["building_id"]) == well.building_id
+		and int(prev["pompa"]["person_id"]) == -1
+		and String(prev["pompa"]["desc_short"])
+			== "A · pakai 0,1 bara\n≤0,25 pangan/jam",
+		"preview pompa dekat penyapa membawa sumur dan desc_short")
+	var hud = HudScript.new()
+	root.add_child(hud)
+	await process_frame
+	hud.set_context_kind("warga", greeter.display_name)
+	hud.set_action_previews(prev)
+	hud._toggle_sheet("Dunia")
+	await process_frame
+	var actions = hud._sheet_actions()
+	check(actions.size() == 12 and String(actions[11]) == "pompa"
+		and hud._sheet_list.get_child_count() == 12,
+		"Dunia warga dekat sumur 12 sel pompa terakhir")
+	var pump_row = hud._sheet_list.get_child(11) as Button
+	check(pump_row != null
+		and _row_text(pump_row).contains("Nyalakan Pompa")
+		and _row_text(pump_row).contains("A · pakai 0,1 bara")
+		and _row_text(pump_row).contains("≤0,25 pangan/jam")
+		and _row_text(pump_row).contains("5 mnt")
+		and pump_row.custom_minimum_size.x >= 64.0
+		and pump_row.custom_minimum_size.y >= 64.0,
+		"sel pompa label desc dua baris biaya area sentuh")
+	var picked: Array = []
+	hud.game_action.connect(func(a: String, pid: int, bid: int,
+			v: String) -> void: picked.append([a, pid, bid, v]))
+	if pump_row != null:
+		pump_row.pressed.emit()
+	check(picked.size() == 1
+		and String(picked[0][0]) == "pompa"
+		and int(picked[0][1]) == -1
+		and int(picked[0][2]) == well.building_id
+		and String(picked[0][3]) == "A"
+		and not hud._sheet.visible,
+		"tap pompa kirim sasaran sumur persis bukan warga")
+	# Cooldown: sel tetap muncul redup, tap alasan nol aksi.
+	engine.do_action("pompa", -1, well.building_id)
+	prev = SimPreview.all(engine, greeter.person_id, -1,
+		Vector2(0, 1))
+	hud.set_action_previews(prev)
+	hud._toggle_sheet("Dunia")
+	await process_frame
+	actions = hud._sheet_actions()
+	pump_row = hud._sheet_list.get_child(11) as Button \
+		if hud._sheet_list.get_child_count() == 12 else null
+	check(actions.size() == 12 and pump_row != null
+		and _row_text(pump_row).contains("Matikan Pompa")
+		and _row_text(pump_row).contains("A · air berhenti")
+		and not bool(prev["pompa"]["ok"]),
+		"sel pompa cooldown tetap tampil redup desc_short mati")
+	if pump_row != null:
+		pump_row.pressed.emit()
+	check(picked.size() == 1 and hud._sheet.visible
+		and hud._toast.text.contains("baru saja diubah"),
+		"tap pompa cooldown alasan lengkap nol aksi sheet tetap")
+	hud._close_sheet()
+	# Jauh dari sumur preview tanpa building, Dunia warga 11.
+	me.pos = Vector2(0, -45)
+	greeter.pos = me.pos + Vector2(1.0, 0)
+	prev = SimPreview.all(engine, greeter.person_id, -1,
+		Vector2(0, 1))
+	hud.set_action_previews(prev)
+	hud._toggle_sheet("Dunia")
+	await process_frame
+	actions = hud._sheet_actions()
+	check(int(prev["pompa"]["building_id"]) == -1
+		and actions.size() == 11 and not actions.has("pompa"),
+		"Dunia warga jauh sumur tetap 11 sel tanpa pompa")
+	hud.queue_free()
