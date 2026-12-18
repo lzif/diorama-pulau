@@ -414,9 +414,9 @@ func _maybe_sapa() -> void:
 	if greeter == null or me == null or not greeter.alive:
 		_sapa_done = true
 		return
-	if me.pos.distance_to(greeter.pos) > 8.0:
+	if me.pos.distance_to(greeter.pos) > 8.0 or _elapsed > 25.0:
+		_sapa_done = true
 		return
-	_sapa_done = true
 	var node = _npc_nodes.get(greeter.person_id, null)
 	if node != null and is_instance_valid(node):
 		node.play_gesture("sapa", 0.9)
@@ -451,7 +451,7 @@ func _play_jatah_fx(e) -> void:
 	if recip_node != null and is_instance_valid(recip_node):
 		var gp2 = (recip_node as Node3D).global_position
 		to_pos = Vector2(gp2.x, gp2.z)
-		recip_node.play_gesture("terima", 1.2)
+		recip_node.play_gesture("terima", 1.9)
 	_fx.spawn_transfer(from_pos, to_pos, true)
 	if bool(rec.get("favor", false)):
 		var skipped = _sim.person_by_id(
@@ -597,7 +597,7 @@ func _update_marker_and_ghost() -> void:
 		_fx.hide_marker()
 	if _work != null and _work.active:
 		_fx.hide_ghost()
-	elif _sheet_open == "Dunia":
+	elif _sheet_open == "Dunia" and _lock_kind != "warga":
 		var resolved = _engine.resolver.resolve("tanah-naik",
 			-1, -1, _facing(), true)
 		_fx.set_ghost(resolved["spot"], 1.6, bool(resolved["ok"]))

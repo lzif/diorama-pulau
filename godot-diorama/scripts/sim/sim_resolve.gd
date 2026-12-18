@@ -656,6 +656,8 @@ func _resolve_destroy(r: Dictionary, me, building_id: int,
 			if bool(state.pump_by_village.get(target.village, false)) \
 			else " Pompa tidak bisa dinyalakan lagi. Irigasi %s putus permanen." \
 			% target.village
+	if target.kind in ["sumur", "ladang"]:
+		r["desc_short"] = "Irigasi %s putus permanen\n+1 kayu · lelah +6" % target.village
 	r["desc"] = "%s desa %s%s.%s Dapat 1 kayu, lelah +6%s" % [
 		kind_name(target.kind), target.village,
 		" milikmu" if own else " bukan milikmu",

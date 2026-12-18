@@ -494,15 +494,16 @@ func _finish(resolved: Dictionary, me, ok: bool, msg: String,
 	# lapar, dan lapar hanya tampil sebesar penurunan nyatanya.
 	var target_float_text = ""
 	if ok and near != null and action in ["beri-makanan",
-			"ambil-makanan", "beri-kayu", "ambil-kayu"]:
-		var item = "pangan" if action.ends_with("makanan") else "kayu"
+			"ambil-makanan", "beri-kayu", "ambil-kayu",
+			"rayu", "minta-bekal"]:
+		var item = "kayu" if action.ends_with("kayu") else "pangan"
 		var d_item = int(after["near_food"]) - int(before["near_food"]) \
 			if item == "pangan" \
 			else int(after["near_wood"]) - int(before["near_wood"])
 		if d_item != 0:
 			target_float_text = "%s %+d %s" % [
 				near.display_name, d_item, item]
-			if action == "beri-makanan":
+			if action in ["beri-makanan", "rayu"]:
 				var d_near_hunger = int(round(
 					float(after["near_hunger"])
 					- float(before["near_hunger"])))
