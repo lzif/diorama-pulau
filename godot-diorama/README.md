@@ -1,5 +1,14 @@
 # Diorama Pulau — Godot 4 Android
 
+v0.6.1 fix round review, 18 Desember 2026. Kalimat jatah
+tidak lagi ketimpa kabar bengkel berhenti, label pilih kasih
+hanya saat benar ada yang disalip, pinch tidak lompat saat
+joystick lepas lalu dipegang lagi. Panen pagi 0,39 per warga
+dipertahankan dengan alasan terukur: jatah siang menggeser
+stok festival seed 20261216 ke 110,7 pada inflow lama 0,45,
+sesudah tuning stok tutup A 96,6 B 56,5 dan seed 777
+A 70,5 B 76,4, jadi festival dan stok tipis tetap bisa
+terjadi alami tanpa desa kolaps di Sim30 dua seed.
 v0.6.0 Siapa duluan dapat makan, 18 Desember 2026. Jam
 12.45 penjaga lumbung tiap desa memilih satu penerima pertama:
 stok tipis keluarga penjaga didahulukan dan yang disalip ingat,

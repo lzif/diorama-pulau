@@ -85,15 +85,16 @@ func lunch_check() -> void:
 				return a.hunger > b.hunger
 			return a.person_id < b.person_id)
 		var recipient = candidates[0]
-		var favor := false
 		if stock < THIN_STOCK and keeper.family_id > 0:
 			for person in candidates:
 				if person.family_id == keeper.family_id:
 					recipient = person
-					favor = true
 					break
 		var skipped = candidates[0] if candidates[0] != recipient \
 			and candidates[0].hunger > recipient.hunger else null
+		# Pilih kasih hanya kalau benar ada yang disalip. Keluarga yang
+		# memang paling lapar bukan nepotisme, dialog tidak boleh ngarang.
+		var favor := skipped != null
 		if not eat_from_granary(recipient):
 			continue
 		state.lunch_by_village[v] = {"day": state.day,

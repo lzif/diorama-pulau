@@ -28,6 +28,7 @@ var _dragging := false
 ## True saat analog HUD dipegang: seret satu jari lain tidak
 ## boleh memutar kamera liar, cubit dua jari tetap zoom.
 var joystick_active := false
+var _joystick_was_active := false
 var joystick_pos := Vector2.ZERO
 
 
@@ -75,6 +76,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var st := event as InputEventScreenTouch
 		if st.pressed:
 			_touches[st.index] = st.position
+			# Pasangan jari berubah, baseline cubit lama tidak berlaku.
+			_pinch_dist = 0.0
 		else:
 			_touches.erase(st.index)
 			_pinch_dist = 0.0
@@ -93,6 +96,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if joystick_active != _joystick_was_active:
+		# Joystick mulai atau berhenti mengubah definisi pasangan
+		# cubit. Tanpa reset, jarak pasangan baru dibandingkan ke
+		# baseline lama dan zoom melompat.
+		_pinch_dist = 0.0
+		_joystick_was_active = joystick_active
 	# Cubit sambil joystick dipegang: jari joystick tidak pernah
 	# sampai ke kamera karena HUD menanganinya, jadi posisinya
 	# jadi jangkar dan satu jari kamera lain yang bergerak.

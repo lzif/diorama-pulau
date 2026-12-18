@@ -289,6 +289,23 @@ func _test_dialogue() -> void:
 	var msg = engine.do_action("bicara", pair[4].person_id)
 	check(msg.contains("masih antre"),
 		"Bicara memuat kalimat jatah di depan rutin")
+	# Bengkel berhenti tidak boleh menimpa kalimat jatah.
+	state.tension_food = false
+	state.workshop_by_village["A"] = false
+	msg = engine.do_action("bicara", pair[4].person_id)
+	check(msg.contains("masih antre")
+		and msg.contains("Bengkel desa ini berhenti"),
+		"Bicara jatah dan kabar bengkel tampil dua-duanya")
+	# Keluarga memang paling lapar: bukan pilih kasih.
+	pair = stage(10.0)
+	pair[3].hunger = 80.0
+	pair[4].hunger = 68.0
+	pair[1].economy.lunch_check()
+	var rec2: Dictionary = pair[0].lunch_by_village["A"]
+	check(int(rec2["recipient_id"]) == pair[3].person_id
+		and int(rec2["skipped_id"]) == -1
+		and not bool(rec2["favor"]),
+		"keluarga paling lapar bukan pilih kasih")
 	# Krisis desa A tidak jadi kabar lokal di desa B.
 	pair = stage(10.0)
 	state = pair[0]

@@ -483,6 +483,7 @@ func _test_exact_person_and_ghost() -> void:
 	var rig = main._camera_rig
 	rig._zoom_goal = 0.5
 	rig.joystick_active = true
+	rig._joystick_was_active = true
 	rig.joystick_pos = Vector2(100, 600)
 	rig._touches = {7: Vector2(300, 600)}
 	rig._pinch_dist = 200.0
@@ -495,6 +496,18 @@ func _test_exact_person_and_ghost() -> void:
 	rig._process(0.016)
 	_check("pinch gerak jari joystick ikut zoom",
 		rig._zoom_goal > goal_after, str(rig._zoom_goal))
+	# Joystick lepas lalu dipegang lagi posisi lain: baseline lama
+	# tidak boleh bikin zoom lompat di frame pertama.
+	rig._zoom_goal = 0.5
+	rig._pinch_dist = 600.0
+	rig.joystick_active = false
+	rig._process(0.016)
+	rig.joystick_active = true
+	rig.joystick_pos = Vector2(100, 600)
+	rig._touches = {7: Vector2(400, 600)}
+	rig._process(0.016)
+	_check("pinch transisi joystick tidak lompat",
+		absf(rig._zoom_goal - 0.5) < 0.001, str(rig._zoom_goal))
 	rig._touches.clear()
 	rig.joystick_active = false
 	main.queue_free()

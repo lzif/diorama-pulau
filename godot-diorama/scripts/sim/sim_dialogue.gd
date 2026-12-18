@@ -57,19 +57,23 @@ func lunch_text(person) -> String:
 	var keeper = state.person_by_id(int(rec.get("keeper_id", -1)))
 	var recipient = state.person_by_id(int(rec.get("recipient_id", -1)))
 	var skipped = state.person_by_id(int(rec.get("skipped_id", -1)))
-	if keeper == null or recipient == null:
+	if keeper == null:
 		return ""
 	if person.person_id == keeper.person_id:
 		if skipped != null:
 			return "Stok tinggal sedikit. Aku dahulukan orang rumah, %s masih antre." % skipped.display_name
+		if recipient == null:
+			return "Mangkuk pertama tadi sudah kubagikan."
 		if bool(rec.get("favor", false)):
 			return "Stok tinggal sedikit. Mangkuk pertama buat %s, orang rumah." % recipient.display_name
 		return "Mangkuk pertama tadi buat %s, dia paling lapar." % recipient.display_name
-	if person.person_id == recipient.person_id:
+	if recipient != null and person.person_id == recipient.person_id:
 		if bool(rec.get("favor", false)):
 			return "%s mendahulukanku, stok lagi tipis." % keeper.display_name
 		return "%s memanggilku duluan buat mangkuk pertama." % keeper.display_name
 	if skipped != null and person.person_id == skipped.person_id:
+		if recipient == null:
+			return "Aku masih antre waktu %s membagikan mangkuk pertama." % keeper.display_name
 		return "Aku masih antre waktu %s memanggil %s." % [
 			keeper.display_name, recipient.display_name]
 	return ""

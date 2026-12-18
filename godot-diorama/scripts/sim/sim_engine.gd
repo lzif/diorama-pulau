@@ -499,8 +499,8 @@ func do_action(action: String, target_person_id: int = -1,
 			if state.tension_food \
 					and near.village == state.tension_village:
 				extra += " Lumbung lagi tipis, orang mulai cemas."
-			elif not bool(state.workshop_by_village.get(near.village, false)):
-				extra = " Bengkel desa ini berhenti, batu bara habis."
+			if not bool(state.workshop_by_village.get(near.village, false)):
+				extra += " Bengkel desa ini berhenti, batu bara habis."
 			if not _cooldown_blocked(action, str(near.person_id), 30):
 				state.add_reputation(near.faction, me.person_id, 0, 0.4, 0.6, 0)
 			var mem = state.strongest_memory(near, me.person_id)
