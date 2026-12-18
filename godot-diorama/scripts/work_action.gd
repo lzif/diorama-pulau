@@ -5,6 +5,8 @@ extends Node3D
 ## Modul ini hanya waktu dan visual; hasil, biaya, dan saksi
 ## tetap urusan resolver dan do_action di sim.
 
+const Flora = preload("res://scripts/flora.gd")
+const Timber = preload("res://scripts/timber.gd")
 const Geo = preload("res://scripts/geo.gd")
 const DynamicView = preload("res://scripts/dynamic_view.gd")
 
@@ -127,14 +129,7 @@ func _build_proxy() -> void:
 		add_child(_proxy)
 		_proxy_pivot = Node3D.new()
 		_proxy.add_child(_proxy_pivot)
-		Geo.cyl(_proxy_pivot, Vector3(0, 0.58, 0), 0.17, 1.16,
-			Color(0.40, 0.29, 0.19), Vector3.ZERO, 7)
-		Geo.cone(_proxy_pivot, Vector3(0, 2.25, 0), 1.05, 2.6,
-			Color(0.25, 0.55, 0.30), 9)
-		Geo.sphere(_proxy_pivot, Vector3(0.35, 1.85, -0.25), 0.55,
-			Color(0.42, 0.72, 0.36))
-		Geo.cyl(_proxy_pivot, Vector3(0, 0.10, 0), 0.24, 0.20,
-			Color(0.62, 0.46, 0.30), Vector3.ZERO, 9)
+		Flora.attach_falling_tree(_proxy_pivot, _builder, at, kind, _hidden_node)
 	elif action.begins_with("bangun-"):
 		var record_kind := "pohon-tanam" if kind == "pohon" else \
 			"rumah-pemain" if kind == "rumah" else kind
@@ -157,21 +152,43 @@ func _build_proxy() -> void:
 		_proxy_pivot = Node3D.new()
 		_proxy_pivot.position = _proxy.position
 		add_child(_proxy_pivot)
-		var r := 1.7 if kind in ["rumah", "gudang", "menara"] else 0.95
-		for sx in [-r, r]:
-			for sz in [-r, r]:
-				Geo.cyl(_proxy_pivot, Vector3(sx, 1.1, sz), 0.05, 2.2,
-					Color(0.62, 0.46, 0.30), Vector3.ZERO, 6)
-		Geo.box(_proxy_pivot, Vector3(0, 2.15, -r),
-			Vector3(r * 2.0, 0.08, 0.08), Color(0.62, 0.46, 0.30))
-		Geo.box(_proxy_pivot, Vector3(0, 2.15, r),
-			Vector3(r * 2.0, 0.08, 0.08), Color(0.62, 0.46, 0.30))
+		_scaffold(kind)
 	elif action in ["tanah-naik", "tanah-turun"]:
 		_proxy = Node3D.new()
 		_proxy.position = Vector3(at.x, _ground_y(at), at.y)
 		add_child(_proxy)
-		Geo.cone(_proxy, Vector3(0, 0.28, 0), 1.15, 0.56,
-			Color(0.48, 0.36, 0.24), 10)
+		_soil()
+
+
+func _scaffold(kind: String) -> void:
+	var r := 1.95 if kind in ["rumah", "gudang", "menara"] else 1.13
+	var timber := Timber.new()
+	for x in [-r, r]:
+		for z in [-r, r]:
+			timber.post(Vector3(x, 1.093, z), 0.076, 2.429, Color("a66334"))
+			for y in [0.482, 2.058]:
+				timber.post(Vector3(x, y, z), 0.093, 0.119, Color("e9b862"))
+		timber.beam(Vector3(x, 0.466, -r), Vector3(x, 2.064, r),
+			0.088, 0.079, Color("71432a"))
+	for z in [-r, r]:
+		timber.board(Vector3(0, 2.079, z), Vector3(r * 2.224, 0.114, 0.177),
+			Color("be8245"), Basis.IDENTITY, 0.021)
+		timber.board(Vector3(0, 1.977, z), Vector3(0.231, 0.323, 0.195),
+			Color("278783"), Basis.IDENTITY, 0.036)
+	timber.mount(_proxy_pivot)
+
+
+func _soil() -> void:
+	var m := Timber.new()
+	m.turn(Vector3.ZERO, [Vector2(1.15, -0.033), Vector2(1.06, 0.127),
+		Vector2(0.856, 0.244), Vector2(0.332, 0.477)], Color("855033"), 10)
+	for i in 8:
+		var a := i * 2.399
+		var p := Vector3(cos(a), 0, sin(a))
+		m.turn(p * (0.379 + (i % 3) * 0.261),
+			[Vector2(0.275, -0.042), Vector2(0.242, 0.204), Vector2(0.135, 0.41 - (i % 3) * 0.084)],
+			Color("b77b47"), 6)
+	m.mount(_proxy)
 
 
 ## Maju waktu aksi. Return "finished" sekali saat durasi
@@ -201,14 +218,16 @@ func _update_visual(p: float) -> void:
 	if _proxy_pivot != null and action == "hancurkan" \
 			and kind in ["pohon", "pohon-tanam"]:
 		if p < 0.72:
-			# Goyang makin keras tiap hantaman kapak.
+			# Goyang memuncak tepat saat kapak mengenai batang.
 			var amp := 0.015 + p * 0.055
-			_proxy_pivot.rotation.x = sin(elapsed * 22.0) * amp
+			var shock := fposmod(elapsed - 0.403, 0.65)
+			_proxy_pivot.rotation.x = amp * cos(shock * 22.0) * exp(-shock * 5.0)
 			_proxy_pivot.rotation.z = cos(elapsed * 17.0) * amp * 0.7
 		else:
 			# Tumbang: percepat jatuh, berhenti di tanah.
 			var t := (p - 0.72) / 0.28
-			_proxy_pivot.rotation.x = pow(t, 1.7) * 1.42
+			var tilt := pow(minf(1.0, t / 0.815), 1.89) * 1.446
+			_proxy_pivot.rotation.x = tilt - 0.116 * sin(smoothstep(0.815, 1.0, t) * PI)
 			_proxy_pivot.rotation.z = lerpf(
 				_proxy_pivot.rotation.z, 0.0, 0.3)
 			_proxy_pivot.position.y = -0.08 * t

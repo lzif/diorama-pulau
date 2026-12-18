@@ -1,6 +1,6 @@
 extends SceneTree
 ## Profiling terukur skenario tetap: kamera karakter di desa A,
-## 120 frame pemanasan lalu 300 frame sampel Performance monitor.
+## 20 frame pemanasan lalu 60 frame sampel Performance monitor.
 ## Jalankan dengan rendering asli (xvfb), bukan --headless,
 ## supaya draw call dan primitif nyata.
 

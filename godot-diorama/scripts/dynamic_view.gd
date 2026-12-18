@@ -3,14 +3,21 @@ extends RefCounted
 ## dicat bersih, aksen teal kuil dan oranye bengkel.
 
 const Geo = preload("res://scripts/geo.gd")
-const WOOD := Color(0.52, 0.38, 0.25)
-const WOOD_DARK := Color(0.40, 0.29, 0.19)
-const CREAM := Color(0.95, 0.88, 0.72)
-const TERRA := Color(0.72, 0.38, 0.26)
-const TEAL := Color(0.20, 0.55, 0.52)
-const ORANGE := Color(0.92, 0.52, 0.22)
-const BRASS := Color(0.82, 0.60, 0.28)
-const STONE := Color(0.68, 0.65, 0.58)
+const Timber = preload("res://scripts/timber.gd")
+const Props = preload("res://scripts/props.gd")
+const Shingles = preload("res://scripts/shingles.gd")
+const Flora = preload("res://scripts/flora.gd")
+const WOOD := Color("a95c37")
+const BEAM := Color("59332a")
+const HONEY := Color("d3924c")
+const CREAM := Color("ffdfa6")
+const TERRA := Color("be4533")
+const TEAL := Color("20797d")
+const BRASS := Color("f5b744")
+const STONE := Color("a99185")
+const SLATE := Color("34445c")
+const IRON := Color("423849")
+const FACE := Basis(Vector3.RIGHT, PI/2)
 
 
 static func collider_spec(kind: String) -> Array:
@@ -31,86 +38,226 @@ static func collider_spec(kind: String) -> Array:
 
 static func build_node(kind: String, condition: float) -> Node3D:
 	var node := Node3D.new()
+	var m := Timber.new()
 	match kind:
-		"pagar":
-			for sx in [-0.8, 0.0, 0.8]:
-				Geo.box(node, Vector3(sx, 0.5, 0), Vector3(0.15, 1.0, 0.15), WOOD_DARK)
-				Geo.sphere(node, Vector3(sx, 1.04, 0), 0.10, TERRA)
-			Geo.box(node, Vector3(0, 0.72, 0), Vector3(1.9, 0.13, 0.11), WOOD)
-			Geo.box(node, Vector3(0, 0.38, 0), Vector3(1.9, 0.13, 0.11), WOOD)
-		"peti":
-			Geo.box(node, Vector3(0, 0.35, 0), Vector3(0.95, 0.7, 0.7), WOOD)
-			Geo.box(node, Vector3(0, 0.76, 0), Vector3(1.04, 0.15, 0.78), WOOD_DARK)
-			for sx in [-0.34, 0.34]:
-				Geo.box(node, Vector3(sx, 0.42, 0.37), Vector3(0.10, 0.78, 0.05), BRASS)
-			Geo.box(node, Vector3(0, 0.55, 0.39), Vector3(0.20, 0.24, 0.06), BRASS)
+		"pagar": _fence(m)
+		"peti": _chest(m)
 		"pohon-tanam":
-			var grow = clampf(condition / 100.0, 0.25, 1.0)
-			Geo.cyl(node, Vector3(0, 0.55 * grow, 0), 0.14, 1.1 * grow,
-				WOOD_DARK, Vector3.ZERO, 7)
-			Geo.cone(node, Vector3(0, 1.55 * grow, 0),
-				0.95 * grow, 2.1 * grow, Color(0.30, 0.60, 0.32), 9)
-			Geo.sphere(node, Vector3(0.3, 1.15 * grow, 0.2),
-				0.34 * grow, Color(0.42, 0.72, 0.34))
-		"rumah-pemain":
-			Geo.box(node, Vector3(0, 0.16, 0), Vector3(3.7, 0.32, 3.3), STONE)
-			Geo.box(node, Vector3(0, 1.25, 0), Vector3(3.4, 2.2, 3.0), CREAM)
-			Geo.prism(node, Vector3(0, 2.3, 0), Vector3(4.0, 1.6, 3.6), TERRA)
-			Geo.box(node, Vector3(0, 3.92, 0), Vector3(0.24, 0.18, 3.7), WOOD_DARK)
-			Geo.box(node, Vector3(-0.7, 0.95, 1.53), Vector3(0.85, 1.9, 0.1), TEAL)
-			Geo.box(node, Vector3(0.85, 1.5, 1.53), Vector3(0.75, 0.75, 0.1),
-				Color(1.0, 0.82, 0.48))
-			Geo.box(node, Vector3(0.85, 1.06, 1.60), Vector3(0.9, 0.16, 0.2), WOOD)
-			for i in 3:
-				Geo.sphere(node, Vector3(0.58 + i * 0.27, 1.22, 1.62),
-					0.10, Color(0.92, 0.48, 0.52))
-		"gudang":
-			Geo.box(node, Vector3(0, 1.0, 0), Vector3(3.6, 2.0, 3.0),
-				Color(0.76, 0.58, 0.38))
-			Geo.prism(node, Vector3(0, 2.0, 0), Vector3(4.1, 1.4, 3.5),
-				Color(0.50, 0.36, 0.24))
-			Geo.box(node, Vector3(0, 0.85, 1.53), Vector3(1.5, 1.7, 0.1), WOOD_DARK)
-			Geo.box(node, Vector3(1.45, 0.4, 1.2), Vector3(0.7, 0.8, 0.7), WOOD)
-			Geo.sphere(node, Vector3(1.45, 0.95, 1.2), 0.30,
-				Color(0.92, 0.68, 0.30), Vector3(1, 0.8, 1))
-		"menara":
-			Geo.cyl(node, Vector3(0, 2.2, 0), 1.1, 4.4, STONE, Vector3.ZERO, 10)
-			Geo.cyl(node, Vector3(0, 4.45, 0), 1.28, 0.3, WOOD_DARK, Vector3.ZERO, 10)
-			Geo.cone(node, Vector3(0, 5.35, 0), 1.7, 1.8, TEAL, 10)
-			Geo.box(node, Vector3(0, 3.4, 1.02), Vector3(0.55, 0.8, 0.12),
-				Color(1.0, 0.82, 0.48))
-			Geo.box(node, Vector3(0.55, 6.15, 0), Vector3(1.0, 0.42, 0.05), ORANGE)
-		"tembok":
-			Geo.box(node, Vector3(0, 0.8, 0), Vector3(2.6, 1.6, 0.5), STONE)
-			for sx in [-1.05, -0.35, 0.35, 1.05]:
-				Geo.box(node, Vector3(sx, 1.78, 0), Vector3(0.5, 0.36, 0.55),
-					STONE.darkened(0.08))
-		"mesin":
-			Geo.box(node, Vector3(0, 0.9, 0), Vector3(2.6, 1.8, 2.0),
-				Color(0.38, 0.40, 0.44))
-			Geo.cyl(node, Vector3(0.8, 2.4, 0), 0.32, 1.6,
-				Color(0.62, 0.42, 0.28), Vector3.ZERO, 10)
-			Geo.cyl(node, Vector3(-0.7, 1.0, 1.05), 0.75, 0.25,
-				BRASS, Vector3(PI / 2, 0, 0), 14)
-			var glow := Geo.emissive_mat(Color(1.0, 0.55, 0.20), 2.4)
-			Geo.box(node, Vector3(0.55, 0.75, 1.03), Vector3(0.8, 0.9, 0.08),
-				ORANGE, Vector3.ZERO, glow)
-		"tambang":
-			Geo.box(node, Vector3(0, 0.8, 0), Vector3(2.8, 1.6, 0.4),
-				Color(0.32, 0.26, 0.22))
-			for sx in [-1.2, 1.2]:
-				Geo.box(node, Vector3(sx, 0.9, 0), Vector3(0.3, 1.8, 0.5), WOOD)
-			Geo.box(node, Vector3(0, 1.78, 0), Vector3(2.9, 0.3, 0.55), WOOD_DARK)
-			Geo.box(node, Vector3(0, 0.35, 1.2), Vector3(1.2, 0.7, 0.9),
-				Color(0.20, 0.20, 0.22))
-			Geo.sphere(node, Vector3(-0.25, 0.82, 1.2), 0.28, Color(0.14, 0.14, 0.16))
-			Geo.sphere(node, Vector3(0.3, 0.80, 1.1), 0.24, Color(0.18, 0.18, 0.20))
-		"alat":
-			Geo.box(node, Vector3(0, 0.45, 0), Vector3(1.3, 0.9, 0.9),
-				Color(0.42, 0.44, 0.48))
-			Geo.cyl(node, Vector3(0, 1.25, 0), 0.42, 0.7, BRASS, Vector3.ZERO, 12)
-			Geo.box(node, Vector3(0, 0.95, 0.48), Vector3(0.7, 0.16, 0.08), ORANGE)
-	var spec = collider_spec(kind)
-	if not spec.is_empty():
-		Geo.collider_box(node, spec[0], spec[1])
+			var crown := MeshInstance3D.new()
+			crown.mesh = Flora.tree(false)
+			crown.scale = Vector3.ONE * clampf(condition / 100.0, 0.25, 1.0)
+			node.add_child(crown)
+		"rumah-pemain", "gudang": _cottage(node, m, kind == "gudang")
+		"menara": _tower(m)
+		"tembok": _wall(m)
+		"mesin": _engine(node, m)
+		"tambang": _mine(m)
+		"alat": _bench(m)
+		_: return node
+	if kind != "pohon-tanam":
+		m.mount(node)
+	var spec := collider_spec(kind)
+	Geo.collider_box(node, spec[0], spec[1])
 	return node
+
+
+static func _fence(m: Timber) -> void:
+	for i in 5:
+		var p := Vector3((i-2)*0.403,0,0)
+		var h := 0.985 - (i%2)*0.12
+		m.cut([p+Vector3(-0.097,-0.11,0.074),p+Vector3(0.097,-0.11,0.074),
+			p+Vector3(0.097,h,0.074),p+Vector3(0,h+0.127,0.074),
+			p+Vector3(-0.097,h,0.074)], Vector3.BACK*0.148, WOOD if i%2 else HONEY)
+		if i%2 == 0:
+			m.board(p+Vector3.UP*0.929,Vector3(0.208,0.079,0.162), TEAL)
+		for y: float in [0.28,0.71]:
+			m.post(p+Vector3(0,y,0.09),0.028,0.047,BRASS,6,FACE)
+	for y: float in [0.28,0.71]:
+		m.board(Vector3(0,y,0),Vector3(1.91,0.126,0.196),BEAM)
+	m.beam(Vector3(-0.803,0.31,-0.08),Vector3(0.803,0.67,-0.08),0.098,0.068,WOOD)
+
+
+static func _chest(m: Timber) -> void:
+	for i in 3:
+		m.board(Vector3(0,0.106+i*0.162,0), Vector3(0.938,0.155,0.734),
+			WOOD.lightened(i*0.067),Basis.IDENTITY,0.026)
+	m.board(Vector3(0,0.523,0),Vector3(0.974,0.068,0.762),BEAM)
+	# Cungkup peti terdiri dari bilah kayu melengkung dengan dua sabuk.
+	for i in 7:
+		var a := (i-3)*PI/7
+		var b := Basis(Vector3.RIGHT,a)
+		var at := Vector3.UP*0.551 + Vector3(0,cos(a)*0.247,sin(a)*0.358)
+		m.board(at,Vector3(0.96,0.081,0.159),TEAL.lightened(0.016*i),b)
+		for x in [-0.337,0.337]:
+			m.board(at+Vector3.RIGHT*x,Vector3(0.086,0.109,0.162),BRASS,b)
+	for x in [-0.337,0.337]:
+		m.board(Vector3(x,0.274,0),Vector3(0.087,0.53,0.761),BEAM)
+		m.post(Vector3(x,0.119,0.394),0.032,0.044,BRASS,6,FACE)
+		m.board(Vector3(x*1.32,0.642,0),Vector3(0.061,0.215,0.543),TEAL)
+	m.board(Vector3(0,0.465,0.404),Vector3(0.214,0.264,0.073),BRASS,Basis.IDENTITY,0.056)
+	m.post(Vector3(0,0.491,0.446),0.046,0.013,BEAM,8,FACE)
+
+
+static func _cottage(parent: Node3D, m: Timber, barn: bool) -> void:
+	m.board(Vector3(0,0.014,0),Vector3(3.69,0.472,3.19),STONE)
+	var y := 2.31 if barn else 2.47
+	m.board(Vector3(0,y*0.5,0),Vector3(3.395,y,3.0),WOOD if barn else CREAM)
+	for x in [-1.639,1.639]:
+		for z in [-1.452,1.452]:
+			m.board(Vector3(x,y/2,z),Vector3(0.167,y,0.225),BEAM)
+		for z in [-0.64,0.64]:
+			m.board(Vector3(x,1.412,z),Vector3(0.181,1.22,0.734),BEAM)
+			for j in 4:
+				m.board(Vector3(x,1.021+0.24*j,z),Vector3(0.215,0.156,0.61),HONEY)
+	for h in [0.35,y-0.103]:
+		m.board(Vector3(0,h,0),Vector3(3.555,0.18,3.159),BEAM)
+	Shingles.roof(m,y,Vector3(4.14,1.631,3.74),
+		SLATE if barn else TERRA, HONEY if barn else CREAM)
+	var crest := Vector3(0,y+0.467,1.551)
+	m.post(crest,0.292,0.103,BEAM,10,FACE)
+	m.post(crest+Vector3.BACK*0.062,0.216,0.075,TEAL,10,FACE)
+	m.board(crest+Vector3.BACK*0.117,Vector3(0.204,0.204,0.045),BRASS,Basis(Vector3.BACK,PI/4))
+	if barn:
+		for i in 13:
+			m.board(Vector3((i-6)*0.246,1.26,0),Vector3(0.233,1.734,3.042),
+				WOOD.lightened((i%3)*0.066))
+		for x: float in [-0.468,0.468]:
+			m.board(Vector3(x,1.22,1.578),Vector3(0.912,1.772,0.12),TERRA)
+			for h in [0.492,1.946]:
+				m.board(Vector3(x,h,1.651),Vector3(0.915,0.138,0.073),CREAM)
+			m.beam(Vector3(0,0.5,1.65),Vector3(x*1.91,1.965,1.65),0.114,0.079,CREAM)
+		Props.sack(parent,Vector3(1.264,0.03,1.742))
+		Props.barrel(parent,Vector3(-1.321,0.019,1.674))
+	else:
+		var at := Vector3(-0.699,0.197,1.63)
+		m.arch(at,1.293,2.067,0.163,BEAM)
+		m.arch(at+Vector3.BACK*0.03,1.062,1.945,0.051,TEAL)
+		m.post(at+Vector3(0,1.497,0.063),0.204,0.046,BRASS,10,FACE)
+		m.post(at+Vector3(0.348,0.85,0.087),0.069,0.104,BRASS,8,FACE)
+		m.board(Vector3(-0.699,0.093,1.647),Vector3(1.385,0.202,0.486),HONEY)
+		at = Vector3(0.795,0.919,1.626)
+		m.arch(at,1.044,1.321,0.153,BEAM)
+		var glass := Timber.new()
+		glass.arch(at+Vector3(0,0.087,0.022),0.829,1.105,0.046,Color.WHITE)
+		glass.mount(parent,Geo.emissive_mat(Color("ffc360"),1.02))
+		m.board(at+Vector3(0,0.573,0.057),Vector3(0.077,1.167,0.094),WOOD)
+		m.board(at+Vector3(0,0.66,0.059),Vector3(1.086,0.083,0.097),WOOD)
+		m.board(at,Vector3(1.229,0.132,0.408),HONEY)
+
+
+static func _tower(m: Timber) -> void:
+	m.turn(Vector3.ZERO,[Vector2(1.19,-0.155),Vector2(1.185,0.398),
+		Vector2(1.079,0.5),Vector2(0.874,3.502)],STONE,10)
+	for h in [0.496,1.74,2.95]:
+		m.post(Vector3.UP*h,1.174-0.071*h,0.135,BEAM,10)
+	for i in 5:
+		var b := Basis(Vector3.UP,TAU*i/5)
+		m.board(Vector3.UP*2.319+b.z*0.944,Vector3(0.26,0.746,0.123),SLATE,b,0.087)
+		m.board(Vector3.UP*2.319+b.z*1.011,Vector3(0.112,0.607,0.044),BRASS,b)
+		m.post(Vector3.UP*3.918+b.z*1.012,0.114,1.485,WOOD)
+		m.beam(Vector3.UP*2.85+b.z*0.875,Vector3.UP*3.309+b.z*1.315,0.125,0.132,WOOD)
+	m.post(Vector3.UP*3.354,1.431,0.22,BEAM,10)
+	m.post(Vector3.UP*3.654,1.267,0.39,HONEY,10)
+	m.post(Vector3.UP*3.852,1.318,0.087,BEAM,10)
+	m.turn(Vector3.UP*4.116,[Vector2(0.321,-0.148),Vector2(0.177,0.092),
+		Vector2(0.15,0.312)],BRASS)
+	for i in 3:
+		var r := 1.653 - i*0.526
+		m.turn(Vector3.UP*(4.421+i*0.487),[Vector2(r,0),Vector2(r,0.129),
+			Vector2(r-0.587,0.618)],TEAL.lightened(i*0.067),10)
+	m.post(Vector3.UP*6.277,0.056,0.835,BRASS)
+	m.cut([Vector3(0,6.078,0),Vector3(1.074,6.373,0),Vector3(0,6.555,0)],
+		Vector3.BACK*0.057,TERRA)
+
+
+static func _wall(m: Timber) -> void:
+	for j in 4:
+		var count := 3+j%2
+		for i in count:
+			var w := 2.58/count
+			var at := Vector3(-1.29+w*(i+0.5),0.187+j*0.377,0)
+			m.board(at,Vector3(w-0.016,0.364,0.56),STONE.lightened(((i*7+j)%4)*0.048),
+				Basis.IDENTITY,0.051)
+	m.board(Vector3.UP*1.56,Vector3(2.603,0.138,0.618),BEAM)
+	for x in [-1.036,-0.347,0.347,1.036]:
+		m.board(Vector3(x,1.781,0),Vector3(0.482,0.329,0.621),STONE,Basis.IDENTITY,0.039)
+		m.board(Vector3(x,1.935,0),Vector3(0.527,0.103,0.66),TERRA,Basis.IDENTITY,0.037)
+
+
+static func _engine(parent: Node3D, m: Timber) -> void:
+	m.board(Vector3.UP*0.168,Vector3(2.613,0.456,1.908),SLATE,Basis.IDENTITY,0.11)
+	m.board(Vector3.UP*0.923,Vector3(2.406,1.162,1.571),IRON,Basis.IDENTITY,0.132)
+	var boiler := Vector3(0.15,1.658,-0.063)
+	var side := Basis(Vector3.BACK,-PI/2)
+	m.post(boiler,0.64,1.996,TERRA,12,side)
+	for x in [-0.845,0.12,1.105]:
+		m.post(boiler+Vector3.RIGHT*(x-0.15),0.672,0.102,BRASS,12,side)
+	for x in [-1.086,-0.053]:
+		m.post(Vector3(x,1.046,0.827),0.055,1.287,BRASS)
+	m.turn(Vector3(-0.559,1.976,0),[Vector2(0.347,0),Vector2(0.226,0.461),
+		Vector2(0.226,1.056),Vector2(0.321,1.234)],SLATE)
+	for y in [2.483,3.101]:
+		m.post(Vector3(-0.559,y,0),0.286,0.082,BRASS)
+	var dial := Vector3(0.703,1.754,0.601)
+	m.post(dial,0.261,0.216,BRASS,12,FACE)
+	m.post(dial+Vector3.BACK*0.112,0.218,0.026,CREAM,12,FACE)
+	m.beam(dial+Vector3(0,0,0.15),dial+Vector3(0.104,0.126,0.15),0.032,0.048,TERRA)
+	m.arch(Vector3(0.597,0.455,0.83),0.93,0.946,0.183,BRASS)
+	var fire := Timber.new()
+	fire.arch(Vector3(0.597,0.514,0.85),0.78,0.793,0.061,Color.WHITE)
+	fire.mount(parent, Geo.emissive_mat(Color("ff7022"),1.8)).name = "Bara"
+	for x in [0.316,0.5,0.694,0.878]:
+		m.board(Vector3(x,0.848,0.877),Vector3(0.055,0.772,0.054),IRON)
+	var gear := Timber.new()
+	Props.wheel(gear,Vector3.ZERO,0.52,Basis.IDENTITY,BRASS,true)
+	var spin := gear.mount(parent)
+	spin.position = Vector3(-0.558,1.018,0.948)
+	spin.name = "Roda"
+
+
+## Syarat bahan bakar yang sama dengan produksi harian mesin desa.
+static func drive(node: Node3D, coal: float, delta: float) -> void:
+	node.get_node("Bara").visible = coal >= 2.0
+	if coal >= 2.0:
+		node.get_node("Roda").rotation.z += delta*1.15
+
+
+static func _mine(m: Timber) -> void:
+	m.arch(Vector3(0,0,0.019),2.65,2.018,0.782,BEAM)
+	m.arch(Vector3(0,0,0.072),1.986,1.777,0.178,Color("211c2c"))
+	for side: float in [-1,1]:
+		var x := side*1.102
+		m.board(Vector3(x,0.876,0.156),Vector3(0.252,1.932,0.404),WOOD)
+		for y in [0.307,1.546]:
+			m.board(Vector3(x,y,0.164),Vector3(0.303,0.133,0.443),IRON)
+			m.post(Vector3(x,y,0.394),0.041,0.046,BRASS,6,FACE)
+		m.beam(Vector3(x,1.045,0.193),Vector3(0.489*side,1.841,0.193),0.197,0.296,HONEY)
+		m.board(Vector3(0.383*side,0.093,0.476),Vector3(0.083,0.107,1.181),SLATE)
+		m.post(Vector3(side*0.45,0.242,0.738),0.144,0.13,IRON,10,Basis(Vector3.BACK,PI/2))
+	m.board(Vector3(0,1.863,0.174),Vector3(2.778,0.299,0.43),HONEY,Basis.IDENTITY,0.09)
+	m.board(Vector3(0,0.521,0.686),Vector3(1.024,0.448,0.669),SLATE,Basis.IDENTITY,0.062)
+	for y in [0.366,0.732]:
+		m.board(Vector3(0,y,0.691),Vector3(1.095,0.065,0.719),IRON)
+	for i in 5:
+		m.board(Vector3(0.163*(i-2),0.78,0.673+0.098*(i%2)),
+			Vector3(0.349,0.205,0.343),IRON.lightened(0.067*(i%3)),
+			Basis(Vector3.BACK,i*1.612),0.058)
+
+
+static func _bench(m: Timber) -> void:
+	for x in [-0.533,0.533]:
+		for z in [-0.315,0.315]:
+			m.board(Vector3(x,0.453,z),Vector3(0.14,0.922,0.155),BEAM)
+			m.board(Vector3(x,0.23,z),Vector3(0.16,0.081,0.171),BRASS)
+	for y in [0.318,0.905]:
+		for i in 3:
+			m.board(Vector3(0,y,0.3*(i-1)),Vector3(1.372,0.172,0.292),
+				HONEY.darkened(i*0.064),Basis.IDENTITY,0.035)
+	# Ragum besi dengan rahang terpisah dan engkol.
+	for x in [-0.424,-0.082]:
+		m.board(Vector3(x,1.145,0.215),Vector3(0.15,0.319,0.36),SLATE,Basis.IDENTITY,0.042)
+	m.post(Vector3(-0.166,1.084,0.214),0.044,0.815,IRON,8,Basis(Vector3.BACK,PI/2))
+	m.post(Vector3(0.221,1.09,0.214),0.031,0.494,BRASS)
+	m.beam(Vector3(0.421,1.034,0.131),Vector3(0.194,1.034,-0.322),0.071,0.071,WOOD)
+	m.board(Vector3(0.145,1.078,-0.289),Vector3(0.385,0.158,0.132),IRON,
+		Basis(Vector3.UP,0.455),0.031)

@@ -3,6 +3,7 @@ extends RefCounted
 ## dan asap mengikuti keadaan bengkel serta pompa per desa,
 ## isi lapak mengikuti kelas stok lumbung desanya.
 
+const DynamicView = preload("res://scripts/dynamic_view.gd")
 const Decor = preload("res://scripts/world_decor.gd")
 
 
@@ -37,7 +38,10 @@ static func sync_stalls(world: Dictionary, sim: RefCounted) -> void:
 static func sync_machines(world: Dictionary, sim: RefCounted,
 		delta: float) -> void:
 	for entry in world.get("gears", []):
-		if bool(sim.workshop_by_village.get(entry["village"], false)):
+		var active := bool(sim.workshop_by_village.get(entry["village"], false))
+		entry["fire"].visible = active
+		entry["light"].visible = active
+		if active:
 			(entry["node"] as Node3D).rotation.z += delta * 0.85
 	for entry in world.get("smokes", []):
 		var emitting := true
@@ -74,3 +78,50 @@ static func sync_identity(main: Node, sim: RefCounted,
 		world_data.height_at(fresh.pos.x, fresh.pos.y) + 0.2,
 		fresh.pos.y)
 	return sim.player_person_id
+
+
+## Sinkron view struktur dari record. Sembunyi statis terikat
+## building_id dan idempoten: tetangga tidak ikut hilang.
+static func structures(main: Node3D, _sim, _builder, _dynamic_nodes: Dictionary,
+		_world_data) -> void:
+	var seen: Dictionary = {}
+	for b in _sim.world.buildings:
+		if b.kind == "pohon" and b.condition <= 0.0:
+			_builder.hide_tree_at(b.pos)
+			continue
+		if b.condition <= 0.0 and b.kind in ["rumah", "kuil", "bengkel",
+				"pasar", "sumur", "ladang"]:
+			_builder.hide_structure_by_id(b.building_id, b.pos)
+			continue
+		if b.kind not in ["pagar", "peti", "pohon-tanam",
+				"rumah-pemain", "alat", "gudang", "menara", "tembok",
+				"mesin", "tambang"]:
+			continue
+		seen[b.building_id] = true
+		if b.condition <= 0.0:
+			if _dynamic_nodes.has(b.building_id):
+				(_dynamic_nodes[b.building_id] as Node3D).queue_free()
+				_dynamic_nodes.erase(b.building_id)
+			continue
+		if _dynamic_nodes.has(b.building_id):
+			var node = _dynamic_nodes[b.building_id] as Node3D
+			node.position.y = _world_data.height_at(b.pos.x, b.pos.y)
+			continue
+		var node = DynamicView.build_node(b.kind, b.condition)
+		node.position = Vector3(b.pos.x,
+			_world_data.height_at(b.pos.x, b.pos.y), b.pos.y)
+		main.add_child(node)
+		if b.kind == "mesin":
+			node.set_meta("village", b.village)
+		_dynamic_nodes[b.building_id] = node
+	for bid in _dynamic_nodes.keys():
+		if not seen.has(bid):
+			(_dynamic_nodes[bid] as Node3D).queue_free()
+			_dynamic_nodes.erase(bid)
+
+
+static func drive_engines(nodes: Dictionary, sim, delta: float) -> void:
+	for id in nodes:
+		var node: Node3D = nodes[id]
+		if node.has_meta("village"):
+			DynamicView.drive(node, sim.coal_by_village[node.get_meta("village")], delta)

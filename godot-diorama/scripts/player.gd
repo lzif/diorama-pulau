@@ -2,7 +2,7 @@ extends CharacterBody3D
 ## Pemain chibi: joystick sentuh dari HUD atau WASD, relatif arah kamera.
 
 const Factory = preload("res://scripts/character_factory.gd")
-const Geo = preload("res://scripts/geo.gd")
+const Props = preload("res://scripts/hand_props.gd")
 
 var joystick_vector := Vector2.ZERO
 var camera_yaw := 0.0
@@ -18,6 +18,8 @@ var _work_tool := ""
 var _work_phase := 0.0
 var work_phase_hold := false
 var _tools: Dictionary = {}
+var _bowl: Node3D
+var _meal_left := 0.0
 
 const SPEED := 7.5
 const GRAVITY := 22.0
@@ -54,6 +56,8 @@ func set_face_identity(person_id: int) -> void:
 	if person_id == _identity_id:
 		return
 	_identity_id = person_id
+	_meal_left = 0.0
+	_bowl = null
 	if _parts.has("root"):
 		(_parts["root"] as Node3D).queue_free()
 	var rng := RandomNumberGenerator.new()
@@ -69,40 +73,24 @@ func set_face_identity(person_id: int) -> void:
 
 func _build_tools() -> void:
 	var arm_r := _parts["arm_r"] as Node3D
-	var wood := Color(0.52, 0.38, 0.25)
-	var steel := Color(0.62, 0.66, 0.70)
-	# Kapak: gagang panjang, mata lebar di ujung.
-	var axe := Node3D.new()
-	axe.position = Vector3(0, -0.50, 0.06)
-	arm_r.add_child(axe)
-	Geo.cyl(axe, Vector3(0, -0.28, 0.10), 0.035, 0.85, wood,
-		Vector3(0.5, 0, 0), 7)
-	Geo.box(axe, Vector3(0, -0.62, 0.32), Vector3(0.06, 0.34, 0.30),
-		steel, Vector3(0.5, 0, 0))
-	# Palu: gagang pendek, kepala balok.
-	var hammer := Node3D.new()
-	hammer.position = Vector3(0, -0.50, 0.06)
-	arm_r.add_child(hammer)
-	Geo.cyl(hammer, Vector3(0, -0.22, 0.08), 0.035, 0.62, wood,
-		Vector3(0.5, 0, 0), 7)
-	Geo.box(hammer, Vector3(0, -0.48, 0.24), Vector3(0.30, 0.16, 0.16),
-		steel, Vector3(0.5, 0, 0))
-	# Sekop: gagang panjang, mata datar.
-	var shovel := Node3D.new()
-	shovel.position = Vector3(0, -0.50, 0.06)
-	arm_r.add_child(shovel)
-	Geo.cyl(shovel, Vector3(0, -0.30, 0.10), 0.032, 0.90, wood,
-		Vector3(0.55, 0, 0), 7)
-	Geo.box(shovel, Vector3(0, -0.70, 0.36), Vector3(0.26, 0.34, 0.05),
-		steel, Vector3(0.55, 0, 0))
-	_tools = {"kapak": axe, "palu": hammer, "sekop": shovel}
-	for tool in _tools.values():
-		(tool as Node3D).visible = false
+	for kind in ["kapak", "palu", "sekop"]:
+		_tools[kind] = Props.tool(arm_r, kind)
+
+
+## Hasil makan sudah diputuskan simulasi. Gestur ini tidak
+## mengunci input, dan langsung memberi jalan pada aksi fisik.
+func play_meal() -> void:
+	if _bowl == null:
+		_bowl = Props.bowl(_parts.body)
+	_meal_left = 1.08
 
 
 ## Mulai ayunan kerja menghadap titik sasaran.
 func start_work(tool: String, target: Vector2) -> void:
 	_work_tool = tool
+	_meal_left = 0.0
+	if _bowl != null:
+		_bowl.visible = false
 	_work_phase = 0.0
 	for key in _tools:
 		(_tools[key] as Node3D).visible = key == tool
@@ -119,7 +107,7 @@ func stop_work() -> void:
 		(tool as Node3D).visible = false
 	if not _parts.is_empty():
 		Factory.animate_walk(_parts, 0.0, 0.0)
-		(_parts["body"] as Node3D).rotation.x = 0.0
+		Factory.update_skin(_parts)
 
 
 func is_working() -> bool:
@@ -132,21 +120,24 @@ func _animate_work(delta: float) -> void:
 	if not work_phase_hold:
 		_work_phase += delta / 0.65
 	var t := fposmod(_work_phase, 1.0)
-	var swing: float
-	if t < 0.45:
-		swing = lerpf(0.55, -2.15, smoothstep(0.0, 0.45, t))
-	elif t < 0.62:
-		swing = lerpf(-2.15, 0.85, pow((t - 0.45) / 0.17, 1.6))
-	else:
-		swing = lerpf(0.85, 0.55, (t - 0.62) / 0.38)
-	(_parts["arm_r"] as Node3D).rotation.x = swing
-	(_parts["arm_l"] as Node3D).rotation.x = swing * 0.55
-	(_parts["leg_l"] as Node3D).rotation.x = 0.28
-	(_parts["leg_r"] as Node3D).rotation.x = -0.28
-	var lean := clampf((swing + 0.4) * 0.16, -0.22, 0.24)
-	(_parts["body"] as Node3D).rotation.x = lean
-	(_parts["body"] as Node3D).position.y = -absf(lean) * 0.10
-	(_parts["head"] as Node3D).rotation.z = lean * 0.25
+	Factory.animate_walk(_parts, 0.0, 0.0)
+	# Ayun ke +Z, sepanjang arah hadap badan. Saat kontak, mata alat
+	# berada di depan pemain. Hantaman serempak dengan WorkAction.hit.
+	var lift := smoothstep(0.0, 0.45, t)
+	var strike := smoothstep(0.45, 0.62, t)
+	var recover := smoothstep(0.64, 1.0, t)
+	var pull := lift - strike
+	var push := strike - recover
+	var low := 0.76 if _work_tool == "sekop" else 1.37
+	var kick := sin((t - 0.62) * 37.0) * push * 0.073
+	var swing := -1.18 - pull * 1.58 + (1.18 - low) * push - kick
+	_parts.arm_r.rotation = Vector3(swing, -0.17, 0.16 + 0.26 * pull)
+	_parts.arm_l.rotation = Vector3(-0.75 - pull * 0.25 + push * 0.55, 0, -0.25 - push * 0.23)
+	_parts.leg_l.rotation.x = 0.237
+	_parts.leg_r.rotation.x = -0.293
+	_parts.body.rotation = Vector3(-0.114 * pull + 0.34 * push, 0.22 * pull - 0.18 * push, 0.07 * push)
+	_parts.body.position = Vector3(0, -0.026 * push, 0.146 * push)
+	_parts.head.rotation = Vector3(0.14 + 0.06 * pull - 0.15 * push, -0.12 * pull, kick)
 
 
 func _physics_process(delta: float) -> void:
@@ -197,3 +188,10 @@ func _physics_process(delta: float) -> void:
 		_animate_work(delta)
 	else:
 		Factory.animate_walk(_parts, _phase, speed_amount)
+		if _meal_left > 0.0:
+			_meal_left = maxf(_meal_left - delta, 0.0)
+			var t := 1.08 - _meal_left
+			var amount := smoothstep(0, 0.44, t) - smoothstep(0.75, 1.08, t)
+			Props.sip(_parts, _bowl, amount)
+			_bowl.visible = _meal_left > 0.0
+	Factory.update_skin(_parts)

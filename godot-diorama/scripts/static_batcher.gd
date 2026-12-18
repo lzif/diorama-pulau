@@ -13,7 +13,8 @@ static func _material() -> StandardMaterial3D:
 	if _batch_mat == null:
 		_batch_mat = StandardMaterial3D.new()
 		_batch_mat.vertex_color_use_as_albedo = true
-		_batch_mat.roughness = 0.95
+		_batch_mat.vertex_color_is_srgb = true
+		_batch_mat.roughness = 0.82
 		_batch_mat.metallic = 0.0
 		_batch_mat.metallic_specular = 0.18
 	return _batch_mat
@@ -33,6 +34,8 @@ static func _batchable(mi: MeshInstance3D) -> bool:
 	if mi.has_meta("no_batch"):
 		return false
 	var mat = _mesh_material(mi)
+	if mat is ShaderMaterial:
+		return false
 	if mat is StandardMaterial3D:
 		var sm := mat as StandardMaterial3D
 		if sm.emission_enabled:
@@ -78,6 +81,7 @@ static func _merge(parent: Node3D, meshes: Array,
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
 	var parent_inv := _world_transform(parent).affine_inverse()
 	for mi in meshes:
 		var inst := mi as MeshInstance3D
@@ -94,19 +98,19 @@ static func _merge(parent: Node3D, meshes: Array,
 			base = (mat as StandardMaterial3D).albedo_color
 		var xf := parent_inv * _world_transform(inst)
 		var normal_basis := xf.basis.inverse().transposed()
-		var count := index.size() if not index.is_empty() \
-			else src_verts.size()
-		for i in count:
-			var vi := index[i] if not index.is_empty() else i
+		# Pertahankan indeks, terutama potongan kayu berbidang empat.
+		var start := verts.size()
+		for vi in src_verts.size():
 			verts.append(xf * src_verts[vi])
-			if vi < src_normals.size():
-				normals.append((normal_basis * src_normals[vi]).normalized())
-			else:
-				normals.append(Vector3.UP)
-			if vi < src_colors.size():
-				colors.append(src_colors[vi] * base)
-			else:
-				colors.append(base)
+			normals.append((normal_basis * src_normals[vi]).normalized()
+				if vi < src_normals.size() else Vector3.UP)
+			colors.append(src_colors[vi] * base if vi < src_colors.size() else base)
+		if index.is_empty():
+			for vi in src_verts.size():
+				indices.append(start + vi)
+		else:
+			for vi in index:
+				indices.append(start + vi)
 	if verts.is_empty():
 		return null
 	var arrays: Array = []
@@ -114,6 +118,7 @@ static func _merge(parent: Node3D, meshes: Array,
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, _material())
@@ -162,7 +167,9 @@ static func batch_world(builder: Node3D, roofs: Array) -> void:
 		out_root = root
 		var meshes: Array = []
 		_collect(root, meshes)
-		var merged := _merge_group(root, meshes)
+		# Timber sudah menghasilkan satu mesh berindeks per rumah.
+		if meshes.size() > 1:
+			_merge_group(root, meshes)
 		var nodes: Array = []
 		_collect_all(root, nodes)
 		entry["nodes"] = nodes

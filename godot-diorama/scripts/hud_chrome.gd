@@ -179,3 +179,38 @@ func process_inertia(delta: float, panel: PanelContainer,
 		- int(_drag_velocity * delta))
 	_drag_velocity = lerpf(_drag_velocity, 0.0,
 		clampf(delta * 5.0, 0.0, 1.0))
+
+
+const CARD_BG := Color(0.145, 0.114, 0.086, 0.92)
+const CARD_BORDER := Color(0.788, 0.639, 0.361, 0.55)
+
+
+func round_button(text: String, diameter: float, font_size: int,
+		primary: bool = false) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(diameter, diameter)
+	b.size = Vector2(diameter, diameter)
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_color_override("font_color",
+		Color(0.918, 1.0, 0.973) if primary else CREAM)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.165, 0.427, 0.365, 0.96) if primary else CARD_BG
+	normal.border_color = Color(0.910, 0.812, 0.588) if primary else CARD_BORDER
+	normal.set_border_width_all(3 if primary else 2)
+	normal.set_corner_radius_all(int(diameter / 2.0))
+	normal.shadow_color = Color(0, 0, 0, 0.45)
+	normal.shadow_size = 10
+	normal.shadow_offset = Vector2(0, 4)
+	normal.content_margin_left = 10
+	normal.content_margin_right = 10
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color(0.247, 0.490, 0.431, 0.98) if primary \
+		else Color(0.20, 0.16, 0.11, 0.96)
+	pressed.border_color = TEAL
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", pressed)
+	b.add_theme_stylebox_override("pressed", pressed)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	return b

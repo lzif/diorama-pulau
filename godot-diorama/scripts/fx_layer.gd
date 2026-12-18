@@ -2,6 +2,7 @@ extends Node3D
 ## Efek hasil aksi dan penanda sasaran. Node dipakai ulang,
 ## jumlah terbatas supaya draw call tidak meledak.
 
+const Timber = preload("res://scripts/timber.gd")
 const Geo = preload("res://scripts/geo.gd")
 
 var world_data: RefCounted = null
@@ -29,11 +30,11 @@ func _ready() -> void:
 	_marker = Node3D.new()
 	add_child(_marker)
 	_marker_ring = _flat_ring(_marker, 0.62, Color(0.35, 0.95, 0.88))
-	_marker_tip = Geo.cone(_marker, Vector3(0, 2.28, 0), 0.26, 0.58,
-		Color(1.0, 0.78, 0.30), 8)
-	_marker_tip.rotation.x = PI
-	_marker_tip.material_override = Geo.emissive_mat(
-		Color(1.0, 0.78, 0.30), 2.4)
+	# Permata dengan dua lereng menangkap cahaya saat berputar.
+	var jewel := Timber.new()
+	jewel.turn(Vector3.ZERO,[Vector2(0.009,-0.263),Vector2(0.198,0.081),
+		Vector2(0.091,0.211)],Color.WHITE,5)
+	_marker_tip = jewel.mount(_marker,Geo.emissive_mat(Color("ffb622"),1.48))
 	_marker_tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_marker.visible = false
 	_player_ring = _flat_ring(self, 0.55, Color(1.0, 0.92, 0.72))
@@ -53,7 +54,7 @@ func _ready() -> void:
 
 func _flat_ring(parent: Node3D, radius: float, color: Color) -> MeshInstance3D:
 	var torus := TorusMesh.new()
-	torus.inner_radius = radius - 0.09
+	torus.inner_radius = radius - 0.115
 	torus.outer_radius = radius
 	torus.rings = 28
 	torus.ring_segments = 6
@@ -61,7 +62,7 @@ func _flat_ring(parent: Node3D, radius: float, color: Color) -> MeshInstance3D:
 	m.albedo_color = color
 	m.emission_enabled = true
 	m.emission = color
-	m.emission_energy_multiplier = 1.4
+	m.emission_energy_multiplier = 2.0
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	torus.material = m
 	var mi := MeshInstance3D.new()
@@ -83,7 +84,7 @@ func set_marker(pos: Vector2, radius: float, color: Color,
 	(_marker_ring.mesh as TorusMesh).material.emission = color
 	_tip_base = tip_height
 	_marker_tip.position.y = tip_height
-	_marker_tip.visible = radius < 2.0
+	_marker_tip.visible = radius < 2.0 and tip_height > 0.0
 
 
 func hide_marker() -> void:
@@ -92,7 +93,7 @@ func hide_marker() -> void:
 
 func set_player_pos(pos: Vector3) -> void:
 	_player_ring.position = Vector3(pos.x,
-		_ground_y(pos.x, pos.z) + 0.07, pos.z)
+		_ground_y(pos.x, pos.z) + 0.109, pos.z)
 
 
 ## Bayangan titik bangun, sama persis dengan titik eksekusi.
@@ -131,6 +132,38 @@ func spawn_ring(pos: Vector2, color: Color) -> void:
 	_effects.append({"node": node, "t": 0.0, "life": 1.1, "kind": "ring"})
 
 
+## Serpih yang terpental dari titik hantam, satu draw call per ayunan.
+func impact(pos: Vector2, chopping: bool) -> void:
+	var chips := MultiMesh.new()
+	chips.transform_format = MultiMesh.TRANSFORM_3D
+	chips.instance_count = 8
+	var shard := Timber.new()
+	shard.cut([Vector3(-0.032,-0.073,0),Vector3(0.042,-0.062,0),
+		Vector3(0.032,0.058,0),Vector3(-0.027,0.094,0)],Vector3.BACK*0.048,
+		Color("e6a35c") if chopping else Color("ffce62"))
+	chips.mesh = shard.mesh()
+	var burst := MultiMeshInstance3D.new()
+	burst.multimesh = chips
+	burst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	burst.position = Vector3(pos.x, _ground_y(pos.x,pos.y)+0.53, pos.y)
+	add_child(burst)
+	_effects.append({"node": burst, "t": 0.0, "life": 0.56, "kind": "chips"})
+
+
+func _scatter(chips: MultiMesh, t: float) -> void:
+	for i in chips.instance_count:
+		chips.set_instance_transform(i, shard_transform(i,t))
+
+
+static func shard_transform(i: int, t: float) -> Transform3D:
+	var a := float(i)*2.39996
+	var radius := 0.17 + t*(0.84 + 0.28*(i%3))
+	var h := t*(1.98 + 0.31*(i%4)) - 3.42*t*t
+	var p := Vector3(radius*cos(a), maxf(h, -0.392), radius*sin(a))
+	var spin := Basis.from_euler(Vector3(a+t*6.0, a, t*8.0))
+	return Transform3D(spin.scaled(Vector3.ONE*(1.0-t*t)),p)
+
+
 func spawn_float(pos: Vector2, text: String, color: Color) -> void:
 	if text == "":
 		return
@@ -154,17 +187,17 @@ func spawn_rain(pos: Vector2) -> void:
 	var gy = _ground_y(pos.x, pos.y)
 	node.position = Vector3(pos.x, gy, pos.y)
 	add_child(node)
-	var rain_mat := Geo.emissive_mat(Color(0.55, 0.82, 1.0), 1.6)
-	for i in 14:
-		var ang = float(i) * 2.39996
-		var rad = 0.5 + float(i % 5) * 0.55
-		Geo.box(node, Vector3(cos(ang) * rad, 2.6 + float(i % 3) * 0.8,
-			sin(ang) * rad), Vector3(0.045, 1.15, 0.045),
-			Color(0.55, 0.82, 1.0), Vector3(0.18, 0, 0.10), rain_mat)
-	_flat_ring(node, 1.7, Color(0.45, 0.78, 0.98))
-	Geo.cyl(node, Vector3(0, 0.06, 0), 1.15, 0.05,
-		Color(0.25, 0.58, 0.78), Vector3.ZERO, 16)
-	_effects.append({"node": node, "t": 0.0, "life": 2.4, "kind": "rain"})
+	var drops := Timber.new()
+	for i in 34:
+		var a := float(i)*2.39996
+		var r := 0.66 + float(i%7)*0.40
+		var p := Vector3(cos(a)*r, 0.84 + float(i%9)*0.64, sin(a)*r)
+		drops.beam(p,p+Vector3(-0.065,0.552,0.065),0.032,0.028,Color.WHITE)
+	var shower := drops.mount(node,Geo.emissive_mat(Color("7dcaff"),1.04))
+	shower.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var ring := _flat_ring(node, 1.7, Color(0.45, 0.78, 0.98))
+	_effects.append({"node": node, "t": 0.0, "life": 2.4, "kind": "rain",
+		"shower": shower, "ring": ring})
 
 
 ## Titik sambaran petir diperlihatkan: batang cahaya, cincin,
@@ -175,10 +208,17 @@ func spawn_lightning(pos: Vector2) -> void:
 	node.position = Vector3(pos.x, gy, pos.y)
 	add_child(node)
 	var bolt_mat := Geo.emissive_mat(Color(0.75, 0.92, 1.0), 4.0)
-	Geo.box(node, Vector3(0, 5.0, 0), Vector3(0.16, 10.0, 0.16),
-		Color(0.8, 0.95, 1.0), Vector3(0, 0, 0.06), bolt_mat)
-	Geo.box(node, Vector3(0.35, 7.2, 0), Vector3(0.10, 3.4, 0.10),
-		Color(0.8, 0.95, 1.0), Vector3(0, 0, -0.5), bolt_mat)
+	var fork := Timber.new()
+	var prev := Vector3.ZERO
+	for i in 10:
+		var end := Vector3(0.62*sin(i*2.154), i+1, 0.274*cos(i*2.173))
+		fork.beam(prev,end,0.112,0.079,Color.WHITE)
+		if i == 3 or i == 6:
+			var elbow := end + Vector3(0.83,-0.63,-0.17)
+			fork.beam(end,elbow,0.066,0.042,Color.WHITE)
+			fork.beam(elbow,elbow+Vector3(0.275,-0.799,0.196),0.039,0.041,Color.WHITE)
+		prev = end
+	fork.mount(node,bolt_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_flat_ring(node, 1.5, Color(0.75, 0.92, 1.0))
 	Geo.cyl(node, Vector3(0, 0.05, 0), 0.85, 0.08,
 		Color(0.16, 0.13, 0.11), Vector3.ZERO, 14)
@@ -192,10 +232,18 @@ func spawn_transfer(from_pos: Vector2, to_pos: Vector2,
 	var node := Node3D.new()
 	add_child(node)
 	if bowl:
-		Geo.cyl(node, Vector3.ZERO, 0.20, 0.14,
-			Color(0.52, 0.36, 0.20), Vector3.ZERO, 12, null, 0.27)
-		Geo.sphere(node, Vector3(0, 0.09, 0), 0.16,
-			Color(0.94, 0.72, 0.34), Vector3(1, 0.55, 1))
+		var turned := Timber.new()
+		turned.turn(Vector3.ZERO,[Vector2(0.139,-0.131),Vector2(0.249,-0.047),
+			Vector2(0.296,0.067)],Color("8f4530"),12)
+		turned.post(Vector3.UP*0.071,0.302,0.041,Color("f6b352"),12)
+		turned.mount(node)
+		var meal := Timber.new()
+		meal.turn(Vector3.ZERO,[Vector2(0.259,0.079),Vector2(0.198,0.162),
+			Vector2(0.084,0.197)],Color("ffe1a2"),9)
+		for i in 3:
+			meal.post(Vector3(0.115*cos(i*2),0.175,0.115*sin(i*2)),0.055,
+				0.061,Color("ec743b") if i == 0 else Color("769b3f"),6)
+		meal.mount(node)
 	else:
 		Geo.sphere(node, Vector3.ZERO, 0.17, Color(0.95, 0.72, 0.32))
 	_effects.append({"node": node, "t": 0.0, "life": 0.9,
@@ -216,7 +264,7 @@ func _process(delta: float) -> void:
 	_elapsed += delta
 	if _marker.visible:
 		_marker_tip.position.y = _tip_base + sin(_elapsed * 5.0) * 0.12
-		_marker_ring.rotation.y += delta * 0.8
+		_marker_tip.rotation.y += delta * 1.9
 	var alive: Array = []
 	for fx in _effects:
 		if not (_hold_transfer and String(fx["kind"]) == "transfer"):
@@ -227,16 +275,22 @@ func _process(delta: float) -> void:
 			node.queue_free()
 			continue
 		match String(fx["kind"]):
+			"chips":
+				_scatter((node as MultiMeshInstance3D).multimesh, t)
 			"ring":
-				var s = 0.6 + t * 2.2
+				var s := 0.55 + 1.48*(1.0-pow(1.0-t,3))
 				node.scale = Vector3(s, 1.0, s)
+				(node.get_child(0) as MeshInstance3D).transparency = t*t
 			"float":
 				node.position.y += delta * 0.75
 				(node as Label3D).modulate.a = 1.0 - t * t
 			"bolt":
 				node.visible = t < 0.35 or (t > 0.5 and t < 0.7) or t > 0.85
 			"rain":
-				node.position.y -= delta * 1.4
+				fx.shower.position.y = -fmod(t*12.0, 4.1)
+				var ripple := fmod(t*3.0,1.0)
+				fx.ring.scale = Vector3.ONE*(0.5+ripple)
+				fx.ring.transparency = ripple*ripple
 			"transfer":
 				var a: Vector2 = fx["from"]
 				var b: Vector2 = fx["to"]

@@ -28,9 +28,8 @@ const SIM_TICK_SECONDS := 0.5
 var _player: CharacterBody3D
 var _camera_rig: Node3D
 var _hud: CanvasLayer
-var _sun: DirectionalLight3D
-var _env: Environment
-var _sky_mat: ProceduralSkyMaterial
+const Daylight = preload("res://scripts/daylight.gd")
+var _light := Daylight.new()
 var _world: Dictionary = {}
 var _time_current: Dictionary = {}
 var _time_target: Dictionary = {}
@@ -70,39 +69,11 @@ var _shot_work_hold := false
 var _guide_snoozed := false
 var _ghost_build_kind := "peti"
 
-const TIME_PRESETS := {
-	"pagi": {
-		"sun_rot": Vector3(-52.0, -38.0, 0.0),
-		"sun_color": Color(1.0, 0.94, 0.82), "sun_energy": 1.02,
-		"sky_top": Color(0.36, 0.66, 0.94), "sky_horizon": Color(0.94, 0.88, 0.72),
-		"ground": Color(0.45, 0.62, 0.50),
-		"ambient": Color(0.72, 0.82, 0.92), "ambient_energy": 0.36,
-		"fog": Color(0.88, 0.90, 0.82), "fog_density": 0.0007,
-		"lamp": 0.0, "lamp_glow": 0.45, "rune": 1.6, "window": 0.3,
-	},
-	"senja": {
-		"sun_rot": Vector3(-14.0, -112.0, 0.0),
-		"sun_color": Color(1.0, 0.62, 0.38), "sun_energy": 1.05,
-		"sky_top": Color(0.36, 0.42, 0.72), "sky_horizon": Color(0.99, 0.66, 0.42),
-		"ground": Color(0.42, 0.36, 0.34),
-		"ambient": Color(0.72, 0.58, 0.62), "ambient_energy": 0.30,
-		"fog": Color(0.94, 0.66, 0.48), "fog_density": 0.0022,
-		"lamp": 1.0, "lamp_glow": 2.6, "rune": 2.8, "window": 2.0,
-	},
-	"malam": {
-		"sun_rot": Vector3(-38.0, 128.0, 0.0),
-		"sun_color": Color(0.62, 0.72, 0.98), "sun_energy": 0.44,
-		"sky_top": Color(0.04, 0.10, 0.26), "sky_horizon": Color(0.10, 0.30, 0.42),
-		"ground": Color(0.08, 0.12, 0.16),
-		"ambient": Color(0.40, 0.52, 0.74), "ambient_energy": 0.40,
-		"fog": Color(0.13, 0.20, 0.36), "fog_density": 0.0028,
-		"lamp": 1.8, "lamp_glow": 3.8, "rune": 4.0, "window": 3.0,
-	},
-}
+const TIME_PRESETS := Daylight.PRESETS
 
 
 func _ready() -> void:
-	_build_environment()
+	_light.setup(self)
 	# Save dimuat sebelum dunia digambar supaya mutasi heightfield
 	# dari save adalah yang tergambar, bukan terrain dasar.
 	var load_result = SaveManager.load_with_status()
@@ -187,7 +158,7 @@ func _ready() -> void:
 	_work = WorkAction.new()
 	add_child(_work)
 	_work.hit.connect(func(at: Vector2) -> void:
-		_fx.spawn_ring(at, Color(0.92, 0.80, 0.55)))
+		_fx.impact(at, _work.cfg.get("target_kind","") in ["pohon","pohon-tanam"]))
 	if _load_status == "versi-masa-depan":
 		_hud.set_message("Save ini dari versi game lebih baru. Autosave dimatikan supaya save tidak tertimpa, perbarui game untuk melanjutkan.")
 	elif _load_status == "rusak":
@@ -214,38 +185,6 @@ func _setup_screenshot_mode() -> void:
 	_shot_mode = String(result[0])
 	_shot_out = String(result[1])
 	_shot_ctx = bool(result[2])
-
-
-func _build_environment() -> void:
-	_sun = DirectionalLight3D.new()
-	_sun.shadow_enabled = true
-	_sun.shadow_bias = 0.06
-	_sun.shadow_normal_bias = 1.6
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	_sun.directional_shadow_max_distance = 130.0
-	_sun.light_angular_distance = 1.2
-	add_child(_sun)
-
-	_sky_mat = ProceduralSkyMaterial.new()
-	_sky_mat.sun_angle_max = 24.0
-	_sky_mat.sun_curve = 0.08
-	var sky := Sky.new()
-	sky.sky_material = _sky_mat
-	_env = Environment.new()
-	_env.background_mode = Environment.BG_SKY
-	_env.sky = sky
-	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 0.94
-	_env.fog_enabled = true
-	_env.glow_enabled = true
-	_env.glow_intensity = 0.55
-	_env.glow_strength = 0.85
-	_env.glow_bloom = 0.08
-	var world_env := WorldEnvironment.new()
-	world_env.environment = _env
-	add_child(world_env)
 
 
 func _init_sim() -> void:
@@ -322,6 +261,7 @@ func _process(delta: float) -> void:
 		c.position.y = 3.1 + sin(_elapsed * 1.7 + c.global_position.x) * 0.16
 	WorldSync.sync_machines(_world, _sim, delta)
 	WorldSync.sync_stalls(_world, _sim)
+	WorldSync.drive_engines(_dynamic_nodes, _sim, delta)
 	if _creature != null:
 		_creature.sim_minute = _sim.minute_of_day
 		_creature.sim_radius = _engine.creature_radius()
@@ -348,25 +288,7 @@ func _process(delta: float) -> void:
 func _apply_time() -> void:
 	if _time_current.is_empty():
 		return
-	_sun.rotation_degrees = _time_current["sun_rot"]
-	_sun.light_color = _time_current["sun_color"]
-	_sun.light_energy = _time_current["sun_energy"]
-	_sky_mat.sky_top_color = _time_current["sky_top"]
-	_sky_mat.sky_horizon_color = _time_current["sky_horizon"]
-	_sky_mat.ground_bottom_color = (_time_current["ground"] as Color).darkened(0.25)
-	_sky_mat.ground_horizon_color = _time_current["sky_horizon"]
-	_env.ambient_light_color = _time_current["ambient"]
-	_env.ambient_light_energy = _time_current["ambient_energy"]
-	_env.fog_light_color = _time_current["fog"]
-	_env.fog_density = _time_current["fog_density"]
-	for light in _world.get("lamp_lights", []):
-		(light as OmniLight3D).light_energy = _time_current["lamp"]
-	for m in _world.get("lamp_mats", []):
-		(m as StandardMaterial3D).emission_energy_multiplier = _time_current["lamp_glow"]
-	for m in _world.get("rune_mats", []):
-		(m as StandardMaterial3D).emission_energy_multiplier = _time_current["rune"]
-	for m in _world.get("window_mats", []):
-		(m as StandardMaterial3D).emission_energy_multiplier = _time_current["window"]
+	_light.apply(_time_current, _world, _camera_rig.zoom_t, _elapsed)
 
 
 func _tick_sim(delta: float) -> void:
@@ -727,27 +649,9 @@ func _sync_sun_to_sim() -> void:
 	for i in keys.size() - 1:
 		if hour >= keys[i][0] and hour <= keys[i + 1][0]:
 			var t = (hour - keys[i][0]) / maxf(keys[i + 1][0] - keys[i][0], 0.01)
-			_time_target = _blend_presets(
+			_time_target = Daylight.blend(
 				TIME_PRESETS[keys[i][1]], TIME_PRESETS[keys[i + 1][1]], t)
 			return
-
-
-func _blend_presets(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
-	var out: Dictionary = {}
-	for key in a.keys():
-		var va = a[key]
-		var vb = b[key]
-		if va is Color:
-			out[key] = (va as Color).lerp(vb, t)
-		elif va is Vector3:
-			# Sudut matahari diblend lewat jalur terpendek.
-			var d = Vector3(
-				wrapf(vb.x - va.x, -180.0, 180.0),
-				wrapf(vb.y - va.y, -180.0, 180.0), 0.0)
-			out[key] = va + d * t
-		else:
-			out[key] = lerpf(float(va), float(vb), t)
-	return out
 
 
 ## Aksi fisik berdurasi dan beranimasi badan: nebang, bangun,
@@ -917,6 +821,8 @@ func _commit_action(action: String, person_id: int = -1,
 		_fx.spawn_ring(at, Color(0.45, 0.95, 0.85))
 		_fx.spawn_float(at, String(result.get("float_text", "")),
 			Color(1.0, 0.92, 0.72))
+		if action == "makan":
+			_player.play_meal()
 		if action in ["beri-makanan", "beri-kayu", "rayu"]:
 			_fx.spawn_transfer(from_pos, at)
 		if action == "bantu" and int(result.get("food_delta", 0)) > 0:
@@ -951,41 +857,8 @@ static func dynamic_collider_spec(kind: String) -> Array:
 	return DynamicView.collider_spec(kind)
 
 
-## Sinkron view struktur dari record. Sembunyi statis terikat
-## building_id dan idempoten: tetangga tidak ikut hilang.
 func _sync_dynamic_structures() -> void:
-	var seen: Dictionary = {}
-	for b in _sim.world.buildings:
-		if b.kind == "pohon" and b.condition <= 0.0:
-			_builder.hide_tree_at(b.pos)
-			continue
-		if b.condition <= 0.0 and b.kind in ["rumah", "kuil", "bengkel",
-				"pasar", "sumur", "ladang"]:
-			_builder.hide_structure_by_id(b.building_id, b.pos)
-			continue
-		if b.kind not in ["pagar", "peti", "pohon-tanam",
-				"rumah-pemain", "alat", "gudang", "menara", "tembok",
-				"mesin", "tambang"]:
-			continue
-		seen[b.building_id] = true
-		if b.condition <= 0.0:
-			if _dynamic_nodes.has(b.building_id):
-				(_dynamic_nodes[b.building_id] as Node3D).queue_free()
-				_dynamic_nodes.erase(b.building_id)
-			continue
-		if _dynamic_nodes.has(b.building_id):
-			var node = _dynamic_nodes[b.building_id] as Node3D
-			node.position.y = _world_data.height_at(b.pos.x, b.pos.y)
-			continue
-		var node = DynamicView.build_node(b.kind, b.condition)
-		node.position = Vector3(b.pos.x,
-			_world_data.height_at(b.pos.x, b.pos.y), b.pos.y)
-		add_child(node)
-		_dynamic_nodes[b.building_id] = node
-	for bid in _dynamic_nodes.keys():
-		if not seen.has(bid):
-			(_dynamic_nodes[bid] as Node3D).queue_free()
-			_dynamic_nodes.erase(bid)
+	WorldSync.structures(self, _sim, _builder, _dynamic_nodes, _world_data)
 
 
 func _on_debug_action(action: String) -> void:

@@ -125,35 +125,6 @@ func _label(text: String, size: int, color: Color = CREAM) -> Label:
 	l.add_theme_color_override("font_color", color)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
-func _round_button(text: String, diameter: float, font_size: int,
-		primary: bool = false) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size = Vector2(diameter, diameter)
-	b.size = Vector2(diameter, diameter)
-	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	b.add_theme_font_size_override("font_size", font_size)
-	b.add_theme_color_override("font_color",
-		Color(0.918, 1.0, 0.973) if primary else CREAM)
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.165, 0.427, 0.365, 0.96) if primary else CARD_BG
-	normal.border_color = Color(0.910, 0.812, 0.588) if primary else CARD_BORDER
-	normal.set_border_width_all(3 if primary else 2)
-	normal.set_corner_radius_all(int(diameter / 2.0))
-	normal.shadow_color = Color(0, 0, 0, 0.45)
-	normal.shadow_size = 10
-	normal.shadow_offset = Vector2(0, 4)
-	normal.content_margin_left = 10
-	normal.content_margin_right = 10
-	var pressed := normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(0.247, 0.490, 0.431, 0.98) if primary \
-		else Color(0.20, 0.16, 0.11, 0.96)
-	pressed.border_color = TEAL
-	b.add_theme_stylebox_override("normal", normal)
-	b.add_theme_stylebox_override("hover", pressed)
-	b.add_theme_stylebox_override("pressed", pressed)
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	return b
 func _ready() -> void:
 	_update_safe_area()
 	_build_status_card()
@@ -385,7 +356,7 @@ func _build_top_buttons() -> void:
 		var col := VBoxContainer.new()
 		col.custom_minimum_size = Vector2(76, 0)
 		col.add_theme_constant_override("separation", 2)
-		var b := _round_button(pair[2], 68, 30)
+		var b := _chrome.round_button(pair[2], 68, 30)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		var tab := String(pair[1])
 		var mode := String(pair[0]).to_lower()
@@ -444,18 +415,18 @@ func _build_cluster() -> void:
 	cats.alignment = BoxContainer.ALIGNMENT_END
 	cats.add_theme_constant_override("separation", 14)
 	for cat in ["Bangun", "Kuasa", "Dunia"]:
-		var b := _round_button(cat, 96, 20)
+		var b := _chrome.round_button(cat, 96, 20)
 		b.pressed.connect(func(c: String = cat) -> void: _toggle_sheet(c))
 		cats.add_child(b)
 	cluster.add_child(cats)
 	var bottom := HBoxContainer.new()
 	bottom.alignment = BoxContainer.ALIGNMENT_END
 	bottom.add_theme_constant_override("separation", 18)
-	var lainnya := _round_button("Lainnya", 100, 20)
+	var lainnya := _chrome.round_button("Lainnya", 100, 20)
 	lainnya.size_flags_vertical = Control.SIZE_SHRINK_END
 	lainnya.pressed.connect(func() -> void: _toggle_sheet("Lainnya"))
 	bottom.add_child(lainnya)
-	_primary_btn = _round_button("Tanam Pohon", 150, 26, true)
+	_primary_btn = _chrome.round_button("Tanam Pohon", 150, 26, true)
 	_primary_btn.pressed.connect(func() -> void:
 		var action = _primary_action()
 		var prev: Dictionary = _previews.get(action, {})
@@ -487,7 +458,7 @@ func _build_sheet() -> void:
 	_sheet_title = _label("Lainnya", 30)
 	_sheet_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_sheet_title)
-	var close := _round_button("×", 64, 32)
+	var close := _chrome.round_button("×", 64, 32)
 	close.pressed.connect(func() -> void: _close_sheet())
 	head.add_child(close)
 	box.add_child(head)
@@ -677,7 +648,7 @@ func _build_panel() -> void:
 	_panel_title = _label("Kronik Pulau", 36)
 	_panel_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_panel_title)
-	var close := _round_button("×", 64, 32)
+	var close := _chrome.round_button("×", 64, 32)
 	close.pressed.connect(func() -> void:
 		_panel.visible = false
 		panel_changed.emit(false)
