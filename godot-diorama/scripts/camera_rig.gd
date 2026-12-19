@@ -16,6 +16,7 @@ func _ground_y(x: float, z: float) -> float:
 	return world_data.height_at(x, z) if world_data != null \
 		else Geo.height_at(x, z)
 var yaw := 0.75
+var sensitivity := 1.0
 var pitch_extra := 0.0
 var zoom_t := 0.0  # 0 = dewa, 1 = karakter
 var _zoom_goal := 0.0
@@ -124,8 +125,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_dragging = mb.pressed
 	elif event is InputEventMouseMotion and _dragging:
 		var mm := event as InputEventMouseMotion
-		yaw -= mm.relative.x * 0.0052
-		pitch_extra = clampf(pitch_extra + mm.relative.y * 0.0035, -0.42, 0.42)
+		yaw -= mm.relative.x * 0.0052 * sensitivity
+		pitch_extra = clampf(pitch_extra + mm.relative.y * 0.0035 * sensitivity, -0.42, 0.42)
 	elif event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
 		if st.pressed and not st.canceled:
@@ -146,8 +147,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_zoom_goal = pinch_goal(_zoom_goal, _pinch_dist, d)
 			_pinch_dist = d
 		elif _touches.size() == 1 and not joystick_active:
-			yaw -= sd.relative.x * 0.0052
-			pitch_extra = clampf(pitch_extra + sd.relative.y * 0.0035, -0.42, 0.42)
+			yaw -= sd.relative.x * 0.0052 * sensitivity
+			pitch_extra = clampf(pitch_extra + sd.relative.y * 0.0035 * sensitivity, -0.42, 0.42)
 
 
 func _process(delta: float) -> void:

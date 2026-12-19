@@ -9,6 +9,7 @@ signal panel_changed(open: bool)
 signal panel_requested(tab: String)
 signal guide_dismissed
 signal mute_changed(muted: bool)
+signal sensitivity_changed(value: float)
 signal build_kind_hover(kind: String)
 signal stick_candidate(pos: Vector2)
 signal stick_tapped(pos: Vector2)
@@ -45,6 +46,14 @@ var _opening := false
 var _dewa := false
 var _large := false
 var _muted := false
+var ui_scale_idx := 1
+var cam_sens_idx := 1
+var show_fps := false
+var _fps_label: Label
+const UI_SCALES := [0.85, 1.0, 1.15]
+const UI_NAMES := ["Kecil", "Sedang", "Besar"]
+const SENS := [0.6, 1.0, 1.5]
+const SENS_NAMES := ["Pelan", "Biasa", "Cepat"]
 
 var joystick_vector := Vector2.ZERO
 var joystick_pos := Vector2.ZERO
@@ -140,11 +149,14 @@ func _ready() -> void:
 	_debug_btn = _tab_btns["Debug"]
 	_debug_panel = _menu.debug_panel
 	_clock_label = _menu.clock
+	_fps_label = _label("", 16, TEAL)
+	_fps_label.position = Vector2(20, 118)
+	_fps_label.hide()
+	add_child(_fps_label)
+	_load_settings()
 	set_muted_label(_muted)
-	var prefs := ConfigFile.new()
-	if prefs.load(UI_PREFS) == OK:
-		_large = prefs.get_value("ui", "besar", false)
 	_set_button_size(_large)
+	_apply_settings(false)
 	get_tree().root.size_changed.connect(_on_viewport_resized)
 	_set_chrome_visible(true)
 
@@ -394,7 +406,6 @@ func _update_safe_area() -> void:
 
 func _set_button_size(large: bool) -> void:
 	_large = large
-	_tab_btns["Ukuran"].text = "Tombol besar" if large else "Tombol biasa"
 	_target_btn.custom_minimum_size.y = 80 if large else 64
 	_primary_btn.custom_minimum_size.y = 130 if large else 104
 	_pause_btn.custom_minimum_size = Vector2(148, 80) if large else Vector2(120, 64)
@@ -475,8 +486,57 @@ func set_dewa(active: bool) -> void:
 
 func set_muted_label(value: bool) -> void:
 	_muted = value
-	if _tab_btns.has("Suara"):
-		_tab_btns["Suara"].text = "Suara mati" if _muted else "Suara nyala"
+	if _menu and not _menu.setting_btns.is_empty():
+		_menu.setting_btns["suara"].text = "Suara: " + ("Mati" if _muted else "Nyala")
+
+
+func _load_settings() -> void:
+	var prefs := ConfigFile.new()
+	if prefs.load(UI_PREFS) == OK:
+		_large = prefs.get_value("ui", "besar", false)
+		ui_scale_idx = clampi(int(prefs.get_value("ui", "skala", 1)), 0, 2)
+		cam_sens_idx = clampi(int(prefs.get_value("ui", "kamera", 1)), 0, 2)
+		show_fps = bool(prefs.get_value("ui", "fps", false))
+		_muted = bool(prefs.get_value("ui", "suara_mati", _muted))
+
+
+func _save_settings() -> void:
+	var prefs := ConfigFile.new()
+	prefs.load(UI_PREFS)
+	prefs.set_value("ui", "besar", _large)
+	prefs.set_value("ui", "skala", ui_scale_idx)
+	prefs.set_value("ui", "kamera", cam_sens_idx)
+	prefs.set_value("ui", "fps", show_fps)
+	prefs.set_value("ui", "suara_mati", _muted)
+	if prefs.save(UI_PREFS) != OK:
+		set_message("Pengaturan hanya berlaku sampai keluar.", 1)
+
+
+func _apply_settings(save: bool = true) -> void:
+	_modes.ui_scale = UI_SCALES[ui_scale_idx]
+	_modes._signature = ""
+	_fps_label.visible = show_fps
+	sensitivity_changed.emit(SENS[cam_sens_idx])
+	var b: Dictionary = _menu.setting_btns
+	if not b.is_empty():
+		b["ui"].text = "Ukuran UI: " + UI_NAMES[ui_scale_idx]
+		b["suara"].text = "Suara: " + ("Mati" if _muted else "Nyala")
+		b["kamera"].text = "Sensitivitas kamera: " + SENS_NAMES[cam_sens_idx]
+		b["fps"].text = "Tampilkan FPS: " + ("Ya" if show_fps else "Tidak")
+	if save:
+		_save_settings()
+	_on_viewport_resized()
+
+
+func cycle_setting(key: String) -> void:
+	match key:
+		"ui": ui_scale_idx = (ui_scale_idx + 1) % 3
+		"kamera": cam_sens_idx = (cam_sens_idx + 1) % 3
+		"fps": show_fps = not show_fps
+		"suara":
+			set_muted_label(not _muted)
+			mute_changed.emit(_muted)
+	_apply_settings()
 
 
 func _choose_menu(which: String) -> void:
@@ -536,6 +596,8 @@ func set_panel_texts(kronik: String, gelar: String, faksi: String) -> void:
 
 func set_fps(value: float) -> void:
 	_fps = "FPS %.0f" % value
+	if _fps_label:
+		_fps_label.text = _fps
 
 
 func set_debug_note(text: String) -> void:

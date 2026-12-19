@@ -538,7 +538,7 @@ func _resolve_heal(r: Dictionary, me, person_id: int) -> Dictionary:
 	else:
 		patient = e.powers.heal_patient(me, null)
 		if patient == null:
-			return _fail(r, "Tidak ada warga sakit (badan di bawah 85) cukup dekat. Badanmu tidak dipakai.")
+			return _fail(r, "Tidak ada warga sakit cukup dekat.")
 		_set_person(r, patient)
 	r["label"] = "Rawat " + patient.display_name
 	r["desc"] = "Kamu penyembuh: badanmu -3, lelah +12, %s pulih 25 (badan %.0f)" % [

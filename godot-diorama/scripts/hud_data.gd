@@ -28,7 +28,7 @@ const VERBS := {
 	"tidur": ["Tidur", "Lihat jam bangun dan bayaran", "lihat preview", false],
 	"kuasa": ["Ubah Cuaca", "Kuasa kecil, badan ikut kena", "15 mnt", true],
 	"ritual": ["Ritual", "Sesaji buat kuil, hasil tidak pasti", "1 pangan · 60 mnt", false],
-	"sembuh": ["Rawat Warga Sakit", "Kamu penyembuh: badanmu -3, pasien pulih 25", "30 mnt", false],
+	"sembuh": ["Rawat Sakit", "Kamu penyembuh: badanmu -3, pasien pulih 25", "30 mnt", false],
 	"ramal": ["Ramal", "Tanya tanda musim", "20 mnt", false],
 	"uap": ["Senjata Uap", "Tembak uap bertekanan", "5 mnt", true],
 	"sembah": ["Sembah Makhluk", "Berlutut di hadapannya", "30 mnt", false],

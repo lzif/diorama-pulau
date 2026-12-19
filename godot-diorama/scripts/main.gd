@@ -169,6 +169,10 @@ func _ready() -> void:
 	_hud.set_muted_label(_ambient.muted)
 	_hud.mute_changed.connect(func(m: bool) -> void:
 		_ambient.set_muted(m))
+	_hud.sensitivity_changed.connect(func(v: float) -> void:
+		_camera_rig.sensitivity = v)
+	_camera_rig.sensitivity = _hud.SENS[_hud.cam_sens_idx]
+	_ambient.set_muted(_hud._muted)
 	_hud.guide_dismissed.connect(func() -> void:
 		# Abaikan hanya menidurkan panduan sesi ini. Milestone
 		# yang belum selesai tetap ditunjuk saat aplikasi dibuka

@@ -17,6 +17,8 @@ var _home: VBoxContainer
 var _stats: Label
 var _paper: PanelContainer
 var _back: Button
+var settings_panel: VBoxContainer
+var setting_btns: Dictionary = {}
 
 
 func build(hud) -> void:
@@ -52,8 +54,10 @@ func build(hud) -> void:
 	heading.add_child(resume)
 	_build_home(box)
 	_build_notebook(box)
+	_build_settings(box)
 	_build_debug(box)
 	_paper.hide()
+	settings_panel.hide()
 	debug_panel.hide()
 	_back.hide()
 
@@ -68,7 +72,7 @@ func _build_home(box: VBoxContainer) -> void:
 	_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_home.add_child(_stats)
 	for keys in [["Diri", "Bangun", "Kuasa"], ["Dewa", "Karakter"],
-			["Kronik", "Gelar", "Faksi"], ["Suara", "Ukuran", "Debug"]]:
+			["Kronik", "Gelar", "Faksi"], ["Pengaturan", "Debug"]]:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		_home.add_child(row)
@@ -156,11 +160,27 @@ func _debug(key: String) -> void:
 	_hud.panel_requested.emit("Debug")
 
 
+func _build_settings(box: VBoxContainer) -> void:
+	settings_panel = VBoxContainer.new()
+	settings_panel.add_theme_constant_override("separation", 10)
+	box.add_child(settings_panel)
+	for row in [["ui", "Ukuran UI"], ["suara", "Suara"], ["kamera", "Sensitivitas kamera"], ["fps", "Tampilkan FPS"]]:
+		var b: Button = _hud.wood_button(row[1], 0, 56)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.pressed.connect(_hud.cycle_setting.bind(row[0]))
+		settings_panel.add_child(b)
+		setting_btns[row[0]] = b
+	var note: Label = _hud._label("Tersimpan otomatis, langsung berlaku.", 16, Color("ffcf80"))
+	settings_panel.add_child(note)
+
+
 func show_tab(tab: String) -> void:
 	title.text = "Kronik Pulau" if tab == "Kronik" else tab
 	_back.visible = tab != "Jeda"
 	_home.visible = tab == "Jeda"
 	_paper.visible = tab in ["Kronik", "Gelar", "Faksi"]
+	settings_panel.visible = tab == "Pengaturan"
 	debug_panel.visible = tab == "Debug"
 	debug_note.text = ""
 	scroll.scroll_vertical = 0

@@ -18,6 +18,7 @@ var _hud
 var _bars: Dictionary = {}
 var _buttons: Array = []
 var _signature := ""
+var ui_scale := 1.0
 
 
 func build(hud) -> void:
@@ -34,7 +35,7 @@ func _panel() -> PanelContainer:
 	s.bg_color = Color("173b35e8")
 	s.border_color = Color("c9a45c")
 	s.set_border_width_all(2)
-	s.set_content_margin_all(12)
+	s.set_content_margin_all(9)
 	p.add_theme_stylebox_override("panel", s)
 	return p
 
@@ -96,13 +97,14 @@ func _build_shortcuts() -> void:
 func _build_interact() -> void:
 	interact = _panel()
 	interact.name = "InteractOverlay"
+	interact.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	interact.visible = false
 	interact_box = VBoxContainer.new()
-	interact_box.add_theme_constant_override("separation", 8)
+	interact_box.add_theme_constant_override("separation", 6)
 	interact.add_child(interact_box)
-	interact_title = _hud._label("", 23, TEAL)
-	interact_title.custom_minimum_size.y = 32
-	interact_title.clip_text = true
+	interact_title = _hud._label("", 19, TEAL)
+	interact_title.custom_minimum_size.y = 26
+	interact_title.clip_text = false
 	interact_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	interact_box.add_child(interact_title)
 	_hud.add_child(interact)
@@ -125,9 +127,11 @@ func layout(vp: Vector2, safe: Vector4) -> void:
 	clock_pill.position = Vector2((vp.x - 330) * 0.5, 20 + safe.y)
 	shortcuts.position = Vector2(vp.x - safe.z - 158, 104 + safe.y)
 	shortcuts.size = Vector2(132, 172)
-	interact.custom_minimum_size = Vector2(360, 0)
-	interact.size = Vector2(360, 444)
-	interact.position = Vector2(vp.x - safe.z - 380, 88 + safe.y)
+	var w := minf(vp.x * 0.22, 300.0) * ui_scale
+	interact.custom_minimum_size = Vector2(w, 0)
+	interact.size = Vector2(w, 400)
+	interact.position = Vector2(vp.x - safe.z - w - 16, 88 + safe.y)
+	interact.offset_bottom = interact.offset_top + 400
 
 
 func set_visible_explore(v: bool) -> void:
@@ -166,14 +170,14 @@ func refresh_interact(kind: String, label_text: String, previews: Dictionary, mo
 			text = "Tahan · " + text
 		if not ok:
 			text += "\n" + String(prev.get("reason", "Belum siap"))
-		var b: Button = _hud.wood_button(text, 0, 74 if not ok else 62, "red" if danger else "teal" if id == ids[0] else "")
+		var b: Button = _hud.wood_button(text, 0, 64 if not ok else 52, "red" if danger else "teal" if id == ids[0] else "")
 		b.disabled = not ok
 		b.clip_text = false
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 74 if not ok else 62)
-		b.add_theme_font_size_override("font_size", 16)
+		b.custom_minimum_size = Vector2(0, 64 if not ok else 52)
+		b.add_theme_font_size_override("font_size", int(14 * ui_scale))
 		b.set_meta("action", id)
 		b.set_meta("preview", prev)
 		b.set_meta("hud_danger", danger)
@@ -182,9 +186,9 @@ func refresh_interact(kind: String, label_text: String, previews: Dictionary, mo
 		_buttons.append(b)
 	if HudData.CONTEXTS[kind][2].size() <= ids.size() and kind != "warga":
 		return
-	var more: Button = _hud.wood_button("Lainnya", 0, 54)
+	var more: Button = _hud.wood_button("Lainnya", 0, 48)
 	more.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	more.custom_minimum_size = Vector2(0, 54)
+	more.custom_minimum_size = Vector2(0, 48)
 	more.pressed.connect(_hud.open_target)
 	interact_box.add_child(more)
 	_buttons.append(more)

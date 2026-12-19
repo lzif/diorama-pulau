@@ -314,7 +314,7 @@ class ActionCell:
 
 	func _init(action: String, danger: bool) -> void:
 		set_meta("action", action)
-		custom_minimum_size = Vector2(220, 144)
+		custom_minimum_size = Vector2(0, 112)
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		focus_mode = Control.FOCUS_NONE
 		add_theme_stylebox_override("focus", StyleBoxEmpty.new())
@@ -350,8 +350,8 @@ class ActionCell:
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(box)
 
-		heading = _line(box, 22)
-		heading.custom_minimum_size.y = 36
+		heading = _line(box, 18)
+		heading.custom_minimum_size.y = 28
 		var indent := StyleBoxEmpty.new()
 		indent.content_margin_left = 44
 		heading.add_theme_stylebox_override("normal", indent)
@@ -361,7 +361,7 @@ class ActionCell:
 		badge.position = Vector2(12, 8)
 		add_child(badge)
 
-		detail = _line(box, 18)
+		detail = _line(box, 13)
 		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		var footer := HBoxContainer.new()
@@ -388,15 +388,15 @@ class ActionCell:
 		if not is_node_ready() or size.x < 120:
 			return
 		var font := heading.get_theme_font("font")
-		var heading_size := 22
-		while heading_size > 14 and font.get_string_size(heading.text,
+		var heading_size := 18
+		while heading_size > 12 and font.get_string_size(heading.text,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, heading_size).x > size.x - 74:
 			heading_size -= 1
 		heading.add_theme_font_size_override("font_size", heading_size)
-		var detail_size := 18
+		var detail_size := 13
 		# Teks, lis, judul dan harga berbagi ruang vertikal yang tetap.
-		var available := size.y - 60 - price.get_combined_minimum_size().y
-		while detail_size > 13 and font.get_multiline_string_size(detail.text,
+		var available := size.y - 68 - price.get_combined_minimum_size().y
+		while detail_size > 11 and font.get_multiline_string_size(detail.text,
 				HORIZONTAL_ALIGNMENT_LEFT, size.x - 30, detail_size).y > available:
 			detail_size -= 1
 		detail.add_theme_font_size_override("font_size", detail_size)

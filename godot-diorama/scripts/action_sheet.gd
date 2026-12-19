@@ -6,9 +6,9 @@ extends RefCounted
 const HudData = preload("res://scripts/hud_data.gd")
 const ActionGrid = preload("res://scripts/action_grid.gd")
 const HudChrome = preload("res://scripts/hud_chrome.gd")
-const GAP := 10
-const EDGE := 14
-const NAV_HEIGHT := 60
+const GAP := 6
+const EDGE := 10
+const NAV_HEIGHT := 48
 const TEAL := Color("#92e8d3")
 const ORANGE := Color("#ffb770")
 
@@ -222,13 +222,13 @@ func _show_cards(ids: Array) -> void:
 		if not _cards.has(action):
 			var danger := HudData.requires_hold(action)
 			card = ActionGrid.make_cell(action, danger)
-			card.custom_minimum_size = Vector2(0, 174 if _which in ["Bangun", "Kuasa"] else 120)
+			card.custom_minimum_size = Vector2(0, 112 if _which in ["Bangun", "Kuasa"] else 120)
 			_cards[action] = card
 			list.add_child(card)
 			_hud.bind_action(card, _choose.bind(card), danger)
 		else:
 			card = _cards[action]
-			card.custom_minimum_size = Vector2(0, 174 if _which in ["Bangun", "Kuasa"] else 120)
+			card.custom_minimum_size = Vector2(0, 112 if _which in ["Bangun", "Kuasa"] else 120)
 			if card.get_parent() != list:
 				card.reparent(list, false)
 		if card.get_index() != i:
@@ -366,11 +366,11 @@ func _layout() -> void:
 		# Katalog bawah seperti mockup: resource di judul atas panel,
 		# kartu horizontal satu baris, navigasi halaman di bawahnya.
 		var width := _vp.x - _safe.x - _safe.z - EDGE * 2
-		var height := 356.0 if confirming == "" else 232.0
+		var height := 240.0 if confirming == "" else 200.0
 		if confirming == "":
 			list.columns = maxi(1, _displayed.size())
 			for action in _displayed:
-				_cards[action].custom_minimum_size = Vector2(0, 174)
+				_cards[action].custom_minimum_size = Vector2(0, 112)
 		panel.offset_left = EDGE + _safe.x
 		panel.offset_right = _vp.x - EDGE - _safe.z
 		panel.offset_bottom = _vp.y - EDGE - _safe.w

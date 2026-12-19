@@ -64,10 +64,11 @@ func _run() -> void:
 	await _capture(out, "panduan", rig._camera)
 	game._sim.onboarding_stage = 99
 	game._update_onboarding(game._sim.player())
+	await _capture(out, "interaksi", rig._camera)
 	game._hud.open_target()
 	await _capture(out, "lembar-sasaran", rig._camera)
 	game._hud._close_sheet()
-	for tab in ["Jeda", "Kronik", "Debug"]:
+	for tab in ["Jeda", "Pengaturan", "Kronik", "Debug"]:
 		game._hud._open_panel(tab)
 		await _capture(out, tab.to_lower(), rig._camera)
 	game._hud._close_panel()
