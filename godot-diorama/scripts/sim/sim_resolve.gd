@@ -813,7 +813,7 @@ func _resolve_build(r: Dictionary, me, action: String,
 		facing: Vector2) -> Dictionary:
 	var kind = action.trim_prefix("bangun-")
 	var cost = SimSandbox.build_cost(kind)
-	var spot = SimSandbox.build_spot(me, facing)
+	var spot = e.sandbox.effective_spot(kind, me, facing)
 	var blocker = e.sandbox.build_blocker(kind, spot)
 	r["spot"] = spot
 	r["at"] = spot

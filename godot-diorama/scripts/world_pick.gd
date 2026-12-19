@@ -19,6 +19,22 @@ static func focus_point(m) -> Vector3:
 	return m._player.global_position + Vector3.UP * 1.35
 
 
+## Titik tanah di bawah jari untuk menggeser ghost Bangun.
+static func ground_at(m, pos: Vector2) -> Vector2:
+	var cam := m._camera_rig._camera as Camera3D
+	var origin := cam.project_ray_origin(pos)
+	var dir := cam.project_ray_normal(pos)
+	var t := 0.0
+	for i in 24:
+		var p := origin + dir * t
+		var ground: float = m._world_data.height_at(p.x, p.z)
+		if p.y <= ground or t > cam.far:
+			return Vector2(p.x, p.z)
+		t += maxf(0.4, (p.y - ground) * 0.7)
+	var end := origin + dir * t
+	return Vector2(end.x, end.z)
+
+
 static func at(m, pos: Vector2) -> Dictionary:
 	var cam := m._camera_rig._camera as Camera3D
 	var origin := cam.project_ray_origin(pos)

@@ -388,7 +388,7 @@ func _test_exact_person_and_ghost() -> void:
 		and cam.unproject_position(body).is_equal_approx(screen))
 	# Sejak panel Interaksi, tombol primer lama tersembunyi. Pakai
 	# tombol Bicara yang sudah terikat pada frame penutupan lembar.
-	var talk: Button = main._hud._modes._buttons[0]
+	var talk: Button = main._hud._primary_btn
 	_check("tombol cepat Bicara milik Ratri", talk.is_visible_in_tree()
 		and talk.get_meta("action") == "bicara" and talk.text.contains("Ratri"))
 	talk.pressed.emit()

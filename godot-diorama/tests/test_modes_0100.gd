@@ -39,9 +39,9 @@ func _run() -> void:
 	await process_frame
 	check("interaksi overlay tampil", hud._modes.interact.visible)
 	check("interaksi judul sasaran", hud._modes.interact_title.text.contains("Danu"))
-	check("interaksi 4 aksi + lainnya", hud._modes._buttons.size() == 5)
-	check("ambil tahan merah", String(hud._modes._buttons[3].text).begins_with("Tahan"))
-	check("primer dobel disembunyikan", not hud._primary_btn.visible and not hud._near_pill.visible and not hud._cluster.visible)
+	check("interaksi 3 aksi sekunder + lainnya", hud._modes._buttons.size() == 4)
+	check("ambil tahan merah", String(hud._modes._buttons[2].text).begins_with("Tahan"))
+	check("primer selalu kanan bawah", hud._primary_btn.visible and hud._cluster.visible)
 	check("panel interaksi di dalam layar", hud._modes.interact.position.x + hud._modes.interact.size.x <= 1280)
 	for b in hud._modes._buttons:
 		check("tombol interaksi tidak mendorong panel", b.custom_minimum_size.x == 0)

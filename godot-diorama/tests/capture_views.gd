@@ -35,6 +35,11 @@ func _run() -> void:
 	game._hud._toast_bg.hide()
 	game._hud._toast.hide()
 	var rig = game._camera_rig
+	if args.size() > 1 and args[1] == "matriks":
+		await _matrix_views(game, out, rig)
+		await Ui.release_scene(game)
+		quit()
+		return
 	for preset in ["pagi", "senja", "malam"]:
 		game._set_time_preset(preset)
 		game._time_current = game._time_target.duplicate()
@@ -100,9 +105,130 @@ func _run() -> void:
 		rig._camera.global_position = at + pair[1]
 		rig._camera.look_at(at)
 		await _capture(out, pair[0], rig._camera)
+	await _matrix_views(game, out, rig)
 	await _market_views(game, out, rig._camera)
 	await Ui.release_scene(game)
 	quit()
+
+
+## Matriks wajib tiap APK: semua mode dan kondisi utama.
+func _matrix_views(game, out: String, rig) -> void:
+	var hud = game._hud
+	var sim = game._sim
+	var me = sim.player()
+	hud.show()
+	game._set_time_preset("pagi")
+	game._time_current = game._time_target.duplicate()
+	rig.yaw = -0.72
+	rig.zoom_t = 1.0
+	rig.set_preset("karakter")
+	rig._process(1.0)
+	game._apply_time()
+	game._lock_kind = "lahan"
+	game._lock_person_id = -1
+	game._lock_building_id = -1
+	game._lock_label = "Lahan"
+	hud.set_context_kind("lahan", "Lahan")
+	game._refresh_lock_context(me)
+	await _capture(out, "matriks-eksplorasi", rig._camera)
+	# Interaksi warga terdekat.
+	var near = game._engine.nearest_person(me.pos, 30.0)
+	if near != null:
+		game._lock_person(near)
+		hud.set_context_kind(game._lock_kind, game._lock_label)
+		game._refresh_lock_context(me)
+		await _capture(out, "matriks-interaksi-warga", rig._camera)
+	# Benda jauh lalu dekat: pohon.
+	var tree = null
+	for b in sim.world.buildings:
+		if b.kind in ["pohon", "pohon-tanam"] and b.condition > 0:
+			tree = b
+			break
+	if tree != null:
+		game._lock_building(tree)
+		hud.set_context_kind(game._lock_kind, game._lock_label)
+		game._refresh_lock_context(me)
+		await _capture(out, "matriks-benda-jauh", rig._camera)
+		me.pos = tree.pos + Vector2(1.6, 0)
+		game._player.global_position = Vector3(me.pos.x,
+			game._world_data.height_at(me.pos.x, me.pos.y) + 0.1, me.pos.y)
+		rig._process(1.0)
+		game._refresh_lock_context(me)
+		await _capture(out, "matriks-benda-dekat", rig._camera)
+		game._player.start_work("kapak", tree.pos)
+		game._player.work_phase_hold = true
+		game._player._work_phase = 0.62
+		game._player._animate_work(0.0)
+		await _capture(out, "matriks-tebang-kapak", rig._camera)
+		game._player.work_phase_hold = false
+		game._player.stop_work()
+	# Bangun: ghost valid, tidak valid, bersebelahan pagar.
+	me.wood = 20
+	me.fatigue = 0
+	var home: Vector2 = me.pos
+	var best_d := 999.0
+	for x in range(-24, 25, 2):
+		for y in range(-24, 25, 2):
+			var cand := Vector2(x, y)
+			if cand.distance_to(home) < best_d \
+					and game._engine.sandbox.build_blocker("pagar", cand + Vector2(-2.4, 0)) == "" \
+					and game._engine.sandbox.build_blocker("pagar", cand + Vector2(-4.31, 0)) == "":
+				best_d = cand.distance_to(home)
+				me.pos = cand
+	game._player.global_position = Vector3(me.pos.x,
+		game._world_data.height_at(me.pos.x, me.pos.y) + 0.1, me.pos.y)
+	rig._process(1.0)
+	hud._toggle_sheet("Bangun")
+	game._ghost_build_kind = "pagar"
+	game._engine.sandbox.spot_override = me.pos + Vector2(-2.4, 0)
+	game._engine.sandbox.has_spot_override = true
+	game._update_marker_and_ghost()
+	game._refresh_lock_context(me)
+	hud._refresh_open_sheet()
+	await _capture(out, "matriks-bangun-valid", rig._camera)
+	game._engine.sandbox.spot_override = tree.pos if tree != null else me.pos
+	game._update_marker_and_ghost()
+	game._refresh_lock_context(me)
+	hud._refresh_open_sheet()
+	await _capture(out, "matriks-bangun-tidak-valid", rig._camera)
+	var before: int = sim.world.buildings.size()
+	game._engine.sandbox.spot_override = me.pos + Vector2(-2.4, 0)
+	game._engine.sandbox._build_structure("bangun-pagar", me, Vector2(-1, 0))
+	game._sync_dynamic_structures()
+	game._engine.sandbox.spot_override = me.pos + Vector2(-4.0, 0.2)
+	game._update_marker_and_ghost()
+	game._refresh_lock_context(me)
+	hud._refresh_open_sheet()
+	await _capture(out, "matriks-bangun-bersebelahan", rig._camera)
+	print("MATRIX fence built=", sim.world.buildings.size() - before)
+	hud._close_sheet()
+	game._engine.sandbox.has_spot_override = false
+	game._update_marker_and_ghost()
+	hud._toggle_sheet("Kuasa")
+	await _capture(out, "matriks-kuasa", rig._camera)
+	hud._close_sheet()
+	for tab in ["Jeda", "Pengaturan", "Kronik"]:
+		hud._open_panel(tab)
+		await _capture(out, "matriks-" + tab.to_lower(), rig._camera)
+	hud._close_panel()
+	game._set_time_preset("malam")
+	game._time_current = game._time_target.duplicate()
+	game._apply_time()
+	await _capture(out, "matriks-malam", rig._camera)
+	game._set_time_preset("pagi")
+	game._time_current = game._time_target.duplicate()
+	game._apply_time()
+	hud.set_dewa(true)
+	rig.zoom_t = 0.0
+	rig.set_preset("dewa")
+	rig._process(1.0)
+	await _capture(out, "matriks-dewa", rig._camera)
+	hud.set_dewa(false)
+	rig.zoom_t = 1.0
+	rig.set_preset("karakter")
+	game._set_time_preset("pagi")
+	game._time_current = game._time_target.duplicate()
+	game._apply_time()
 
 
 func _market_views(game, out: String, cam: Camera3D) -> void:

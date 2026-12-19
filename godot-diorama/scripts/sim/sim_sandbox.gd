@@ -12,6 +12,9 @@ const DESTROY_KINDS = ["pagar", "peti", "pohon-tanam", "pohon",
 
 var e: RefCounted
 var state: RefCounted
+## Titik ghost yang digeser pemain ketuk/seret di dunia mode Bangun.
+var spot_override := Vector2.ZERO
+var has_spot_override := false
 
 
 func _init(engine: RefCounted) -> void:
@@ -41,13 +44,51 @@ static func build_spot(me, facing: Vector2) -> Vector2:
 	return me.pos + dir * 2.4
 
 
+## Titik bangun efektif: override ghost pemain bila dekat badan,
+## selain itu depan badan. Pagar/tembok menempel slot sambungan
+## segmen lama terdekat supaya bisa menyambung bersebelahan.
+func effective_spot(kind: String, me, facing: Vector2) -> Vector2:
+	var spot := build_spot(me, facing)
+	if has_spot_override and me.pos.distance_to(spot_override) <= 7.0:
+		spot = spot_override
+	return snap_spot(kind, spot)
+
+
+func snap_spot(kind: String, spot: Vector2) -> Vector2:
+	if kind not in ["pagar", "tembok"]:
+		return spot
+	var step := 1.91 if kind == "pagar" else 2.61
+	var best := spot
+	var best_d := 1.3
+	for b in state.world.buildings:
+		if b.kind != kind or b.condition <= 0.0:
+			continue
+		for side in [-1.0, 1.0]:
+			var slot: Vector2 = b.pos + Vector2(side * step, 0)
+			var d := spot.distance_to(slot)
+			if d < best_d and build_blocker(kind, slot) == "":
+				best_d = d
+				best = slot
+	return best
+
+
 ## Alasan titik bangun tidak sah, kosong bila sah.
 func build_blocker(kind: String, spot: Vector2) -> String:
 	if state.world.height_at(spot.x, spot.y) < 0.35:
 		return "tanah di depanmu air atau pantai"
 	for b in state.world.buildings:
-		if b.condition > 0.0 and spot.distance_to(b.pos) \
-				< b.radius + build_radius(kind):
+		if b.condition <= 0.0:
+			continue
+		# Segmen sejenis pakai AABB visualnya: sambung ujung dan
+		# sejajar bersebelahan sah, overlap segmen tetap ditolak.
+		if kind in ["pagar", "tembok"] and b.kind == kind:
+			var d: Vector2 = spot - b.pos
+			var w := 1.9 if kind == "pagar" else 2.6
+			var t := 0.35 if kind == "pagar" else 0.6
+			if absf(d.x) < w and absf(d.y) < t:
+				return "terlalu dekat %s" % b.kind
+			continue
+		if spot.distance_to(b.pos) < b.radius + build_radius(kind):
 			return "terlalu dekat %s" % b.kind
 	return ""
 
@@ -61,7 +102,7 @@ func _build_structure(action: String, me, facing: Vector2 = Vector2(0, 1)) -> St
 		return "Butuh %d kayu untuk bangun %s." % [cost, kind]
 	if me.fatigue >= 92.0:
 		return "Terlalu lelah untuk membangun, tidur dulu."
-	var spot = build_spot(me, facing)
+	var spot = effective_spot(kind, me, facing)
 	var blocker = build_blocker(kind, spot)
 	if blocker != "":
 		return "Terlalu dekat atau tanah tidak sah: %s. Cari tempat lapang." % blocker \

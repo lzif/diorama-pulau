@@ -28,7 +28,10 @@ static func tool(arm: Node3D, kind: String) -> Node3D:
 		m.band(Vector3(0, y, 0), Vector3(0.061, 0.028, 0.061), BRASS, Vector3.ZERO, 8)
 	match kind:
 		"kapak":
-			var rot := Vector3(0, -PI * 0.5, 0)
+			# Mata ke -Z lokal lengan: saat ayunan kontak lengan
+			# miring ke depan, mata menghadap bawah-depan ke batang,
+			# bukan ke atas seperti sebelumnya.
+			var rot := Vector3(0, PI * 0.5, 0)
 			m.inlay(Vector3(0, -h, 0), [Vector2(-0.12, -0.072),
 				Vector2(0.252, -0.161), Vector2(0.285, 0.187),
 				Vector2(-0.12, 0.078)], 0.136, STEEL, rot)

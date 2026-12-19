@@ -62,7 +62,7 @@ func _test_primary(hud) -> void:
 		"ok": true, "village": "A"}})
 	await process_frame
 	await process_frame
-	var button: Button = hud._modes._buttons[0]
+	var button: Button = hud._primary_btn
 	var pt := button.get_global_rect().get_center()
 	Ui.touch(root, pt, true)
 	hud.set_context_kind("warga", "Ratri · Tukang kayu")
@@ -83,10 +83,10 @@ func _test_primary(hud) -> void:
 		"reason": "Ratri terlalu jauh."}})
 	await process_frame
 	await process_frame
-	button = hud._modes._buttons[0]
+	button = hud._primary_btn
 	Ui.tap(button)
 	button.pressed.emit()
-	button = hud._modes._buttons[0]
+	button = hud._primary_btn
 	_check("primer terkunci disertai alasan langsung",
 		button.disabled and Ui.text(button).contains("jauh") and _sent.size() == 2)
 	hud.set_message("Warga sedang bicara")

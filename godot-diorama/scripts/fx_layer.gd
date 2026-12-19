@@ -117,6 +117,10 @@ func set_ghost(pos: Vector2, radius: float, valid: bool,
 	var footprint = maxf(radius, 0.6) * 1.5
 	_ghost_box.scale = Vector3(footprint / 0.95, height / 0.9,
 		footprint / 0.8)
+	if kind == "pagar":
+		_ghost_box.scale = Vector3(1.9 / 0.95, 1.0 / 0.9, 0.35 / 0.8)
+	elif kind == "tembok":
+		_ghost_box.scale = Vector3(2.6 / 0.95, 1.6 / 0.9, 0.6 / 0.8)
 	_ghost_box.position.y = height * 0.5
 	var color = Color(0.45, 0.95, 0.82) if valid else Color(0.98, 0.45, 0.38)
 	(_ghost_box.material_override as StandardMaterial3D).albedo_color = \

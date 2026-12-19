@@ -68,7 +68,7 @@ const CONTEXTS := {
 	"kerja": ["bantu", "Bantu Kerja", ["bantu", "hancurkan"]],
 	"pasar": ["bantu", "Bantu Kerja", ["beli-pangan", "jual-pangan", "bantu", "hancurkan"]],
 	"sumur": ["pompa", "Pompa", ["pompa", "bantu", "hancurkan"]],
-	"struktur": ["", "Buka pilihan", ["hancurkan"]],
+	"struktur": ["hancurkan", "Hancurkan", ["hancurkan"]],
 	"lahan": ["", "Buka pilihan", ["makan", "tidur"]],
 }
 

@@ -261,7 +261,7 @@ func _test_hud_layout() -> void:
 	check(rows_ok and hud._sheet_list.get_child_count() > 3,
 		"A5 baris sheet tinggi cukup judul deskripsi biaya")
 	hud._close_sheet()
-	check(hud._modes.interact.visible and not hud._cluster.visible and not hud._debug_btn.is_visible_in_tree(),
+	check(hud._modes.interact.visible and hud._cluster.visible and not hud._debug_btn.is_visible_in_tree(),
 		"A5 sheet tutup kendali kembali, Debug tetap di Jeda")
 	# Layar lebar: sheet dan panel tidak melewati separuh layar.
 	root.size = Vector2i(2400, 1080)

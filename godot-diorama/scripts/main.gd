@@ -157,8 +157,12 @@ func _ready() -> void:
 	_hud.sheet_changed.connect(func(which: String) -> void:
 		_sheet_open = which
 		_ghost_build_kind = ""
+		_engine.sandbox.has_spot_override = false
+		_camera_rig.ghost_drag = which == "Bangun"
 		if which == "Bangun":
 			_hud.set_dewa(false)
+			_hud.set_build_stock(_sim.player().wood)
+			_refresh_lock_context(_sim.player())
 			_camera_rig.frame_build(_facing())
 		_sync_modal())
 	_hud.panel_changed.connect(func(open: bool) -> void:
@@ -219,7 +223,8 @@ func _setup_screenshot_mode() -> void:
 
 
 func _modal_open() -> bool:
-	return _panel_open or _sheet_open != ""
+	# Bangun hidup: joystick, kamera, NPC dan sim tetap jalan.
+	return _panel_open or (_sheet_open != "" and _sheet_open != "Bangun")
 
 
 func _sync_modal() -> void:
@@ -418,6 +423,9 @@ func _tick_sim(delta: float) -> void:
 	if not _shot_ctx:
 		_update_hud_context(me)
 	_refresh_lock_context(me)
+	if _sheet_open == "Bangun":
+		_hud.set_build_stock(me.wood)
+		_hud._refresh_open_sheet()
 	if not _shot_ctx:
 		_update_onboarding(me)
 	_hud.set_condition(me.hunger, me.fatigue, me.health)
@@ -711,7 +719,7 @@ func _update_marker_and_ghost() -> void:
 		_fx.set_ghost(resolved["spot"], 1.6, bool(resolved["ok"]))
 	else:
 		var kind := _ghost_build_kind
-		var spot = _engine.sandbox.build_spot(me, _facing())
+		var spot = _engine.sandbox.effective_spot(kind, me, _facing())
 		_fx.set_ghost(spot, _engine.sandbox.build_radius(kind),
 			_engine.sandbox.build_blocker(kind, spot) == "", kind)
 
@@ -1077,6 +1085,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		id = event.index
 	if event is InputEventScreenDrag or event is InputEventMouseMotion:
+		if _sheet_open == "Bangun" and id == _tap_pointer \
+				and _can_tap(event.position):
+			# Seret di dunia menggeser ghost, bukan kamera.
+			_engine.sandbox.spot_override = WorldPick.ground_at(self, event.position)
+			_engine.sandbox.has_spot_override = true
+			_refresh_lock_context(_sim.player())
+			_hud._refresh_open_sheet()
+			return
 		if id == _tap_pointer and event.position.distance_to(_tap_pos) >= 28.0:
 			_clear_tap()
 		return
@@ -1097,7 +1113,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif id == _tap_pointer:
 		var target := _tap_target
 		_clear_tap()
-		if not target.is_empty() and Time.get_ticks_msec() - _tap_time < 300 \
+		if _sheet_open == "Bangun" and _can_tap(pos):
+			_engine.sandbox.spot_override = WorldPick.ground_at(self, pos)
+			_engine.sandbox.has_spot_override = true
+			_refresh_lock_context(_sim.player())
+			_hud._refresh_open_sheet()
+		elif not target.is_empty() and Time.get_ticks_msec() - _tap_time < 300 \
 				and pos.distance_to(_tap_pos) < 28.0:
 			_tap_select(pos, target)
 

@@ -207,7 +207,7 @@ func _test_people() -> void:
 	npc.job = "penjaga"
 	_game._update_hud_context(me)
 	_check("warga tetap sama, pekerjaan segar", _hud._near_label.text.contains("penjaga"))
-	var primary: Vector2 = _hud._modes._buttons[0].get_global_rect().get_center()
+	var primary: Vector2 = _hud._primary_btn.get_global_rect().get_center()
 	Ui.touch(root, primary, true)
 	npc.pos = Vector2(31, 22)
 	_game._tick_sim(0.3)
@@ -237,10 +237,7 @@ func _test_pump() -> void:
 	_game._refresh_lock_context(me)
 	await process_frame
 	await process_frame
-	var pump_btn: Button = null
-	for b in _hud._modes._buttons:
-		if is_instance_valid(b) and b.get_meta("action", "") == "pompa":
-			pump_btn = b
+	var pump_btn: Button = _hud._primary_btn if _hud._primary_btn.get_meta("action", "") == "pompa" else null
 	_check("tombol Matikan pompa tampil di overlay sumur",
 		pump_btn != null and pump_btn.is_visible_in_tree() and not pump_btn.disabled)
 	if pump_btn == null:

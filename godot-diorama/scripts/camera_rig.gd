@@ -29,6 +29,7 @@ var _dragging := false
 ## True saat analog HUD dipegang: seret satu jari lain tidak
 ## boleh memutar kamera liar, cubit dua jari tetap zoom.
 var joystick_active := false
+var ghost_drag := false
 var _joystick_was_active := false
 var joystick_pos := Vector2.ZERO
 
@@ -146,7 +147,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			var d: float = (pts[0] as Vector2).distance_to(pts[1] as Vector2)
 			_zoom_goal = pinch_goal(_zoom_goal, _pinch_dist, d)
 			_pinch_dist = d
-		elif _touches.size() == 1 and not joystick_active:
+		elif _touches.size() == 1 and not joystick_active and not ghost_drag:
 			yaw -= sd.relative.x * 0.0052 * sensitivity
 			pitch_extra = clampf(pitch_extra + sd.relative.y * 0.0035 * sensitivity, -0.42, 0.42)
 

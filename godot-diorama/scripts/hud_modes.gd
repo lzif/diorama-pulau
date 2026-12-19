@@ -140,7 +140,17 @@ func refresh_interact(kind: String, label_text: String, previews: Dictionary, mo
 	if not show:
 		_signature = ""
 		return
-	var ids: Array = ["bicara", "bantu", "beri-makanan", "ambil-makanan"] if kind == "warga" else HudData.CONTEXTS[kind][2].slice(0, 4)
+	# Aksi pertama hidup di tombol primer kanan bawah, panel ini
+	# hanya aksi sekunder supaya tidak dobel dan tidak mengintimidasi.
+	var all_ids: Array = ["bicara", "bantu", "beri-makanan", "ambil-makanan"] if kind == "warga" else HudData.CONTEXTS[kind][2].slice(0, 4)
+	var ids: Array = all_ids.slice(1)
+	if ids.is_empty() and HudData.CONTEXTS[kind][2].size() <= all_ids.size():
+		# Sasaran satu aksi: primer kanan bawah cukup, panel kosong
+		# kanan atas hanya mengintimidasi.
+		interact.visible = false
+		shortcuts.visible = not modal and not dewa
+		_signature = ""
+		return
 	# Hanya bangun ulang jika susunan atau warna tombol berubah.
 	# Posisi warga, isi tas dan jeda berubah selama panel terbuka.
 	var sig := kind
@@ -206,7 +216,7 @@ func refresh_interact(kind: String, label_text: String, previews: Dictionary, mo
 		interact.reset_size.call_deferred()
 	if not rebuild:
 		return
-	if HudData.CONTEXTS[kind][2].size() <= ids.size() and kind != "warga":
+	if HudData.CONTEXTS[kind][2].size() <= all_ids.size() and kind != "warga":
 		return
 	var more: Button = _hud.wood_button("Lainnya", 0, 48)
 	more.size_flags_horizontal = Control.SIZE_EXPAND_FILL

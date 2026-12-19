@@ -421,7 +421,8 @@ func _on_viewport_resized() -> void:
 		_cancel_pointer()
 	_update_safe_area()
 	var vp := get_viewport().get_visible_rect().size
-	_joy_rest = Vector2(140.0 + _safe.x, vp.y - 140.0 - _safe.w)
+	_joy_rest = Vector2(140.0 + _safe.x, vp.y - 140.0 - _safe.w
+		- (260.0 if _sheet_open == "Bangun" else 0.0))
 	if _joy_touch == -1:
 		_joy_origin = _joy_rest
 		_place_joystick(_joy_rest)
@@ -451,7 +452,9 @@ func _on_viewport_resized() -> void:
 
 
 func _modal() -> bool:
-	return _sheet_open != "" or _panel.visible
+	# Bangun bukan modal: pemain tetap jalan, kamera tetap geser,
+	# ghost digeser ketuk/seret dunia sambil katalog terbuka.
+	return (_sheet_open != "" and _sheet_open != "Bangun") or _panel.visible
 
 
 func _set_chrome_visible(v: bool) -> void:
@@ -463,8 +466,10 @@ func _set_chrome_visible(v: bool) -> void:
 	_status_card.visible = false
 	_modes.set_visible_explore(v)
 	_modes.refresh_interact(_context_kind, _context_label, _previews, not v, _dewa)
-	_cluster.visible = v and not _dewa and not _modes.interact.visible
-	_primary_btn.visible = not _modes.interact.visible
+	# Aksi utama selalu kanan bawah jempol, panel sasaran kanan
+	# atas tidak pernah menggantikannya.
+	_cluster.visible = v and not _dewa
+	_primary_btn.visible = true
 	_near_pill.visible = not _modes.interact.visible
 	_guide.visible = v and not _dewa and _guide_label.text != ""
 	if v and _toast.text == "":
@@ -627,7 +632,8 @@ func _toggle_sheet(which: String) -> void:
 	if _sheet_open != "":
 		_actions.close()
 	_sheet_open = which
-	_set_chrome_visible(false)
+	_set_chrome_visible(which == "Bangun")
+	_on_viewport_resized()
 	_opening = true
 	sheet_changed.emit(which)
 	_opening = false
@@ -640,6 +646,7 @@ func _close_sheet() -> void:
 	_sheet_open = ""
 	_actions.close()
 	_set_chrome_visible(true)
+	_on_viewport_resized()
 	sheet_changed.emit("")
 
 
@@ -723,6 +730,8 @@ func _apply_context() -> void:
 			detail = String(prev["desc_short"]) + " · " + detail
 		if not available:
 			detail = String(prev.get("reason", ""))
+			if detail.contains("terlalu jauh"):
+				detail = "Terlalu jauh, dekati lagi"
 			if detail == "":
 				detail = "Belum siap"
 		elif danger:
@@ -742,9 +751,10 @@ func _apply_context() -> void:
 	_primary_icon.accent = TEAL if available else Color("b2a692")
 	_primary_icon.queue_redraw()
 	if _modes.interact != null:
-		_modes.refresh_interact(_context_kind, _context_label, _previews, _modal(), _dewa)
-		_cluster.visible = not _modal() and not _dewa and not _modes.interact.visible
-		_primary_btn.visible = not _modes.interact.visible
+		_modes.refresh_interact(_context_kind, _context_label, _previews,
+			_modal() or _sheet_open in ["Bangun", "Kuasa"], _dewa)
+		_cluster.visible = not _modal() and not _dewa
+		_primary_btn.visible = true
 		_near_pill.visible = not _modes.interact.visible
 
 
