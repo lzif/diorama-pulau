@@ -62,8 +62,8 @@ func _run() -> void:
 	sim.wood_by_village.A = 10
 	await _refresh()
 	check(hud._context_kind == "pasar" and _button(BUY).disabled and not _button(SELL).disabled
-		and _button(SELL).text.contains("+2 kayu") and _button("bantu") != null
-		and _button("hancurkan").get_meta("hud_danger"), "empat tombol lapak dan harga ganda")
+		and _button(SELL).text.contains("+2 kayu") and hud._primary_btn.get_meta("action", "") == "bantu"
+		and _button("hancurkan").get_meta("hud_danger"), "beli jual hancurkan di panel, bantu primer, harga ganda")
 	check(hud._modes._stock.text.contains("34 pangan") and hud._modes._stock.text.contains("2 pangan"),
 		"stok utuh dan isi tas terlihat")
 	await _layout_and_notices()

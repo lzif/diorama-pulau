@@ -142,8 +142,9 @@ func refresh_interact(kind: String, label_text: String, previews: Dictionary, mo
 		return
 	# Aksi pertama hidup di tombol primer kanan bawah, panel ini
 	# hanya aksi sekunder supaya tidak dobel dan tidak mengintimidasi.
+	var primary_id: String = "bicara" if kind == "warga" else HudData.CONTEXTS[kind][0]
 	var all_ids: Array = ["bicara", "bantu", "beri-makanan", "ambil-makanan"] if kind == "warga" else HudData.CONTEXTS[kind][2].slice(0, 4)
-	var ids: Array = all_ids.slice(1)
+	var ids: Array = all_ids.filter(func(id): return id != primary_id).slice(0, 3)
 	if ids.is_empty() and HudData.CONTEXTS[kind][2].size() <= all_ids.size():
 		# Sasaran satu aksi: primer kanan bawah cukup, panel kosong
 		# kanan atas hanya mengintimidasi.
