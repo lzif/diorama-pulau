@@ -20,6 +20,7 @@ const HudPress = preload("res://scripts/hud_press.gd")
 const PauseMenu = preload("res://scripts/pause_menu.gd")
 const ActionSheet = preload("res://scripts/action_sheet.gd")
 const ActionGrid = preload("res://scripts/action_grid.gd")
+const HudModes = preload("res://scripts/hud_modes.gd")
 const VERBS = HudData.VERBS
 const CONTEXTS = HudData.CONTEXTS
 const CATEGORIES = HudData.CATEGORIES
@@ -34,6 +35,7 @@ const MOUSE_TOUCH_ID := 999
 
 var _safe := Vector4.ZERO
 var _chrome := HudChrome.new()
+var _modes := HudModes.new()
 var _actions := ActionSheet.new()
 var _menu := PauseMenu.new()
 var _press := HudPress.new()
@@ -126,6 +128,7 @@ func _ready() -> void:
 	_build_cluster()
 	_build_status()
 	_build_messages()
+	_modes.build(self)
 	_actions.build(self)
 	_sheet = _actions.panel
 	_sheet_list = _actions.list
@@ -230,6 +233,8 @@ func set_build_stock(wood: int) -> void:
 
 
 func set_condition(hunger: float, fatigue: float, health: float) -> void:
+	if _modes.explore != null:
+		_modes.set_condition(hunger, fatigue, health)
 	var warnings: Array[String] = []
 	if hunger >= 80:
 		warnings.append("Lapar · makan")
@@ -241,11 +246,13 @@ func set_condition(hunger: float, fatigue: float, health: float) -> void:
 		return
 	_urgent.text = "\n".join(warnings)
 	_status_card.reset_size()
-	_status_card.visible = not _modal() and not warnings.is_empty()
+	_status_card.visible = false
 
 
 func set_clock(text: String) -> void:
 	_clock_label.text = text
+	if _modes.clock_label != null:
+		_modes.set_clock(text)
 
 
 func set_guide(text: String) -> void:
@@ -418,6 +425,7 @@ func _on_viewport_resized() -> void:
 	_position_toast()
 	_work_panel.offset_right = minf(270, vp.x * 0.5 + _cluster.offset_left - 16)
 	_work_panel.offset_left = _work_panel.offset_right - 540
+	_modes.layout(vp, _safe)
 	_actions.resize(vp, _safe)
 	_menu.resize(vp, _safe)
 
@@ -432,7 +440,9 @@ func _set_chrome_visible(v: bool) -> void:
 	_joy_knob.visible = v and not _dewa
 	_top_row.visible = v
 	_return_btn.visible = v and _dewa
-	_status_card.visible = v and _urgent.text != ""
+	_status_card.visible = false
+	_modes.set_visible_explore(v)
+	_modes.refresh_interact(_context_kind, _context_label, _previews, not v, _dewa)
 	_guide.visible = v and not _dewa and _guide_label.text != ""
 	if v and _toast.text == "":
 		_show_next_toast()
@@ -657,6 +667,10 @@ func _apply_context() -> void:
 	_primary_icon.kind = ActionGrid.ICONS.get(action, "tree" if _context_kind == "lahan" else "house")
 	_primary_icon.accent = TEAL if available else Color("b2a692")
 	_primary_icon.queue_redraw()
+	if _modes.interact != null:
+		_modes.refresh_interact(_context_kind, _context_label, _previews, _modal(), _dewa)
+		_cluster.visible = not _modal() and not _dewa
+		_primary_btn.visible = not _modes.interact.visible
 
 
 func _commit_primary() -> void:

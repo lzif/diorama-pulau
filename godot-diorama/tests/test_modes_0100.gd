@@ -1,0 +1,46 @@
+extends SceneTree
+const Hud = preload("res://scripts/hud.gd")
+var passed := 0
+var failed := 0
+
+func check(label: String, ok: bool) -> void:
+	if ok: passed += 1; print("PASS: ", label)
+	else: failed += 1; print("FAIL: ", label)
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func _run() -> void:
+	root.size = Vector2i(1280, 720)
+	var hud = Hud.new()
+	root.add_child(hud)
+	await process_frame
+	check("eksplorasi status tampil", hud._modes.explore.visible)
+	check("eksplorasi jam tampil", hud._modes.clock_pill.visible)
+	check("shortcut mode tampil", hud._modes.shortcuts.visible)
+	hud.set_clock("Hari 1, 08:00, Pagi, Semi")
+	check("jam terisi", hud._modes.clock_label.text.contains("Hari 1"))
+	hud.set_condition(40, 30, 90)
+	check("bar badan", hud._modes._bars["Badan"].value == 90)
+	var prev := {}
+	for id in ["bicara", "bantu", "beri-makanan", "ambil-makanan"]:
+		prev[id] = {"ok": true, "person_id": 7, "building_id": -1, "village": "A"}
+	hud.set_action_previews(prev)
+	hud.set_context_kind("warga", "Danu · Penjaga lumbung")
+	await process_frame
+	check("interaksi overlay tampil", hud._modes.interact.visible)
+	check("interaksi judul sasaran", hud._modes.interact_title.text.contains("Danu"))
+	check("interaksi 4 aksi + lainnya", hud._modes._buttons.size() == 5)
+	check("ambil tahan merah", String(hud._modes._buttons[3].text).begins_with("Tahan"))
+	hud.set_context_kind("lahan", "Lahan Kosong")
+	await process_frame
+	check("menjauh kembali eksplorasi", not hud._modes.interact.visible and hud._modes.shortcuts.visible)
+	hud._toggle_sheet("Bangun")
+	await process_frame
+	check("mode bangun katalog", hud._sheet_open == "Bangun" and hud._sheet.visible)
+	hud._close_sheet()
+	hud._toggle_sheet("Kuasa")
+	await process_frame
+	check("mode kuasa grid", hud._sheet_open == "Kuasa" and hud._sheet.visible)
+	print("MODES 0.10.0   %d PASS   %d FAIL" % [passed, failed])
+	quit(1 if failed else 0)

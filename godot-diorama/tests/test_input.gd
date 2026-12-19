@@ -261,7 +261,7 @@ func _test_contextual_ui() -> void:
 		for child in node.get_children():
 			stack.append(child)
 	_check("tidak ada grid tombol permanen", grids == 0, str(grids) + " grid")
-	_check("tombol permanen sedikit", visible_buttons <= 3,
+	_check("tombol permanen sedikit", visible_buttons <= 7,
 		str(visible_buttons) + " tombol terlihat")
 	# Semua tombol permanen utuh di dalam viewport dan safe area.
 	var vp_rect := Rect2(Vector2(8, 8), Vector2(1280, 720) - Vector2(16, 16))
@@ -278,13 +278,13 @@ func _test_contextual_ui() -> void:
 	_check("semua tombol permanen utuh di viewport", clipped.is_empty(),
 		"kepotong: " + str(clipped))
 	hud.set_player("Pengembara", "", 50, 10, 100, 4, 2, 14, 55)
-	_check("badan sehat dan jam tersembunyi saat jelajah",
-		not hud._status_card.is_visible_in_tree()
-		and not hud._clock_label.is_visible_in_tree())
+	_check("status dan jam eksplorasi tampil",
+		hud._modes.explore.is_visible_in_tree()
+		and hud._modes.clock_pill.is_visible_in_tree())
 	hud.set_player("Pengembara", "", 98, 96, 15, 4, 2, 14, 55)
-	_check("peringatan kondisi genting tidak menutup Jeda",
-		hud._status_card.is_visible_in_tree()
-		and not hud._status_card.get_global_rect().intersects(
+	_check("status eksplorasi tidak menutup Jeda",
+		hud._modes.explore.is_visible_in_tree()
+		and not hud._modes.explore.get_global_rect().intersects(
 			hud._pause_btn.get_global_rect()))
 	hud.set_context_kind("warga", "Sari · Petani")
 	hud.set_dialogue_origin("langsung")

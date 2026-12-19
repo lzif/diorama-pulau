@@ -417,6 +417,7 @@ func _tick_sim(delta: float) -> void:
 	if not _shot_ctx:
 		_update_onboarding(me)
 	_hud.set_condition(me.hunger, me.fatigue, me.health)
+	_update_status(me)
 
 
 func _my_titles(me) -> Array[String]:
