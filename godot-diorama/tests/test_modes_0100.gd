@@ -32,15 +32,22 @@ func _run() -> void:
 	check("interaksi judul sasaran", hud._modes.interact_title.text.contains("Danu"))
 	check("interaksi 4 aksi + lainnya", hud._modes._buttons.size() == 5)
 	check("ambil tahan merah", String(hud._modes._buttons[3].text).begins_with("Tahan"))
+	check("primer dobel disembunyikan", not hud._primary_btn.visible and not hud._near_pill.visible and not hud._cluster.visible)
+	check("panel interaksi di dalam layar", hud._modes.interact.position.x + hud._modes.interact.size.x <= 1280)
+	for b in hud._modes._buttons:
+		check("tombol interaksi tidak mendorong panel", b.custom_minimum_size.x == 0)
 	hud.set_context_kind("lahan", "Lahan Kosong")
 	await process_frame
 	check("menjauh kembali eksplorasi", not hud._modes.interact.visible and hud._modes.shortcuts.visible)
 	hud._toggle_sheet("Bangun")
 	await process_frame
 	check("mode bangun katalog", hud._sheet_open == "Bangun" and hud._sheet.visible)
+	check("katalog bangun di bawah lebar penuh", hud._sheet.offset_left <= 20 and hud._sheet.offset_top > 300)
+	check("kartu bangun horizontal", hud._actions.list.columns == hud._actions._displayed.size())
 	hud._close_sheet()
 	hud._toggle_sheet("Kuasa")
 	await process_frame
 	check("mode kuasa grid", hud._sheet_open == "Kuasa" and hud._sheet.visible)
+	check("katalog kuasa di bawah lebar penuh", hud._sheet.offset_left <= 20 and hud._sheet.offset_top > 300)
 	print("MODES 0.10.0   %d PASS   %d FAIL" % [passed, failed])
 	quit(1 if failed else 0)

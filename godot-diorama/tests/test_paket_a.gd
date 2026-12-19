@@ -261,7 +261,7 @@ func _test_hud_layout() -> void:
 	check(rows_ok and hud._sheet_list.get_child_count() > 3,
 		"A5 baris sheet tinggi cukup judul deskripsi biaya")
 	hud._close_sheet()
-	check(hud._cluster.visible and not hud._debug_btn.is_visible_in_tree(),
+	check(hud._modes.interact.visible and not hud._cluster.visible and not hud._debug_btn.is_visible_in_tree(),
 		"A5 sheet tutup kendali kembali, Debug tetap di Jeda")
 	# Layar lebar: sheet dan panel tidak melewati separuh layar.
 	root.size = Vector2i(2400, 1080)
@@ -922,7 +922,7 @@ func _test_pump_cell_warga() -> void:
 		and _row_text(pump_row).contains("A · pakai 0,1 bara")
 		and _row_text(pump_row).contains("≤0,25 pangan/jam")
 		and _row_text(pump_row).contains("5 mnt")
-		and pump_row.custom_minimum_size.x >= 64.0
+		and pump_row.size.x >= 64.0
 		and pump_row.custom_minimum_size.y >= 64.0,
 		"sel pompa label desc dua baris biaya area sentuh")
 	var picked: Array = []

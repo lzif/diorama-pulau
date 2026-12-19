@@ -101,6 +101,9 @@ func _build_interact() -> void:
 	interact_box.add_theme_constant_override("separation", 8)
 	interact.add_child(interact_box)
 	interact_title = _hud._label("", 23, TEAL)
+	interact_title.custom_minimum_size.y = 32
+	interact_title.clip_text = true
+	interact_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	interact_box.add_child(interact_title)
 	_hud.add_child(interact)
 
@@ -122,9 +125,9 @@ func layout(vp: Vector2, safe: Vector4) -> void:
 	clock_pill.position = Vector2((vp.x - 330) * 0.5, 20 + safe.y)
 	shortcuts.position = Vector2(vp.x - safe.z - 158, 104 + safe.y)
 	shortcuts.size = Vector2(132, 172)
-	interact.size = Vector2(340, 380)
-	interact.position = Vector2(vp.x - safe.z - 366, 96 + safe.y)
-	interact.size.x = 340
+	interact.custom_minimum_size = Vector2(360, 0)
+	interact.size = Vector2(360, 444)
+	interact.position = Vector2(vp.x - safe.z - 380, 88 + safe.y)
 
 
 func set_visible_explore(v: bool) -> void:
@@ -158,17 +161,19 @@ func refresh_interact(kind: String, label_text: String, previews: Dictionary, mo
 		var prev: Dictionary = previews.get(id, {})
 		var ok := bool(prev.get("ok", false))
 		var danger := HudData.requires_hold(id) or bool(prev.get("danger", false))
-		var text := String(prev.get("label", info[0])) + "  ·  " + String(prev.get("cost", info[2]))
+		var text := String(prev.get("label", info[0])) + "\n" + String(prev.get("cost", info[2]))
 		if danger:
 			text = "Tahan · " + text
 		if not ok:
-			text += "\n" + String(prev.get("reason", "Belum siap")).left(44)
-		var b: Button = _hud.wood_button(text, 300, 62, "red" if danger else "teal" if id == ids[0] else "")
+			text += "\n" + String(prev.get("reason", "Belum siap"))
+		var b: Button = _hud.wood_button(text, 0, 74 if not ok else 62, "red" if danger else "teal" if id == ids[0] else "")
 		b.disabled = not ok
-		b.clip_text = true
+		b.clip_text = false
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.custom_minimum_size.x = 0
-		b.add_theme_font_size_override("font_size", 17)
+		b.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 74 if not ok else 62)
+		b.add_theme_font_size_override("font_size", 16)
 		b.set_meta("action", id)
 		b.set_meta("preview", prev)
 		b.set_meta("hud_danger", danger)
@@ -177,7 +182,9 @@ func refresh_interact(kind: String, label_text: String, previews: Dictionary, mo
 		_buttons.append(b)
 	if HudData.CONTEXTS[kind][2].size() <= ids.size() and kind != "warga":
 		return
-	var more: Button = _hud.wood_button("Lainnya", 300, 54)
+	var more: Button = _hud.wood_button("Lainnya", 0, 54)
+	more.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	more.custom_minimum_size = Vector2(0, 54)
 	more.pressed.connect(_hud.open_target)
 	interact_box.add_child(more)
 	_buttons.append(more)

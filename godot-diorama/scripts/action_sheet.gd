@@ -17,6 +17,9 @@ var list: GridContainer
 var title: Label
 var page := 0
 var wood := 0
+var bara := 0.0
+var percaya := 0.0
+var village := "A"
 var prev_btn: Button
 var next_btn: Button
 var confirm_btn: Button
@@ -113,13 +116,14 @@ func _build_confirmation() -> void:
 	_build_cost = _hud._label("", 20, ORANGE)
 	_placement.add_child(_build_cost)
 	var controls := HBoxContainer.new()
+	controls.alignment = BoxContainer.ALIGNMENT_END
 	controls.add_theme_constant_override("separation", GAP)
 	_placement.add_child(controls)
 	cancel_btn = _hud.wood_button("Batal", 140, 68)
 	cancel_btn.pressed.connect(reset_confirmation)
 	controls.add_child(cancel_btn)
 	confirm_btn = _hud.wood_button("Pasang", 178, 68, "orange")
-	confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	confirm_btn.custom_minimum_size = Vector2(240, 68)
 	_hud.bind_action(confirm_btn, _apply.bind(confirm_btn), false)
 	controls.add_child(confirm_btn)
 
@@ -181,6 +185,8 @@ func refresh() -> void:
 		return
 	title.text = _hud._context_label if _which == "Lainnya" else _which
 	title.add_theme_font_size_override("font_size", 24 if _which == "Bangun" and wood == 0 else 28)
+	if _which == "Kuasa":
+		title.text = "Kuasa  ·  desa %s  ·  %.0f bara  ·  %.0f percaya" % [village, bara, percaya]
 	if _which == "Bangun":
 		title.text = "Bangun  ·  %d kayu" % wood
 		if wood == 0:
@@ -201,6 +207,9 @@ func refresh() -> void:
 	for action in visible_ids:
 		_update_card(action, _cards[action])
 	_layout()
+	if _which in ["Bangun", "Kuasa"]:
+		for action in visible_ids:
+			_update_card(action, _cards[action])
 
 
 func _show_cards(ids: Array) -> void:
@@ -213,11 +222,13 @@ func _show_cards(ids: Array) -> void:
 		if not _cards.has(action):
 			var danger := HudData.requires_hold(action)
 			card = ActionGrid.make_cell(action, danger)
+			card.custom_minimum_size = Vector2(0, 174 if _which in ["Bangun", "Kuasa"] else 120)
 			_cards[action] = card
 			list.add_child(card)
 			_hud.bind_action(card, _choose.bind(card), danger)
 		else:
 			card = _cards[action]
+			card.custom_minimum_size = Vector2(0, 174 if _which in ["Bangun", "Kuasa"] else 120)
 			if card.get_parent() != list:
 				card.reparent(list, false)
 		if card.get_index() != i:
@@ -349,6 +360,22 @@ func resize(vp: Vector2, safe: Vector4) -> void:
 
 
 func _layout() -> void:
+	var catalog_mode := _which in ["Bangun", "Kuasa"]
+	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	if catalog_mode:
+		# Katalog bawah seperti mockup: resource di judul atas panel,
+		# kartu horizontal satu baris, navigasi halaman di bawahnya.
+		var width := _vp.x - _safe.x - _safe.z - EDGE * 2
+		var height := 356.0 if confirming == "" else 232.0
+		if confirming == "":
+			list.columns = maxi(1, _displayed.size())
+			for action in _displayed:
+				_cards[action].custom_minimum_size = Vector2(0, 174)
+		panel.offset_left = EDGE + _safe.x
+		panel.offset_right = _vp.x - EDGE - _safe.z
+		panel.offset_bottom = _vp.y - EDGE - _safe.w
+		panel.offset_top = panel.offset_bottom - height
+		return
 	var width := minf(660.0, _vp.x - _safe.x - _safe.z - EDGE * 2)
 	var height := 256.0
 	if confirming != "":
@@ -358,8 +385,6 @@ func _layout() -> void:
 		if single:
 			width = minf(width, 472.0)
 		list.columns = 1 if single else 2
-		# Halaman terakhir menyisakan ruang kosong supaya judul,
-		# tombol Tutup dan baris pertama tetap di tempat.
 		var count := _page_size if _navigation.visible else _displayed.size()
 		var rows := maxi(1, ceili(float(count) / list.columns))
 		var fixed := EDGE * 2 + NAV_HEIGHT + GAP * rows
@@ -368,9 +393,9 @@ func _layout() -> void:
 		var space := _vp.y - _safe.y - _safe.w - EDGE * 2 - fixed
 		var row_height := clampf(floorf(space / rows), 120.0, 162.0)
 		for action in _displayed:
-			_cards[action].custom_minimum_size.y = row_height
+			_cards[action].custom_minimum_size = Vector2(0, row_height)
 		height = fixed + row_height * rows
-	panel.offset_right = -EDGE - _safe.z
-	panel.offset_bottom = -EDGE - _safe.w
+	panel.offset_right = _vp.x - EDGE - _safe.z
+	panel.offset_bottom = _vp.y - EDGE - _safe.w
 	panel.offset_left = panel.offset_right - width
 	panel.offset_top = panel.offset_bottom - height

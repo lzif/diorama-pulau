@@ -75,9 +75,10 @@ func _tap(pos: Vector2) -> void:
 
 
 func _test_objects() -> void:
+	_hud.set_context_kind("lahan", "Lahan")
 	_tap(_frame(_game._creature.global_position + Vector3.UP * 4.0))
 	_check("ketuk tempurung membuka lembar makhluk",
-		_game._lock_kind == "makhluk" and _hud._sheet.visible)
+		_game._lock_kind == "makhluk" and (_hud._sheet.visible or _hud._modes.interact.visible))
 	_hud._close_sheet()
 	_sim.creature_alive = false
 	var kinds = {"sumur": "sumur", "kuil": "kuil", "bengkel": "bengkel",
@@ -85,9 +86,12 @@ func _test_objects() -> void:
 		"pohon": "struktur", "peti": "struktur"}
 	for kind in kinds:
 		var b = _sim.world.find_kind(kind, "B" if kind == "sumur" else "")
+		_hud.set_context_kind("lahan", "Lahan")
 		_tap(_frame(_point(b.pos)))
+		if not _hud._sheet.visible and _hud._modes.interact.visible and kinds[kind] != "struktur":
+			Ui.tap(_hud._modes._buttons[-1])
 		_check("ketuk %s membuka ID dan jenis yang benar" % kind,
-			_hud._sheet.visible and _game._lock_kind == kinds[kind]
+			(_hud._sheet.visible or _hud._modes.interact.visible) and _game._lock_kind == kinds[kind]
 			and _game._lock_building_id == b.building_id
 			and _game._lock_person_id == -1
 			and _game._last_previews.hancurkan.building_id == b.building_id)
@@ -203,7 +207,7 @@ func _test_people() -> void:
 	npc.job = "penjaga"
 	_game._update_hud_context(me)
 	_check("warga tetap sama, pekerjaan segar", _hud._near_label.text.contains("penjaga"))
-	var primary: Vector2 = _hud._primary_btn.get_global_rect().get_center()
+	var primary: Vector2 = _hud._modes._buttons[0].get_global_rect().get_center()
 	Ui.touch(root, primary, true)
 	npc.pos = Vector2(31, 22)
 	_game._tick_sim(0.3)
@@ -231,7 +235,7 @@ func _test_pump() -> void:
 	_game._refresh_lock_context(me)
 	await process_frame
 	await process_frame
-	var pos: Vector2 = _hud._primary_btn.get_global_rect().get_center()
+	var pos: Vector2 = _hud._modes._buttons[0].get_global_rect().get_center()
 	Ui.touch(root, pos, true)
 	_game._tick_sim(0.5)
 	var before: int = _sim.tick_count

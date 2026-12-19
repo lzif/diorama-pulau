@@ -225,6 +225,10 @@ func set_player(name_text: String, title_text: String, hunger: float,
 		fatigue: float, health: float, wood: int, food: int,
 		coal: float, trust: float, village: String = "A", stock: float = 0.0) -> void:
 	_menu.set_player(name_text, title_text, hunger, fatigue, health, wood, food, coal, trust, village, stock)
+	_actions.bara = coal
+	_actions.percaya = trust
+	_actions.village = village
+	_actions.wood = wood
 	set_condition(hunger, fatigue, health)
 
 
@@ -443,6 +447,9 @@ func _set_chrome_visible(v: bool) -> void:
 	_status_card.visible = false
 	_modes.set_visible_explore(v)
 	_modes.refresh_interact(_context_kind, _context_label, _previews, not v, _dewa)
+	_cluster.visible = v and not _dewa and not _modes.interact.visible
+	_primary_btn.visible = not _modes.interact.visible
+	_near_pill.visible = not _modes.interact.visible
 	_guide.visible = v and not _dewa and _guide_label.text != ""
 	if v and _toast.text == "":
 		_show_next_toast()
@@ -669,8 +676,9 @@ func _apply_context() -> void:
 	_primary_icon.queue_redraw()
 	if _modes.interact != null:
 		_modes.refresh_interact(_context_kind, _context_label, _previews, _modal(), _dewa)
-		_cluster.visible = not _modal() and not _dewa
+		_cluster.visible = not _modal() and not _dewa and not _modes.interact.visible
 		_primary_btn.visible = not _modes.interact.visible
+		_near_pill.visible = not _modes.interact.visible
 
 
 func _commit_primary() -> void:

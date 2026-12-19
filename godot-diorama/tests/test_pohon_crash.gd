@@ -49,13 +49,10 @@ func _run() -> void:
 		await process_frame
 	_check("kartu sasaran Pohon", game._lock_kind == "struktur"
 		and game._lock_label == "Pohon")
-	_check("primer Buka pilihan", game._hud._primary_btn.text.contains("Buka pilihan"))
-	Ui.tap(game._hud._primary_btn)
-	await process_frame
-	await process_frame
-	var cell = Ui.cell(game._hud, "hancurkan")
+	_check("overlay pohon tampil primer sembunyi", game._hud._modes.interact.visible and not game._hud._primary_btn.visible)
+	var cell = game._hud._modes._buttons[0]
 	_check("lembar pohon terbuka ada Hancurkan", cell != null
-		and cell.is_visible_in_tree())
+		and cell.text.contains("Hancurkan") and cell.is_visible_in_tree())
 	_check("kamera tetap perspective saat lembar terbuka",
 		game._camera_rig._camera.projection == Camera3D.PROJECTION_PERSPECTIVE)
 	if cell != null:

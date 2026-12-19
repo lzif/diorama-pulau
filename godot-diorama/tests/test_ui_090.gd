@@ -62,7 +62,7 @@ func _test_primary(hud) -> void:
 		"ok": true, "village": "A"}})
 	await process_frame
 	await process_frame
-	var button: Button = hud._primary_btn
+	var button: Button = hud._modes._buttons[0]
 	var pt := button.get_global_rect().get_center()
 	Ui.touch(root, pt, true)
 	hud.set_context_kind("warga", "Ratri · Tukang kayu")
@@ -83,6 +83,7 @@ func _test_primary(hud) -> void:
 		"reason": "Ratri terlalu jauh."}})
 	Ui.tap(button)
 	button.pressed.emit()
+	button = hud._modes._buttons[0]
 	_check("primer terkunci disertai alasan langsung",
 		button.disabled and Ui.text(button).contains("jauh") and _sent.size() == 2)
 	hud.set_message("Warga sedang bicara")
@@ -134,7 +135,7 @@ func _test_holds(hud) -> void:
 		if action in ["kuasa", "buru"]:
 			hud._toggle_sheet("Kuasa")
 		else:
-			Ui.tap(hud._target_btn)
+			hud.open_target()
 		var b := Ui.cell(hud, action)
 		if b == null:
 			_check("tombol %s tersedia" % action, false)

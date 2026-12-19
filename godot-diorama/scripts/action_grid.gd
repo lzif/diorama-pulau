@@ -385,7 +385,7 @@ class ActionCell:
 		return lab
 
 	func _fit_text() -> void:
-		if not is_node_ready() or size.x < 200:
+		if not is_node_ready() or size.x < 120:
 			return
 		var font := heading.get_theme_font("font")
 		var heading_size := 22
@@ -411,6 +411,9 @@ class ActionCell:
 		detail.add_theme_color_override("font_color",
 			Color("#ffefd1") if ok else Color("#edd4b0"))
 		price.text = cost
+		var footer_size := 13 if size.x < 220 else 18
+		price.add_theme_font_size_override("font_size", footer_size)
+		mark.add_theme_font_size_override("font_size", footer_size)
 		price.add_theme_color_override("font_color", accent if ok else GOLD_DIM)
 		mark.text = (_hold_text if danger else "") if ok else "Belum"
 		mark.add_theme_color_override("font_color", DANGER if ok else GOLD_DIM)
