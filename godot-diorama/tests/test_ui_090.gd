@@ -81,6 +81,9 @@ func _test_primary(hud) -> void:
 		and _sent.back() == ["bicara", 8, -1, "B"])
 	hud.set_action_previews({"bicara": {"ok": false, "label": "Bicara ke Ratri",
 		"reason": "Ratri terlalu jauh."}})
+	await process_frame
+	await process_frame
+	button = hud._modes._buttons[0]
 	Ui.tap(button)
 	button.pressed.emit()
 	button = hud._modes._buttons[0]
@@ -247,13 +250,20 @@ func _test_pause() -> void:
 		and hud._panel_body.text.count("Hari 4") == 1)
 	Ui.tap(hud._tab_btns["Jeda"])
 	await process_frame
-	var old_size: Vector2 = hud._primary_btn.custom_minimum_size
-	Ui.tap(hud._tab_btns["Ukuran"])
-	_check("ukuran primer benar berubah", hud._primary_btn.custom_minimum_size != old_size)
+	Ui.tap(hud._tab_btns["Pengaturan"])
+	await process_frame
+	_check("halaman Pengaturan terbuka dari Jeda",
+		hud._menu.settings_panel.is_visible_in_tree()
+		and hud._menu.setting_btns.has("ui") and hud._menu.setting_btns.has("suara"))
+	var old_scale: float = hud._modes.ui_scale
+	Ui.tap(hud._menu.setting_btns["ui"])
+	_check("Ukuran UI di Pengaturan benar berubah", hud._modes.ui_scale != old_scale)
 	var muted: bool = game._ambient.muted
-	Ui.tap(hud._tab_btns["Suara"])
-	_check("Suara mengontrol audio", game._ambient.muted != muted)
-	Ui.tap(hud._tab_btns["Suara"])
+	Ui.tap(hud._menu.setting_btns["suara"])
+	_check("Suara di Pengaturan mengontrol audio", game._ambient.muted != muted)
+	Ui.tap(hud._menu.setting_btns["suara"])
+	Ui.tap(hud._tab_btns["Jeda"])
+	await process_frame
 	Ui.tap(hud._tab_btns["Dewa"])
 	await process_frame
 	await process_frame

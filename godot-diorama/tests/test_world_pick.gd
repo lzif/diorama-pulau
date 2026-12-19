@@ -220,6 +220,8 @@ func _test_people() -> void:
 
 
 func _test_pump() -> void:
+	_hud._close_sheet()
+	await process_frame
 	_game.set_process(false)
 	_game._player.set_physics_process(false)
 	var me = _sim.player()
@@ -235,7 +237,15 @@ func _test_pump() -> void:
 	_game._refresh_lock_context(me)
 	await process_frame
 	await process_frame
-	var pos: Vector2 = _hud._modes._buttons[0].get_global_rect().get_center()
+	var pump_btn: Button = null
+	for b in _hud._modes._buttons:
+		if is_instance_valid(b) and b.get_meta("action", "") == "pompa":
+			pump_btn = b
+	_check("tombol Matikan pompa tampil di overlay sumur",
+		pump_btn != null and pump_btn.is_visible_in_tree() and not pump_btn.disabled)
+	if pump_btn == null:
+		return
+	var pos: Vector2 = pump_btn.get_global_rect().get_center()
 	Ui.touch(root, pos, true)
 	_game._tick_sim(0.5)
 	var before: int = _sim.tick_count
