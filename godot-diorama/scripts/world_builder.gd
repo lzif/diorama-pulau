@@ -334,7 +334,7 @@ func hide_tree_at(pos: Vector2) -> void:
 				saved.append({"mm": mm, "index": i,
 					"transform": mm.get_instance_transform(i)})
 				mm.set_instance_transform(i,
-					Transform3D(Basis().scaled(Vector3.ZERO),
+					Transform3D(Basis().scaled(Vector3.ONE * 0.0001),
 						Vector3(0, -50, 0)))
 	_hidden_trees[key] = saved
 

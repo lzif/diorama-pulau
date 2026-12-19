@@ -377,9 +377,15 @@ func _test_exact_person_and_ghost() -> void:
 		and main._hud._sheet.visible and main._hud._actions.title.text.contains("Ratri"),
 		main._hud._primary_btn.text)
 	var body: Vector3 = ratri_node.global_position + Vector3.UP * 1.1
-	_check("lembar menyisakan Ratri di kiri", cam.unproject_position(body).x < 500)
+	# Bingkai digeser h_offset, mode proyeksi tidak diganti:
+	# set_frustum sinkron dicurigai force close Vulkan HP.
+	_check("lembar menggeser bingkai tanpa frustum",
+		cam.projection == Camera3D.PROJECTION_PERSPECTIVE
+		and cam.h_offset != 0.0)
 	main._hud._close_sheet()
-	_check("bingkai pulih persis sesudah tutup", cam.unproject_position(body).is_equal_approx(screen))
+	_check("bingkai pulih persis sesudah tutup",
+		cam.h_offset == 0.0
+		and cam.unproject_position(body).is_equal_approx(screen))
 	main._hud._primary_btn.pressed.emit()
 	_check("Bicara frame sama hasil dari Ratri",
 		int(main._engine.last_result["person_id"]) == ratri.person_id

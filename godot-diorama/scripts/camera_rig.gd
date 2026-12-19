@@ -80,12 +80,16 @@ func frame_sheet(point: Vector3) -> void:
 	var x := _camera.unproject_position(point).x
 	if x < vp.x * 0.38 or x > vp.x:
 		return
-	var height := 2.0 * _camera.near * tan(deg_to_rad(_camera.fov * 0.5))
-	var offset := Vector2((x - vp.x * 0.26) * height / vp.y, 0.0)
-	_camera.set_frustum(height, offset, _camera.near, _camera.far)
+	# h_offset menggeser bingkai tanpa mengganti mode proyeksi.
+	# set_frustum sinkron di tengah input sentuh dicurigai memicu
+	# force close driver Vulkan HP saat lembar sasaran dibuka.
+	if not is_finite(x) or vp.y <= 0.0:
+		return
+	_camera.h_offset = clampf((x - vp.x * 0.26) / vp.y * 3.0, -1.8, 1.8)
 
 
 func clear_frame() -> void:
+	_camera.h_offset = 0.0
 	if _camera.projection == Camera3D.PROJECTION_FRUSTUM:
 		_camera.set_perspective(_camera.fov, _camera.near, _camera.far)
 

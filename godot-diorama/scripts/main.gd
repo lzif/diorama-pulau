@@ -374,7 +374,9 @@ func _tick_sim(delta: float) -> void:
 	# Simpan sisa pecahan tick saat jeda, tanpa mengejar durasi
 	# selama pemain membaca lembar atau menjelajahi menu.
 	if not _modal_open():
-		_tick_acc += delta
+		# Delta besar sesudah hitch/resume tidak boleh menjalankan
+		# ratusan tick sinkron dalam satu frame, itu ANR di HP.
+		_tick_acc = minf(_tick_acc + delta, SIM_TICK_SECONDS * 4.0)
 		while _tick_acc >= SIM_TICK_SECONDS:
 			_tick_acc -= SIM_TICK_SECONDS
 			_engine.tick()

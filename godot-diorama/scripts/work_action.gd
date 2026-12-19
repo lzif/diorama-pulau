@@ -201,9 +201,14 @@ func advance(delta: float) -> String:
 	var hits := 0
 	if elapsed >= 0.403:
 		hits = int(floor((elapsed - 0.403) / 0.65)) + 1
-	while _hits_done < hits:
+	# Delta raksasa tidak boleh meledakkan puluhan FX dalam satu frame.
+	var emitted := 0
+	while _hits_done < hits and emitted < 3:
 		_hits_done += 1
+		emitted += 1
 		hit.emit(cfg["at"])
+	if _hits_done < hits:
+		_hits_done = hits
 	_update_visual(progress())
 	if elapsed >= duration:
 		active = false

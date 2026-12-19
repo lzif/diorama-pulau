@@ -100,7 +100,12 @@ func finish(commit: bool) -> void:
 		b.self_modulate = Color.WHITE
 	if not commit or not _enabled or b.disabled or not b.is_visible_in_tree():
 		return
-	if b.get_meta("action", "") != _action or b.get_meta("preview", {}) != _preview:
+	# Pratinjau segar tiap 0,25 detik boleh mengubah teks/biaya,
+	# yang tidak boleh berubah cuma aksi dan sasaran terkunci.
+	var now: Dictionary = b.get_meta("preview", {})
+	if b.get_meta("action", "") != _action \
+			or int(now.get("person_id", -1)) != int(_preview.get("person_id", -1)) \
+			or int(now.get("building_id", -1)) != int(_preview.get("building_id", -1)):
 		return
 	if _danger:
 		if Time.get_ticks_msec() - started_ms >= HOLD_MS:
