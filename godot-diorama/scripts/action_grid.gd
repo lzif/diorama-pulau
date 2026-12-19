@@ -12,6 +12,7 @@ const DANGER := Color(1.0, 0.702, 0.639)
 const ICONS := {
 	"bicara": "talk", "beri-makanan": "give", "ambil-makanan": "take",
 	"beri-kayu": "give", "ambil-kayu": "take", "bantu": "work",
+	"beli-pangan": "buy", "jual-pangan": "sell",
 	"luruskan": "rumor", "mengaku": "identity", "pukul": "hit",
 	"bohong": "lie", "rayu": "charm", "ancam": "threat",
 	"urunan-pesta": "party", "ambil-jatah": "food",
@@ -134,6 +135,22 @@ class IconBadge:
 					Color(0.10, 0.08, 0.07))
 				draw_rect(Rect2(c + Vector2(-7, 12) * s,
 					Vector2(14, 4) * s), Color(0.10, 0.08, 0.07))
+			"buy", "sell":
+				# Pangan dan ikatan kayu berpindah berlawanan arah.
+				var d := 1.0 if kind == "buy" else -1.0
+				draw_circle(c + Vector2(10 * d, -8) * s, 6.5 * s, red)
+				draw_line(c + Vector2(10 * d, -12) * s,
+					c + Vector2(14 * d, -18) * s, green, 4 * s)
+				draw_rect(Rect2(c + Vector2(-10 * d - 7, 5) * s,
+					Vector2(14, 9) * s), wood)
+				draw_line(c + Vector2(-10 * d, 4) * s,
+					c + Vector2(-10 * d, 15) * s, gold, 3 * s)
+				for side in [-1, 1]:
+					var p: Vector2 = c + Vector2(14 * d, 9) * s * side
+					draw_line(p, p - Vector2(14 * d, 0) * s * side, cream, 3 * s)
+					draw_polyline(PackedVector2Array([
+						p - Vector2(5 * d, -5) * s * side, p,
+						p - Vector2(5 * d, 5) * s * side]), cream, 3 * s)
 			"food", "eat":
 				draw_circle(c + Vector2(0, 4) * s, 12 * s, red)
 				draw_colored_polygon(PackedVector2Array([
@@ -307,6 +324,7 @@ class ActionCell:
 	var detail: Label
 	var price: Label
 	var mark: Label
+	var _danger: bool
 	var _hold_text := ("Tahan %.1f dtk" % (HudPress.HOLD_MS / 1000.0)).replace(".", ",")
 
 	func show_release(ready: bool) -> void:
@@ -314,31 +332,12 @@ class ActionCell:
 
 	func _init(action: String, danger: bool) -> void:
 		set_meta("action", action)
+		_danger = danger
 		custom_minimum_size = Vector2(0, 112)
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		focus_mode = Control.FOCUS_NONE
 		add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		var normal := StyleBoxFlat.new()
-		var workshop := action.begins_with("bangun-") or action.begins_with("tanah-")
-		normal.bg_color = Color("#66372c") if danger else (
-			Color("#674025") if workshop else Color("#214c46"))
-		normal.border_color = Color("#d38264") if danger else (
-			Color("#d9914e") if workshop else Color("#6aa597"))
-		normal.set_border_width_all(1)
-		normal.border_width_bottom = 4
-		normal.set_corner_radius_all(12)
-		var hover := normal.duplicate() as StyleBoxFlat
-		hover.bg_color = normal.bg_color.lightened(0.07)
-		var pressed := normal.duplicate() as StyleBoxFlat
-		pressed.bg_color = normal.bg_color.lightened(0.13)
-		pressed.border_color = CREAM
-		var unavailable := normal.duplicate() as StyleBoxFlat
-		unavailable.bg_color = Color("#342d27")
-		unavailable.border_color = Color("#655448")
-		add_theme_stylebox_override("normal", normal)
-		add_theme_stylebox_override("hover", hover)
-		add_theme_stylebox_override("pressed", pressed)
-		add_theme_stylebox_override("disabled", unavailable)
+		_set_colors(action, danger)
 
 		var box := VBoxContainer.new()
 		box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -374,6 +373,29 @@ class ActionCell:
 		mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		resized.connect(_fit_text)
 
+	func _set_colors(action: String, danger: bool) -> void:
+		var normal := StyleBoxFlat.new()
+		var workshop := action.begins_with("bangun-") or action.begins_with("tanah-")
+		normal.bg_color = Color("#66372c") if danger else (
+			Color("#674025") if workshop else Color("#214c46"))
+		normal.border_color = Color("#d38264") if danger else (
+			Color("#d9914e") if workshop else Color("#6aa597"))
+		normal.set_border_width_all(1)
+		normal.border_width_bottom = 4
+		normal.set_corner_radius_all(12)
+		var hover := normal.duplicate() as StyleBoxFlat
+		hover.bg_color = normal.bg_color.lightened(0.07)
+		var pressed := normal.duplicate() as StyleBoxFlat
+		pressed.bg_color = normal.bg_color.lightened(0.13)
+		pressed.border_color = CREAM
+		var unavailable := normal.duplicate() as StyleBoxFlat
+		unavailable.bg_color = Color("#342d27")
+		unavailable.border_color = Color("#655448")
+		add_theme_stylebox_override("normal", normal)
+		add_theme_stylebox_override("hover", hover)
+		add_theme_stylebox_override("pressed", pressed)
+		add_theme_stylebox_override("disabled", unavailable)
+
 	func _line(parent: Container, font_size: int) -> Label:
 		var lab := Label.new()
 		lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -393,7 +415,14 @@ class ActionCell:
 				HORIZONTAL_ALIGNMENT_LEFT, -1, heading_size).x > size.x - 74:
 			heading_size -= 1
 		heading.add_theme_font_size_override("font_size", heading_size)
-		var detail_size := 13
+		# Harga barter dan tanda tahan harus terbaca bersamaan.
+		var footer_size := 18
+		while footer_size > 12 and font.get_string_size(price.text + "  " + mark.text,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, footer_size).x > size.x - 30:
+			footer_size -= 1
+		price.add_theme_font_size_override("font_size", footer_size)
+		mark.add_theme_font_size_override("font_size", footer_size)
+		var detail_size := 16 if size.y >= 140 else 13
 		# Teks, lis, judul dan harga berbagi ruang vertikal yang tetap.
 		var available := size.y - 68 - price.get_combined_minimum_size().y
 		while detail_size > 11 and font.get_multiline_string_size(detail.text,
@@ -403,6 +432,10 @@ class ActionCell:
 
 	func display(title: String, desc: String, cost: String, ok: bool,
 			accent: Color, danger: bool) -> void:
+		# Pembelian yang mengancam pesta berubah warna dan wajib ditahan.
+		if _danger != danger:
+			_danger = danger
+			_set_colors(get_meta("action"), danger)
 		disabled = not ok
 		heading.text = title
 		heading.add_theme_color_override("font_color",
@@ -411,9 +444,6 @@ class ActionCell:
 		detail.add_theme_color_override("font_color",
 			Color("#ffefd1") if ok else Color("#edd4b0"))
 		price.text = cost
-		var footer_size := 13 if size.x < 220 else 18
-		price.add_theme_font_size_override("font_size", footer_size)
-		mark.add_theme_font_size_override("font_size", footer_size)
 		price.add_theme_color_override("font_color", accent if ok else GOLD_DIM)
 		mark.text = (_hold_text if danger else "") if ok else "Belum"
 		mark.add_theme_color_override("font_color", DANGER if ok else GOLD_DIM)

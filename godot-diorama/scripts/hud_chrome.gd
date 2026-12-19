@@ -3,13 +3,14 @@ extends RefCounted
 ## dan drag panel kronik. Dipisah dari hud.gd supaya file utama
 ## tetap di bawah batas baris dan drag sentuh bisa diuji sendiri.
 
+const HudMeter = preload("res://scripts/hud_meter.gd")
 const MOUSE_TOUCH_ID := 999
 const CREAM := Color(0.953, 0.898, 0.765)
 const TEAL := Color(0.341, 0.851, 0.773)
 
 var work_panel: PanelContainer
 var _work_label: Label
-var _work_bar: ProgressBar
+var _work_bar: HudMeter
 var guide: PanelContainer
 var guide_label: Label
 var drag_id := -2
@@ -47,21 +48,8 @@ func build_work(parent: Node, safe: Vector4,
 	_work_label = _label("", 21)
 	_work_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_work_label)
-	_work_bar = ProgressBar.new()
-	_work_bar.min_value = 0
-	_work_bar.max_value = 100
-	_work_bar.value = 0
-	_work_bar.show_percentage = false
+	_work_bar = HudMeter.new(Color(0, 0, 0, 0.55), TEAL, 8)
 	_work_bar.custom_minimum_size = Vector2(0, 16)
-	_work_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var track := StyleBoxFlat.new()
-	track.bg_color = Color(0, 0, 0, 0.55)
-	track.set_corner_radius_all(8)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = TEAL
-	fill.set_corner_radius_all(8)
-	_work_bar.add_theme_stylebox_override("background", track)
-	_work_bar.add_theme_stylebox_override("fill", fill)
 	box.add_child(_work_bar)
 	return work_panel
 
@@ -84,8 +72,8 @@ func build_guide(parent: Node, safe: Vector4,
 	guide.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	guide.offset_left = -330
 	guide.offset_right = 330
-	guide.offset_top = 18 + safe.y
-	guide.offset_bottom = 98 + safe.y
+	guide.offset_top = 80 + safe.y
+	guide.offset_bottom = 160 + safe.y
 	card_style.content_margin_left = 16
 	card_style.content_margin_right = 8
 	card_style.content_margin_top = 8

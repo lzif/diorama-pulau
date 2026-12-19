@@ -1,28 +1,49 @@
-# Diorama Pulau · 0.9.0 (code 27)
+# Diorama Pulau · 0.11.0 (code 32)
 
-## Status
+## Pasar Dua Desa
 
-Implementasi kendali dari sasaran selesai. [Desain dan peta aksi](DESAIN-UI-090.md) mencakup 43 tindakan lama. Format simpanan dunia tetap. Pengaturan ukuran tombol tersimpan terpisah.
+[Rencana](PASAR-0.11.0.md) selesai. [Aturan barter](godot-diorama/README.md)
+dan [peta 45 tindakan](DESAIN-UI-090.md) memuat harga serta aturan sentuh.
+Format simpanan dunia tetap di skema 9.
 
-- Ketukan dunia dan tombol mengunci sasaran saat jari turun. Perubahan aksi, biaya atau sasaran saat ditahan membatalkan perintah tanpa biaya. Sebelas tindakan berisiko meminta tahan 0,8 detik dan lepas di dalam tombol.
-- Kartu nonaktif memperlihatkan alasannya. Halaman tambahan menjaga semua pilihan bisa dibuka. Jeda menyatukan status lengkap, catatan, pengaturan, Debug dan akses mode.
-- Tinjauan ulang memeriksa cubit cepat, perubahan pompa saat disentuh, rumah milik wajah lama, keterbacaan percakapan panjang serta penempatan setelah masuk dari Kamera Dewa.
+- Kedua lapak satu desa berbagi stok. Kabar pedagang dan panji gandum memakai harga yang sama dengan kartu. Menjual pangan saat krisis ikut memenuhi tiga bantuan desa bersama Bantu Kerja.
+- Sebelas tindakan lama tetap meminta tahan 0,8 detik. Membeli pangan juga meminta tahan jika pembelian itu menurunkan persediaan melewati ambang pesta yang sedang disiapkan. Saat jari diangkat, perubahan harga, risiko atau sasaran membatalkan transaksi tanpa biaya.
+- Perdagangan pagi memperhitungkan kayu yang dibayar pembeli dan ruang gudang penjual di kedua arah. Kronik mencatat kiriman penting saat pangan menipis.
+- Jam, panduan dan kabar punya ruang terpisah. Harga dan penanda tahan muat di kaki kartu. Panel cepat memakai ulang tombol selama susunan dan warnanya tetap. Animasi barter memperlihatkan barang dan pembayaran, dengan hasil tertulis di bawah jam atau panduan.
+- Bar status, kerja dan waktu tahan menggambar lebar isinya sesuai nilai. Di Android, ketiganya sebelumnya bisa tampak penuh sejak awal.
+- Loop suara menyertakan sampel pertama setelah ujung putaran untuk interpolasi. Batas waktu loop tetap.
 
 ## Verifikasi
 
-Godot 4.8 stabil di Linux menjalankan 19 suite dengan data terpisah per proses. Seluruh 1.018 pemeriksaan lulus. Uji tambahan selama 240 frame memeriksa batal cepat, tahan dengan waktu nyata, satu kali pemotongan biaya dan pemulihan ukuran tombol.
+Godot 4.8 stabil di Linux menjalankan 26 suite dengan direktori data terpisah.
+Seluruh 1.219 pemeriksaan lulus, termasuk 152 di empat suite pasar dan dagang.
+Uji tambahan 30 hari dengan masing-masing desa sebagai penjual menyisakan 25
+warga hidup pada kedua skenario, tanpa stok negatif. Uji 240 frame waktu
+nyata dengan tiga loop aktif dan pelepasan scene selesai bersih.
 
-Dari direktori `godot-diorama` dengan Godot di PATH, jalankan semua suite dengan cara berikut.
+Untuk mengulang dari direktori `godot-diorama`, sertakan pemeriksaan log.
+Kesalahan skrip bisa memotong eksekusi meski proses keluar dengan kode nol.
 
 ```sh
 set -e
+logs="$(mktemp -d)"
 for suite in tests/test_*.gd
 do
-    XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . --script "res://$suite"
+    log="$logs/$(basename "$suite").log"
+    XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . --script "res://$suite" >"$log" 2>&1
+    if grep -E 'SCRIPT ERROR:|^ERROR:|^FAIL[: ]' "$log"
+    then
+        exit 1
+    fi
+    tail -1 "$log"
 done
 ```
 
-`tests/capture_views.gd` menghasilkan 17 gambar 1280 × 720 dengan renderer Mobile Vulkan, Xvfb dan llvmpipe. Tampilan pagi, senja, malam, kamera Dewa, lembar warga, Jeda, Bangun dan Kuasa sudah diperiksa. Untuk mengulang pada mesin dengan layar dan Vulkan, gunakan direktori data baru.
+Renderer Mobile Vulkan dengan llvmpipe dan Xvfb menghasilkan 25 gambar
+1280 × 720 dan tujuh tampilan tambahan untuk panduan dan pasar di 1080 × 540.
+Pemeriksaan mencakup tiga ukuran UI, dua kamera, tiga waktu, mode, harga
+ganda dan lembar pesta. Susunan 204 tapak sama dengan 0.10.2, tanpa tumpang
+tindih. Gunakan direktori data baru untuk mengambil gambar.
 
 ```sh
 shots="$(mktemp -d)"
@@ -31,6 +52,29 @@ XDG_DATA_HOME="$(mktemp -d)" godot --path . --rendering-method mobile \
     --resolution 1280x720 --fixed-fps 30 --script tests/capture_views.gd -- "$shots"
 ```
 
-## Verifikasi perangkat yang masih terbuka
+## Android
 
-Paket Android belum dibuat di lingkungan ini. Build rilis dan penandatanganan dilakukan di mesin rilis. Uji pembaruan dari 0.8.1 dengan simpanan lama, sentuhan di tepi layar, perpindahan aplikasi saat menahan, suara dan FPS di HP masih menunggu perangkat fisik. Angka profil renderer perangkat lunak hanya mewakili lingkungan uji Linux.
+APK arm64-v8a memakai sertifikat rilis 0.10.2. Verifikasi v2, v3 dan
+`zipalign -c -P 16 4` lulus. Uji di Android 14 dengan translasi ARM64
+memasang code 32 di atas APK resmi code 31 tanpa menghapus data.
+
+APK lama berhenti pada thread audio di lingkungan uji. Simpanan pengujian
+dibuat dengan code 31 yang hanya diberi sampel tambahan di ujung loop,
+lalu APK resmi dipasang kembali sebelum pembaruan. Tahap panduan sesudah
+Bicara terbawa. Upah Bantu Kerja dari lapak dan sumur dipakai untuk berdagang di desa A.
+Di APK akhir, bar menampilkan Badan 100, Lapar 82 dan Lelah 65 sesuai
+angka di Jeda. Menjual dari lembar dan membeli dari panel cepat
+mengembalikan stok dari 70 pangan dan 24 kayu ke jumlah semula.
+Tas kembali berisi 2 pangan dan 0 kayu. Setelah aplikasi dibuka ulang,
+stok, isi tas dan jam permainan seusai barter terbaca kembali.
+
+## Batas pengujian
+
+Layanan ActivityManager di emulator sempat macet sebelum proses game
+dimulai dan saat permintaan penghentian lewat adb. Pengawas Android
+memulai ulang layanan sistem. Uji langsung di HP untuk suara, FPS, sentuhan bersamaan di tepi layar
+dan perpindahan aplikasi saat menahan masih terbuka. `aapt2` memberi
+peringatan referensi ikon bertema pada kedua APK. Menutup paksa proses
+headless dengan `--fixed-fps` dan `--quit-after` juga memberi peringatan
+enam objek audio saat keluar. Uji waktu nyata dengan pelepasan scene
+serta seluruh suite selesai tanpa peringatan itu.

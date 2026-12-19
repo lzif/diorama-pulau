@@ -1,5 +1,5 @@
 extends RefCounted
-## Kata kerja pemain: beri ambil, bantu, tidur, luruskan, mengaku.
+## Kata kerja pemain: beri ambil, barter, bantu, tidur, luruskan, mengaku.
 ## Modul aturan yang dipanggil SimEngine. State dibagi, bukan disalin.
 
 const Geo = preload("res://scripts/geo.gd")
@@ -57,6 +57,26 @@ func _give_take(action: String, me, near) -> String:
 	state.witness(me.pos, "ambil", me.person_id, -2.5,
 		"Pendatang mengambil %s dari %s." % [item, near.display_name])
 	return "Kamu mengambil %s dari %s. Dia melihatnya." % [item, near.display_name]
+
+
+## Terapkan penawaran yang baru lolos resolver, sebelum waktu maju.
+## Stok desa berubah tepat berkebalikan dengan tas. Bonus penuntasan
+## krisis masuk sesudah pangan diserahkan supaya barter selalu utuh.
+func _barter(me, village: String, plan: Dictionary) -> String:
+	me.food += plan.food_delta
+	me.wood += plan.wood_delta
+	state.field_by_village[village] -= plan.food_delta
+	state.wood_by_village[village] -= plan.wood_delta
+	var msg := "Pasar %s · %+d pangan · %+d kayu" % [
+		village, plan.food_delta, plan.wood_delta]
+	if plan.market_help > 0:
+		state.tension_help = plan.market_help
+		if plan.market_help >= 3:
+			e._resolve_tension("bantu")
+			msg += " · Krisis selesai"
+		else:
+			msg += " · Bantuan %d/3" % plan.market_help
+	return msg
 
 
 ## Satu rencana bantu murni untuk preview dan eksekusi.

@@ -6,6 +6,7 @@ extends RefCounted
 const DynamicView = preload("res://scripts/dynamic_view.gd")
 const Decor = preload("res://scripts/world_decor.gd")
 const SimEconomy = preload("res://scripts/sim/sim_economy.gd")
+const SimMarket = preload("res://scripts/sim/sim_market.gd")
 
 
 ## Kelas isi lapak dari stok mentah: kosong, tipis satu baki,
@@ -21,10 +22,23 @@ static func stock_trays(stock: float) -> int:
 	return 3
 
 
-## Ganti mesh buah hanya saat kelas stok berubah. Root lapak
-## yang roboh tetap sembunyi walau stok naik lagi.
+## Penawaran bisa berubah tanpa mengubah jumlah baki. Ganti mesh
+## hanya saat status masing-masing berubah, termasuk saat muat ulang.
 static func sync_stalls(world: Dictionary, sim: RefCounted) -> void:
+	var offer_a := SimMarket.pays_double(sim, "A")
+	var offer_b := SimMarket.pays_double(sim, "B")
 	for entry in world.get("stalls", []):
+		var root := entry.root as Node3D
+		var premium := root.visible and (offer_a if entry.village == "A" else offer_b)
+		var canopy := entry.canopy as MeshInstance3D
+		var target := (entry.with_flag if premium else entry.plain) as Mesh
+		if canopy.mesh != target:
+			canopy.mesh = target
+			# Pertahankan dasar kotak fade 0,1 di bawah tanah.
+			var roof: Dictionary = entry.roof
+			var bottom: float = roof.center.y - roof.half.y
+			roof.half.y = (target.get_aabb().end.y + 0.15) * 0.5 if premium else 1.66
+			roof.center.y = bottom + roof.half.y
 		var want = stock_trays(float(
 			sim.field_by_village.get(entry["village"], 0.0)))
 		if int(entry.get("trays", -1)) == want:
@@ -33,8 +47,7 @@ static func sync_stalls(world: Dictionary, sim: RefCounted) -> void:
 		var node = entry["node"] as MeshInstance3D
 		if node != null and is_instance_valid(node):
 			node.mesh = Decor.stall_fruit_mesh(want)
-			var root = entry.get("root") as Node3D
-			node.visible = want > 0 and (root == null or root.visible)
+			node.visible = want > 0 and root.visible
 
 
 static func sync_machines(world: Dictionary, sim: RefCounted,

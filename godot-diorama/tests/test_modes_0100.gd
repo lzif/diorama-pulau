@@ -22,6 +22,15 @@ func _run() -> void:
 	check("jam terisi", hud._modes.clock_label.text.contains("Hari 1"))
 	hud.set_condition(40, 30, 90)
 	check("bar badan", hud._modes._bars["Badan"].value == 90)
+	for key in ["Badan", "Lapar", "Lelah"]:
+		var meter = hud._modes._bars[key]
+		check("lebar sesuai nilai " + key, meter.size.x > 0
+			and absf(meter._fill.size.x - meter.size.x * meter.value / 100.0) <= 1.0)
+	hud.set_work_progress("Bantu", 0.25)
+	await process_frame
+	var work = hud._chrome._work_bar
+	check("seperempat kerja", work.size.x > 0 and absf(work._fill.size.x - work.size.x * 0.25) <= 1.0)
+	hud.set_work_progress("", 0)
 	var prev := {}
 	for id in ["bicara", "bantu", "beri-makanan", "ambil-makanan"]:
 		prev[id] = {"ok": true, "person_id": 7, "building_id": -1, "village": "A"}

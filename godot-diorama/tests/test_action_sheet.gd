@@ -71,7 +71,7 @@ func _test_pages(hud, safe: Vector4) -> void:
 	var visited := {}
 	var holds := {}
 	var errors: Array = []
-	for route in ["warga", "sumur", "makhluk", "rumah", "kuil", "struktur",
+	for route in ["warga", "sumur", "makhluk", "rumah", "kuil", "struktur", "pasar",
 			"Diri", "Bangun", "Kuasa", "warga-bebas"]:
 		var mode: String = route
 		if mode == "warga-bebas":
@@ -119,7 +119,7 @@ func _test_pages(hud, safe: Vector4) -> void:
 			Ui.tap(sheet.next_btn)
 		hud._close_sheet()
 	var missing := SimPreview.ACTIONS.filter(func(id): return not visited.has(id))
-	_check(missing.is_empty() and visited.size() == 43, "43 aksi tersedia · hilang %s" % [missing])
+	_check(missing.is_empty() and visited.size() == 45, "45 aksi tersedia · hilang %s" % [missing])
 	_check(holds.size() == RISK.size() and holds.has_all(RISK), "sebelas aksi perlu tahan")
 	_check(errors.is_empty(), "teks utuh dan navigasi tetap, inset %s · %s" % [safe, errors])
 

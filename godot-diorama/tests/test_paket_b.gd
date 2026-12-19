@@ -153,6 +153,9 @@ func _test_audio() -> void:
 			and stream.loop_mode == AudioStreamWAV.LOOP_FORWARD
 			and stream.loop_end > 0,
 			"bytes=%d" % stream.data.size())
+		_check("sampel sesudah loop %s menyambung ke awal" % kind,
+			stream.data.size() == (stream.loop_end + 1) * 2
+			and stream.data.decode_s16(stream.loop_end * 2) == stream.data.decode_s16(0))
 
 
 func _test_activity_pose() -> void:

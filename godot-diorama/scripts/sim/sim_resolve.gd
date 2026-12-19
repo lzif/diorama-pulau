@@ -8,6 +8,7 @@ extends RefCounted
 const Geo = preload("res://scripts/geo.gd")
 const SimSandbox = preload("res://scripts/sim/sim_sandbox.gd")
 const SimFestival = preload("res://scripts/sim/sim_festival.gd")
+const SimMarket = preload("res://scripts/sim/sim_market.gd")
 
 const PERSON_DIST := 5.2
 const TEMPLE_EDGE := 7.0
@@ -197,6 +198,8 @@ func resolve(action: String, person_id: int = -1,
 	if action in PERSON_ACTIONS:
 		return _resolve_person_action(r, me, action, person_id)
 	match action:
+		"beli-pangan", "jual-pangan":
+			return _resolve_market(r, me, person_id, building_id, target_key)
 		"bantu":
 			return _resolve_help(r, me, person_id, building_id, explicit)
 		"sembuh":
@@ -458,6 +461,60 @@ func _resolve_person_action(r: Dictionary, me, action: String,
 			if _cooldown_fail(r, "uap", str(near.person_id),
 					"Ketel uap masih panas."):
 				return r
+	return r
+
+
+## Hanya lapak yang dipilih. Jangan beralih ke lapak kedua jika yang
+## pertama roboh, sekalipun keduanya berbagi lumbung dan harga.
+func _resolve_market(r: Dictionary, me, person_id: int,
+		building_id: int, target_key: String) -> Dictionary:
+	var buying: bool = r.action == "beli-pangan"
+	r.label = "Beli Pangan" if buying else "Jual Pangan"
+	var stall = state.building_by_id(building_id) if building_id > 0 else null
+	if person_id > 0 or stall == null or stall.kind != "pasar":
+		return _fail(r, "Ketuk lapak pasar")
+	_set_building(r, stall)
+	if stall.condition <= 0.0:
+		return _fail(r, "Lapak sudah roboh")
+	if stall.village not in ["A", "B"] or (target_key != "" and target_key != stall.village):
+		return _fail(r, "Desa berubah, pilih lagi")
+	# Harga tetap terbaca saat lapak diketuk dari jauh.
+	var offer := SimMarket.quote(state, stall.village, buying)
+	r.plan = offer
+	r.market_wood = offer.market_wood
+	r.market_help = offer.market_help
+	var food := SimMarket.FOOD_LOT
+	var wood := int(offer.market_wood)
+	if buying:
+		_cost(r, "−%d kayu · +%d pangan" % [wood, food], {"kayu": wood})
+	else:
+		_cost(r, "−%d pangan · +%d kayu" % [food, wood], {"pangan": food})
+	if me.pos.distance_to(stall.pos) - stall.radius > WORK_EDGE:
+		return _fail(r, "Dekati lapak dulu")
+	if not offer.ok:
+		return _fail(r, offer.reason)
+	if buying and me.wood < wood:
+		return _fail(r, "Tas perlu %d kayu" % wood)
+	if not buying and me.food < food:
+		return _fail(r, "Tas perlu %d pangan" % food)
+	var minutes := fmt_minutes(r.cost_minutes)
+	if buying:
+		r.desc_short = minutes + " · Dari lumbung"
+		# Selama persiapan pesta, minta tahan bila pembelian ini
+		# membuat stok yang tadinya cukup jatuh di bawah ambang.
+		var festival = e.festival.record_for(stall.village)
+		var stock := float(state.field_by_village[stall.village])
+		var threshold := float(SimFestival.FESTIVAL_THRESHOLD[stall.village])
+		if festival.status == "berlangsung" and festival.event_day == state.day \
+				and state.minute_of_day < SimFestival.RESOLVE_MINUTE \
+				and stock >= threshold and stock - food < threshold:
+			r.danger = true
+			r.desc_short = "Pesta bisa batal · " + minutes
+	elif offer.market_help > 0:
+		r.desc_short = "%s · Bantuan %d/3" % [minutes, offer.market_help]
+	else:
+		r.desc_short = minutes + (" · Harga ganda" if wood == 2 else " · Harga biasa")
+	r.desc = "Desa %s · %s" % [stall.village, r.desc_short]
 	return r
 
 

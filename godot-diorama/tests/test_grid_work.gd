@@ -386,9 +386,14 @@ func _test_exact_person_and_ghost() -> void:
 	_check("bingkai pulih persis sesudah tutup",
 		cam.h_offset == 0.0
 		and cam.unproject_position(body).is_equal_approx(screen))
-	main._hud._primary_btn.pressed.emit()
+	# Sejak panel Interaksi, tombol primer lama tersembunyi. Pakai
+	# tombol Bicara yang sudah terikat pada frame penutupan lembar.
+	var talk: Button = main._hud._modes._buttons[0]
+	_check("tombol cepat Bicara milik Ratri", talk.is_visible_in_tree()
+		and talk.get_meta("action") == "bicara" and talk.text.contains("Ratri"))
+	talk.pressed.emit()
 	_check("Bicara frame sama hasil dari Ratri",
-		int(main._engine.last_result["person_id"]) == ratri.person_id
+		int(main._engine.last_result.get("person_id", -1)) == ratri.person_id
 		and String(main._engine.last_result["text"]).contains("Ratri"))
 	await process_frame
 	var marker_pos = main._fx._marker.global_position

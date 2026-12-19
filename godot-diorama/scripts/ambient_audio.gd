@@ -38,7 +38,7 @@ func _make_player(kind: String) -> AudioStreamPlayer:
 	return player
 
 
-## Ketuk kayu pendek saat mangkuk jatah sampai. Bus mute
+## Ketuk kayu pendek saat mangkuk jatah sampai atau barter. Bus mute
 ## yang sama mematikan bunyi ini juga.
 func play_knock() -> void:
 	if _knock != null:
@@ -150,6 +150,10 @@ static func make_loop(kind: String) -> AudioStreamWAV:
 	for i in frames:
 		var v := int(clampf(samples[i], -1.0, 1.0) * 32767.0)
 		data.encode_s16(i * 2, v)
+	# Sisakan satu sampel untuk interpolasi di ujung loop. Pada Android
+	# pembaca PCM bisa meminta tetangga kanan frame terakhir. Durasi
+	# putaran tetap frames dan tetangganya adalah awal putaran berikut.
+	data.append_array(data.slice(0, 2))
 	var stream := AudioStreamWAV.new()
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
 	stream.mix_rate = RATE

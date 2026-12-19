@@ -577,6 +577,16 @@ func _refresh_lock_context(me) -> void:
 	_preview_actor_id = me.person_id
 	_last_previews = SimPreview.all(_engine,
 		_lock_person_id, _lock_building_id, _facing())
+	if _lock_kind == "pasar":
+		# Baca lumbung lapak yang dipilih, termasuk saat dilihat dari jauh.
+		# Tampilkan satuan utuh agar stok 36,99 tidak menjanjikan 37.
+		var village: String = _last_previews["jual-pangan"].village
+		if _sim.field_by_village.has(village):
+			_hud.market_stock = "Desa   %d pangan · %d kayu\nTas      %d pangan · %d kayu" % [
+				floori(_sim.field_by_village[village]), floori(_sim.wood_by_village[village]),
+				me.food, me.wood]
+		else:
+			_hud.market_stock = ""
 	_hud.set_action_previews(_last_previews)
 
 
@@ -599,11 +609,11 @@ func _lock_building(building) -> void:
 	_lock_person_id = -1
 	_lock_building_id = building.building_id
 	match building.kind:
-		"kuil", "bengkel", "sumur":
+		"kuil", "bengkel", "sumur", "pasar":
 			_lock_kind = building.kind
 		"rumah", "rumah-pemain":
 			_lock_kind = "rumah"
-		"ladang", "pasar":
+		"ladang":
 			_lock_kind = "kerja"
 		_:
 			_lock_kind = "struktur"
@@ -733,7 +743,7 @@ func _update_onboarding(me) -> void:
 		_sim.onboarding_done = done
 	if not bool(done.get("bicara", false)):
 		if greeter_near and _lock_person_id == greeter.person_id:
-			_hud.set_guide("Kamu bertudung teal. %s menyapamu. Ketuk Bicara atau namanya." % greeter.display_name)
+			_hud.set_guide("Kamu bertudung hijau. %s menyapamu. Ketuk Bicara." % greeter.display_name)
 		else:
 			_hud.set_guide("Ketuk warga untuk Bicara. Cincin menandai sasaranmu.")
 		_hud.set_primary_override("")
@@ -742,10 +752,10 @@ func _update_onboarding(me) -> void:
 		_hud.set_primary_override("")
 	elif not bool(done.get("makan", false)):
 		if me.food > 0:
-			_hud.set_guide("Ada pangan di tas. Ketuk Makan atau pilih nama warga untuk berbagi.")
+			_hud.set_guide("Ada pangan di tas. Buka Jeda → Diri → Makan atau bagikan ke warga.")
 			_hud.set_primary_override("makan")
 		else:
-			_hud.set_guide("Cari upah pangan di ladang atau pasar. Lalu buka Jeda → Diri untuk makan.")
+			_hud.set_guide("Bantu Kerja di ladang atau beli pangan di pasar. Makan lewat Jeda → Diri.")
 			_hud.set_primary_override("")
 	else:
 		_hud.set_guide("Dekati rumah atau kuil. Buka Jeda → Diri untuk cek biaya dan jam bangun sebelum tidur.")
@@ -790,6 +800,9 @@ func _on_hud_action(action: String, person_id: int, building_id: int,
 		return
 	if now.person_id != person_id or now.building_id != building_id \
 			or now.village != village or now.label != prev.label \
+			or now.danger != prev.danger \
+			or now.get("market_wood", 0) != prev.get("market_wood", 0) \
+			or now.get("market_help", 0) != prev.get("market_help", 0) \
 			or now.cost_resources != prev.cost_resources \
 			or now.cost_text != prev.cost or now.get("wage_kind", "") != prev.wage_kind:
 		_hud.set_message("Aksi, sasaran atau biaya berubah. Cek lagi, belum ada biaya.", 1)
@@ -962,11 +975,17 @@ func _commit_action(action: String, person_id: int = -1,
 		if target_text != "":
 			_fx.spawn_float(at, target_text,
 				Color(1.0, 0.92, 0.72), target_node)
-		else:
+		elif action not in ["beli-pangan", "jual-pangan"]:
+			# Angka barter sudah di pesan. Teks di atas meja tertutup tenda.
 			_fx.spawn_float(at, String(result.get("float_text", "")),
 				Color(1.0, 0.92, 0.72))
 		if action == "makan":
 			_player.play_meal()
+		if action in ["beli-pangan", "jual-pangan"]:
+			var buying := action == "beli-pangan"
+			_fx.spawn_exchange(from_pos, at, buying)
+			WorldSync.sync_stalls(_world, _sim)
+			_ambient.play_knock()
 		if action in ["beri-makanan", "beri-kayu", "rayu"]:
 			_fx.spawn_transfer(from_pos, at, false,
 				"kayu" if action == "beri-kayu" else "pangan",

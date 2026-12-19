@@ -1,20 +1,46 @@
 # Diorama Pulau — Godot 4 Android
 
-## 0.9.0 · code 27
+## 0.11.0 · Pasar Dua Desa · code 32
 
-Ketuk warga, pohon, bangunan atau makhluk untuk melihat pilihannya.
-Papan nama membuka lembar sasaran yang sama. Tombol teal di bawahnya
-menjalankan aksi utama. Saat tubuh sehat, angka lengkap ada di **Jeda**.
-Tombol redup menjelaskan syaratnya. Untuk tindakan bertanda **Tahan**,
+Ketuk tenda bergaris di desa A atau B. Di atas pilihan ada stok desa
+dalam satuan utuh dan isi tasmu. Kedua lapak dalam satu desa berbagi
+persediaan. Lapak jauh tetap bisa dilihat. Dekati lapak untuk barter.
+
+- **Beli Pangan** menukar 1 kayu dari tas dengan 2 pangan. Desa menyimpan
+  setidaknya 35 pangan dan menolak menjual selama krisis setempat.
+- **Jual Pangan** menukar 2 pangan dari tas dengan 1 kayu. Saat stok
+  kurang dari 35 atau desa sedang krisis, harganya menjadi 2 kayu.
+  Desa menyimpan setidaknya 4 kayu. Panji gandum merah menandai lapak
+  yang mampu membayar harga ganda. Ketuk panji atau tanya pedagang lewat
+  **Bicara** untuk mencari peluang.
+- Barter memakan 10 menit. Saat krisis, satu penjualan menyumbang satu
+  dari tiga bantuan, bersama **Bantu Kerja**. Jika pembelianmu bisa
+  menjatuhkan stok di bawah ambang pesta yang sedang disiapkan,
+  kartu menampilkan peringatan dan meminta tahan. Stok terus berubah
+  selama perjalanan. Pedagang menyebut harga saat ditanya.
+- Saat hari berganti, desa dengan stok di atas 70 bisa mengirim 8 pangan
+  ke desa dengan stok di bawah 35. Pembeli harus bisa membayar 4 kayu
+  dan penjual harus punya tempat untuk semuanya. Pembeli boleh memakai
+  kayu terakhir untuk kiriman ini. Bila stok penjual di atas 85 dan
+  pembeli di bawah 25, gagal membayar memicu iri dan menurunkan
+  kepercayaan pembeli 3 poin. Kronik mencatat kiriman yang mengangkat
+  stok melewati batas genting 22 dan kiriman gagal saat genting.
+
+### Kendali
+
+Ketuk warga, pohon, bangunan atau makhluk untuk melihat semua pilihannya.
+Panel kanan menampilkan aksi cepat saat mendekati sasaran. Alasan
+tertera pada tombol yang belum siap. Untuk tindakan bertanda **Tahan**,
 tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
 
-- **Jeda → Diri** untuk makan dan tidur. **Jeda → Bangun** untuk memilih rancangan,
-  memeriksa bayangan dan menyetujui lokasi. **Jeda → Kuasa** untuk tindakan
-  yang memengaruhi warga, kuil, cuaca atau makhluk.
+- **Jeda → Diri** untuk makan dan tidur. Buka **Bangun** untuk memilih
+  rancangan, memeriksa bayangan dan menyetujui lokasi. **Kuasa** memuat
+  tindakan yang memengaruhi warga, kuil, cuaca atau makhluk.
 - **Jeda → Kamera Dewa** untuk melihat pulau. Ketuk **Ke Karakter** untuk kembali.
-- **Jeda** juga memuat Kronik, Gelar, Faksi, Suara, ukuran tombol dan Debug.
+- **Jeda** juga memuat status, Kronik, Gelar, Faksi, Pengaturan dan Debug.
+  Ukuran UI, suara, sensitivitas kamera dan tampilan FPS ada di Pengaturan.
   Simulasi berhenti saat menu atau lembar terbuka.
-- Lihat [peta 43 aksi dan aturan sentuh](../DESAIN-UI-090.md)
+- Lihat [peta 45 aksi dan aturan sentuh](../DESAIN-UI-090.md)
   serta [status verifikasi](../PROGRESS.md).
 
 ## Riwayat kendali sebelum 0.9.0
@@ -72,7 +98,7 @@ Basis v0.4.1 fix round review Paket A dan arah seni D,
 17 Desember 2026. Satu resolver bersama untuk preview dan eksekusi, hasil
 gagal terstruktur nol efek, sheet segar saat preview berubah,
 marker mengikuti badan view, sumur terbuka berair, greeter dan
-milestone onboarding awet di save. Basis v0.4.0 Paket A Astra
+milestone onboarding awet di save. Basis v0.4.0 Paket A
 plus arah seni D gabungan terkunci pemilik. Fondasi miniatur kayu dicat bersih, jejak hidup
 buku cerita dari kebun, kain jemuran, lapak bergaris, dan jalur
 aus, dua kutub cahaya teal rune kuil lawan oranye api bengkel
@@ -112,43 +138,27 @@ dan kuasa dewa penuh, semuanya named limit keputusan pemilik.
   dan rune berubah halus.
 - Semua scene dibangun dari kode GDScript, tanpa aset eksternal.
 
-## Toolchain yang dipakai
-
-- Godot 4.8.stable.official (6b1d9928d), Linux x86_64, dari rilis resmi
-  GitHub godotengine/godot. Template export Android release versi sama,
-  diambil dari paket export templates resmi 4.8-stable.
-- OpenJDK Temurin 17.0.21.1+2 dari Adoptium.
-- Android SDK: command-line tools 13114758, platform-tools (adb 1.0.41),
-  build-tools 36.1.0, platform android-36, dari dl.google.com resmi.
-  Lisensi SDK diterima di `android-sdk/licenses/`.
-  Catatan: sdkmanager tidak bisa jalan lewat proxy mesin ini (Java
-  tunneling gagal), jadi komponen SDK diunduh sebagai zip resmi langsung
-  dan disusun manual ke layout SDK standar.
-- Toolchain lokal di `~/workspace/tools-godot/`, template terpasang di
-  `~/.local/share/godot/export_templates/4.8.stable/`.
-- Editor settings Godot diarahkan ke JDK dan SDK di atas
-  (`export/android/java_sdk_path`, `export/android/android_sdk_path`).
-- Keystore permanen: `~/workspace/tools-godot/diorama-permanent.keystore`,
-  alias `diorama`, password disimpan terpisah mode 600 di
-  `~/.config/diorama-pulau/keystore-password.txt`, tidak di repo.
-  Backup keduanya bersama di tempat aman, kehilangan salah satu berarti
-  APK baru tidak bisa menimpa instalasi lama dan save ikut hilang.
-  Password hanya disuntikkan ke export preset saat export, lalu
-  dibersihkan lagi dari file preset.
-
 ## Build ulang APK
 
-```bash
-cd ~/workspace/game-sandbox-pulau/godot-diorama
-mkdir -p ~/workspace/your_files/game-sandbox-pulau-godot
-~/workspace/tools-godot/Godot_v4.8-stable_linux.x86_64 \
-  --headless --path . --export-release "Android" \
-  ~/workspace/your_files/game-sandbox-pulau-godot/diorama-pulau.apk
+Rilis 0.11.0 memakai Godot 4.8.stable.official (6b1d9928d) dan template
+Android rilis yang sama, OpenJDK 21, Android SDK platform 36 dan
+build-tools 36.1.0. Pasang template di direktori template Godot
+4.8.stable. Arahkan pengaturan editor Android ke JDK dan SDK setempat.
+
+Jalankan dari direktori `godot-diorama`. Sediakan jalur kunci rilis,
+alias dan sandi lewat variabel lingkungan ekspor Android milik Godot.
+Jangan menuliskannya ke preset. Pembaruan di atas instalasi lama
+memerlukan sertifikat yang sama.
+
+```sh
+godot --headless --path . --import
+godot --headless --path . --export-release Android ../diorama-pulau-v0.11.0.apk
+apksigner verify --verbose ../diorama-pulau-v0.11.0.apk
+aapt2 dump badging ../diorama-pulau-v0.11.0.apk
 ```
 
-Export preset: Android arm64-v8a saja, package `id.luki.dioramapulau`,
-nama app "Diorama Pulau", renderer Mobile Vulkan, orientasi sensor
-landscape, gradle build mati (template prebuilt), APK signed.
+Paket `id.luki.dioramapulau` memakai arm64-v8a, Mobile Vulkan, orientasi
+sensor landscape dan template bawaan tanpa Gradle.
 
 ## Arsip verifikasi build awal
 
@@ -311,8 +321,8 @@ hidup kasar. Total 25 person termasuk pemain.
 
 - Ekonomi empat aliran per desa: pangan, kayu, batu bara,
   kepercayaan. Musim semi panas gugur dingin menggeser panen dan
-  kebutuhan kayu bakar. Surplus dan defisit memaksa dagang antar
-  desa, ketimpangan ekstrem memicu iri.
+  kebutuhan kayu bakar. Sejak 0.11.0, dagang antardesa memperhitungkan
+  kayu pembeli dan kapasitas gudang penjual. Aturan lengkap ada di atas.
 - Satu ketegangan: kekurangan pangan, tiga resolusi bantu,
   abaikan, manfaatkan, masing-masing berakibat terlihat dan masuk
   kronik. Festival, perseteruan, politik faksi penuh named limit
@@ -807,7 +817,7 @@ suksesi pengikut.
 - Uji semua suite nol FAIL, simulasi 30 hari bersih.
   Status menunggu uji HP fisik FPS dan gerak NPC.
 
-## v0.4.0 (code 18) Paket A Astra dan arah seni D terkunci
+## v0.4.0 (code 18) Paket A dan arah seni D terkunci
 
 - Arah seni D gabungan terkunci pemilik 17 Desember 2026:
   fondasi miniatur kayu dicat bersih, jejak hidup buku cerita

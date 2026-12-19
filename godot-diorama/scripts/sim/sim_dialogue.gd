@@ -3,6 +3,8 @@ extends RefCounted
 ## Saksi langsung dan pembawa kabar dibedakan lewat origin_kind.
 ## Respons pribadi hanya diketahui pendengar, tidak menyebar otomatis.
 
+const SimMarket = preload("res://scripts/sim/sim_market.gd")
+
 var e: RefCounted
 var state: RefCounted
 
@@ -83,6 +85,43 @@ func lunch_text(person) -> String:
 		return "Tadi aku masih antre waktu %s memanggil %s." % [
 			keeper.display_name, recipient.display_name]
 	return ""
+
+
+## Satu kabar dari penawaran saat disapa. Utamakan rute untung,
+## lalu harga biasa di desa si pedagang. Satu lapak utuh cukup.
+func market_text(person) -> String:
+	if person == null or not person.alive or person.job != "pedagang":
+		return ""
+	var stalls := {}
+	for b in state.world.buildings:
+		if b.kind == "pasar" and b.condition > 0.0:
+			stalls[b.village] = true
+	if stalls.is_empty():
+		return "Semua lapak sudah roboh. Di mana lagi kami bisa berdagang?"
+	var local := String(person.village)
+	var news := ""
+	for village in [local, "B" if local == "A" else "A"]:
+		if not stalls.has(village):
+			continue
+		var sale := SimMarket.quote(state, village, false)
+		if sale.ok and sale.market_wood == 2:
+			var source := "B" if village == "A" else "A"
+			var supply := SimMarket.quote(state, source, true)
+			if stalls.has(source) and supply.ok:
+				return "Di lapak %s, %d kayu dapat %d pangan. Bawa ke %s, laku %d kayu. Cari panji gandum!" % [
+					source, supply.market_wood, SimMarket.FOOD_LOT, village, sale.market_wood]
+			return "Bawa %d pangan ke lapak %s. Cari panji gandum, sekarang laku %d kayu!" % [
+				SimMarket.FOOD_LOT, village, sale.market_wood]
+		if news != "":
+			continue
+		var purchase := SimMarket.quote(state, village, true)
+		if purchase.ok:
+			news = "Punya kayu? Di lapak %s, %d kayu dapat %d pangan." % [
+				village, purchase.market_wood, SimMarket.FOOD_LOT]
+		elif sale.ok:
+			news = "Di lapak %s, %d pangan laku %d kayu." % [
+				village, SimMarket.FOOD_LOT, sale.market_wood]
+	return news if news != "" else "Lapak masih berdiri, tapi tak ada yang bisa ditukar."
 
 
 func _source_by_id(rumor_id: int) -> Dictionary:

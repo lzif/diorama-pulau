@@ -82,7 +82,7 @@ func _test_objects() -> void:
 	_hud._close_sheet()
 	_sim.creature_alive = false
 	var kinds = {"sumur": "sumur", "kuil": "kuil", "bengkel": "bengkel",
-		"rumah": "rumah", "ladang": "kerja", "pasar": "kerja",
+		"rumah": "rumah", "ladang": "kerja", "pasar": "pasar",
 		"pohon": "struktur", "peti": "struktur"}
 	for kind in kinds:
 		var b = _sim.world.find_kind(kind, "B" if kind == "sumur" else "")

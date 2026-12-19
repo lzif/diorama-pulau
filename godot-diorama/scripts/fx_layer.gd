@@ -264,6 +264,14 @@ func spawn_transfer(from_pos: Vector2, to_pos: Vector2,
 			if from_node != null else 0})
 
 
+## Dua lintasan melengkung agar bayaran dan barang tidak saling menutup.
+func spawn_exchange(player_pos: Vector2, stall_pos: Vector2, buying: bool) -> void:
+	spawn_transfer(player_pos, stall_pos, false, "kayu" if buying else "pangan")
+	_effects.back()["side"] = (stall_pos - player_pos).normalized().orthogonal() * 0.6
+	spawn_transfer(stall_pos, player_pos, false, "pangan" if buying else "kayu")
+	_effects.back()["side"] = (player_pos - stall_pos).normalized().orthogonal() * 0.6
+
+
 static func _mount_cached(parent: Node3D, key: String) -> MeshInstance3D:
 	if not _transfer_meshes.has(key):
 		_transfer_meshes[key] = _build_transfer_mesh(key)
@@ -391,6 +399,8 @@ func _process(delta: float) -> void:
 					var gp = (to_node as Node3D).global_position
 					b = Vector2(gp.x, gp.z)
 				var p = a.lerp(b, t)
+				if fx.has("side"):
+					p += fx.side * sin(t * PI)
 				node.position = Vector3(p.x,
 					_ground_y(p.x, p.y) + 1.15 + sin(t * PI) * 0.55, p.y)
 				if String(fx.get("item", "")) != "":

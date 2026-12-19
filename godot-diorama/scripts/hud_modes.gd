@@ -1,8 +1,8 @@
 extends RefCounted
 ## Empat mode HUD: Eksplorasi, Interaksi, Bangun, Kuasa.
-## Struktur mockup Astra, isi hanya fitur yang sudah ada.
 
 const HudData = preload("res://scripts/hud_data.gd")
+const HudMeter = preload("res://scripts/hud_meter.gd")
 const TEAL := Color("75ebce")
 const ORANGE := Color("ffb770")
 const RED := Color("ff8a7a")
@@ -13,6 +13,7 @@ var clock_label: Label
 var shortcuts: VBoxContainer
 var interact: PanelContainer
 var interact_title: Label
+var _stock: Label
 var interact_box: VBoxContainer
 var _hud
 var _bars: Dictionary = {}
@@ -52,21 +53,10 @@ func _build_explore() -> void:
 		var lab: Label = _hud._label(key, 16)
 		lab.custom_minimum_size.x = 52
 		row.add_child(lab)
-		var bar := ProgressBar.new()
-		bar.min_value = 0
-		bar.max_value = 100
+		var ink := TEAL if key == "Badan" else ORANGE if key == "Lapar" else Color("9fd48a")
+		var bar := HudMeter.new(Color("0d2420"), ink, 7)
 		bar.value = 50
-		bar.show_percentage = false
 		bar.custom_minimum_size = Vector2(118, 14)
-		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var bg := StyleBoxFlat.new()
-		bg.bg_color = Color("0d2420")
-		bg.set_corner_radius_all(7)
-		bar.add_theme_stylebox_override("background", bg)
-		var fill := StyleBoxFlat.new()
-		fill.bg_color = TEAL if key == "Badan" else ORANGE if key == "Lapar" else Color("9fd48a")
-		fill.set_corner_radius_all(7)
-		bar.add_theme_stylebox_override("fill", fill)
 		row.add_child(bar)
 		_bars[key] = bar
 		box.add_child(row)
@@ -107,6 +97,9 @@ func _build_interact() -> void:
 	interact_title.clip_text = false
 	interact_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	interact_box.add_child(interact_title)
+	_stock = _hud._label("", 16)
+	_stock.hide()
+	interact_box.add_child(_stock)
 	_hud.add_child(interact)
 
 
@@ -129,9 +122,8 @@ func layout(vp: Vector2, safe: Vector4) -> void:
 	shortcuts.size = Vector2(132, 172)
 	var w := minf(vp.x * 0.22, 300.0) * ui_scale
 	interact.custom_minimum_size = Vector2(w, 0)
-	interact.size = Vector2(w, 400)
-	interact.position = Vector2(vp.x - safe.z - w - 16, 88 + safe.y)
-	interact.offset_bottom = interact.offset_top + 400
+	interact.size = Vector2(w, 0)
+	interact.position = Vector2(vp.x - safe.z - w - 16, _hud._top_row.offset_bottom + 12)
 
 
 func set_visible_explore(v: bool) -> void:
@@ -149,41 +141,71 @@ func refresh_interact(kind: String, label_text: String, previews: Dictionary, mo
 		_signature = ""
 		return
 	var ids: Array = ["bicara", "bantu", "beri-makanan", "ambil-makanan"] if kind == "warga" else HudData.CONTEXTS[kind][2].slice(0, 4)
-	var sig := kind + label_text + str(ids)
+	# Hanya bangun ulang jika susunan atau warna tombol berubah.
+	# Posisi warga, isi tas dan jeda berubah selama panel terbuka.
+	var sig := kind
+	_stock.visible = kind == "pasar" and _hud.market_stock != ""
+	if _stock.visible:
+		_stock.text = _hud.market_stock
+		_stock.add_theme_font_size_override("font_size", int(16 * ui_scale))
 	for id in ids:
 		var p: Dictionary = previews.get(id, {})
-		sig += id + str(p)
-	if sig == _signature:
-		return
+		sig += str(p.get("danger", false)) + str(p.get("market_wood", 0))
+	var rebuild := sig != _signature
 	_signature = sig
 	interact_title.text = label_text
-	for b in _buttons:
-		b.queue_free()
-	_buttons.clear()
-	for id in ids:
+	if rebuild:
+		for b in _buttons:
+			b.hide()
+			b.queue_free()
+		_buttons.clear()
+	var resized := rebuild
+	for i in ids.size():
+		var id: String = ids[i]
 		var info: Array = HudData.VERBS[id]
 		var prev: Dictionary = previews.get(id, {})
 		var ok := bool(prev.get("ok", false))
 		var danger := HudData.requires_hold(id) or bool(prev.get("danger", false))
 		var text := String(prev.get("label", info[0])) + "\n" + String(prev.get("cost", info[2]))
+		if kind == "pasar":
+			text = _market_action(id, prev, ok, danger)
 		if danger:
 			text = "Tahan · " + text
-		if not ok:
-			text += "\n" + String(prev.get("reason", "Belum siap"))
-		var b: Button = _hud.wood_button(text, 0, 64 if not ok else 52, "red" if danger else "teal" if id == ids[0] else "")
+		if not ok and kind != "pasar":
+			var reason := String(prev.get("reason", "Belum siap"))
+			if reason.contains("terlalu jauh sekarang"):
+				reason = "Terlalu jauh, dekati lagi"
+			text += "\n" + reason
+		var height := 64 if not ok else 52
+		if not rebuild:
+			var existing: Button = _buttons[i]
+			existing.set_meta("preview", prev)
+			if existing.text != text or existing.disabled == ok:
+				existing.text = text
+				existing.disabled = not ok
+				existing.custom_minimum_size.y = height
+				resized = true
+			continue
+		var tone := "danger" if danger else "teal" if id == ids[0] else ""
+		if id == "jual-pangan" and prev.get("market_wood", 0) == 2:
+			tone = "orange"
+		var b: Button = _hud.wood_button(text, 0, height, tone)
 		b.disabled = not ok
 		b.clip_text = false
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 64 if not ok else 52)
-		b.add_theme_font_size_override("font_size", int(14 * ui_scale))
+		b.add_theme_font_size_override("font_size", maxi(13, roundi(15 * ui_scale)))
 		b.set_meta("action", id)
 		b.set_meta("preview", prev)
 		b.set_meta("hud_danger", danger)
 		_hud.bind_action(b, _commit.bind(b), danger)
 		interact_box.add_child(b)
 		_buttons.append(b)
+	if resized:
+		interact.reset_size.call_deferred()
+	if not rebuild:
+		return
 	if HudData.CONTEXTS[kind][2].size() <= ids.size() and kind != "warga":
 		return
 	var more: Button = _hud.wood_button("Lainnya", 0, 48)
@@ -192,6 +214,25 @@ func refresh_interact(kind: String, label_text: String, previews: Dictionary, mo
 	more.pressed.connect(_hud.open_target)
 	interact_box.add_child(more)
 	_buttons.append(more)
+
+
+func _market_action(id: String, prev: Dictionary, ok: bool, danger: bool) -> String:
+	var title: String = HudData.VERBS[id][0]
+	var cost: String = prev.get("cost", "")
+	if id in ["beli-pangan", "jual-pangan"]:
+		if not ok:
+			return "%s\n%s\n%s" % [title, cost, prev.get("reason", "Belum siap")]
+		if danger or prev.get("market_help", 0) > 0 or prev.get("market_wood", 0) == 2:
+			return "%s\n%s\n%s" % [title, cost, prev.desc_short]
+		return "%s · %d mnt\n%s" % [title, prev.get("cost_minutes", 10), cost]
+	if not ok:
+		var reason: String = prev.get("reason", "Belum siap")
+		if reason.contains("terlalu jauh"):
+			reason = "Dekati lapak dulu"
+		return title + "\n" + reason
+	if id == "bantu":
+		return title + " · " + cost + "\n" + String(prev.get("wage_short", ""))
+	return "Hancurkan lapak\n" + cost
 
 
 func _commit(b: Button) -> void:

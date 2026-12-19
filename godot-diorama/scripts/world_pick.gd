@@ -3,6 +3,8 @@ extends RefCounted
 ## pertama. Warga, pohon MultiMesh, ladang dan makhluk tidak punya
 ## collider sendiri, jadi uji juga bentuknya sampai batas sinar ini.
 
+const Decor = preload("res://scripts/world_decor.gd")
+
 
 static func focus_point(m) -> Vector3:
 	if m._sheet_open == "Lainnya":
@@ -31,6 +33,21 @@ static func at(m, pos: Vector2) -> Dictionary:
 		var id := _building_at_hit(m, hit)
 		if id > 0:
 			target = {"building_id": id}
+	# Panji tinggi melampaui collider lapak. Hanya bidang kainnya
+	# yang menerima ketukan, tanpa memperbesar dinding untuk kamera.
+	for stall in m._world.stalls:
+		if stall.canopy.mesh != stall.with_flag or not stall.root.is_visible_in_tree():
+			continue
+		var flag: Transform3D = stall.root.global_transform * Decor.MARKET_FLAG
+		var local := flag.affine_inverse()
+		var point = Plane(Vector3.BACK).intersects_ray(local * origin, local.basis * dir)
+		if point == null or not Geometry2D.is_point_in_polygon(
+				Vector2(point.x,point.y), PackedVector2Array(Decor.FLAG_OUTLINE)):
+			continue
+		var distance := origin.distance_to(flag * point)
+		if distance < limit:
+			limit = distance
+			target = {"building_id": int(stall.roof.building_id)}
 	if m._sim.creature_alive:
 		# Kepala dan tempurung mengikuti putaran model.
 		var local: Transform3D = m._creature.global_transform.affine_inverse()

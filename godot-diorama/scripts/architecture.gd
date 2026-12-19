@@ -363,7 +363,12 @@ func _build_market_stall(parent: Node3D,pos: Vector3,rot_y: float,
 	m.post(hook+Vector3.UP*0.368,0.025,0.487,WALNUT)
 	for j in 2:
 		m.post(hook+Vector3.UP*(j*0.297-0.149),0.143,0.064,IRON)
-	m.mount(stall)
+	# Dua varian memakai node dan material yang sama. Panji penawaran
+	# tidak menambah draw call dan tidak bergantung pada mesh buah.
+	var canopy_node := m.mount(stall)
+	canopy_node.set_meta("no_batch",true)
+	Decor.market_flag(m)
+	var with_flag := m.mesh()
 	var mat := Geo.emissive_mat(Color("ffa244"))
 	b.lamp_mats.append(mat)
 	var lamp_glass := Geo.cyl(stall,hook,0.122,0.266,
@@ -372,11 +377,12 @@ func _build_market_stall(parent: Node3D,pos: Vector3,rot_y: float,
 	lamp_glass.set_meta("no_shadow",true)
 	var fruit := Decor.stall_fruit_node(3)
 	stall.add_child(fruit)
-	b.stalls.append({"node":fruit,"root":stall,"village":village_tag,"trays":3})
 	var collider := Geo.collider_box(parent,pos+Vector3.UP*1.1,Vector3(2.8,2.4,1.8),rot_y)
-	# Puncak panji kain sekitar 3,17. Pusat dan setengah tinggi
-	# digeser bersama supaya batas bawah fade tetap -0,1.
+	# Batas fade awal meliputi lipatan di nok. Panji tinggi mengikutinya saat dipasang.
 	b._register_fadeable(stall,pos+Vector3.UP*1.56,Vector3(1.8,1.66,1.2),collider)
+	b.stalls.append({"node":fruit,"root":stall,"village":village_tag,"trays":3,
+		"canopy":canopy_node,"plain":canopy_node.mesh,"with_flag":with_flag,
+		"roof":b.roofs.back()})
 
 
 func _add_smoke(parent: Node3D, pos: Vector3, scale_v: float, amount: int,

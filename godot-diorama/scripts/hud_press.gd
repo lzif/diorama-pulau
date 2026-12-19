@@ -2,6 +2,7 @@ extends RefCounted
 ## Satu pemilik sentuhan HUD. Emulasi mouse dimatikan di proyek,
 ## jadi jalur sentuh dan mouse memeriksa syarat komit yang sama.
 
+const HudMeter = preload("res://scripts/hud_meter.gd")
 const HOLD_MS := 800
 var pointer := -1
 var started_ms := 0
@@ -10,7 +11,7 @@ var _action := ""
 var _preview: Dictionary = {}
 var _danger := false
 var _enabled := false
-var _fill: ProgressBar
+var _fill: HudMeter
 var _ready_to_release := false
 
 
@@ -49,16 +50,8 @@ func begin(id: int, b: Button) -> void:
 		return
 	b.self_modulate = Color(1.22, 1.22, 1.22)
 	if _danger:
-		_fill = ProgressBar.new()
-		_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_fill.show_percentage = false
-		_fill.max_value = HOLD_MS
+		_fill = HudMeter.new(Color("391b13"), Color("ffbd55"), 5, HOLD_MS)
 		_fill.z_index = 80
-		for role in ["background", "fill"]:
-			var style := StyleBoxFlat.new()
-			style.set_corner_radius_all(5)
-			style.bg_color = Color("391b13") if role == "background" else Color("ffbd55")
-			_fill.add_theme_stylebox_override(role, style)
 		b.add_child(_fill)
 		_fill.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 		_fill.offset_top = -13
@@ -74,7 +67,7 @@ func update() -> void:
 			_ready_to_release = true
 			if button.has_method("show_release"):
 				button.show_release(true)
-			_fill.self_modulate = Color(0.7, 1.45, 1.5)
+			_fill.modulate = Color(0.7, 1.45, 1.5)
 
 
 func inside(pos: Vector2) -> bool:
@@ -100,10 +93,13 @@ func finish(commit: bool) -> void:
 		b.self_modulate = Color.WHITE
 	if not commit or not _enabled or b.disabled or not b.is_visible_in_tree():
 		return
-	# Pratinjau segar tiap 0,25 detik boleh mengubah teks/biaya,
-	# yang tidak boleh berubah cuma aksi dan sasaran terkunci.
+	# Cek kembali pengikatan tombol. Main memvalidasi tawaran di dunia
+	# saat lepas, termasuk perubahan harga atau risiko terhadap pesta.
 	var now: Dictionary = b.get_meta("preview", {})
 	if b.get_meta("action", "") != _action \
+			or b.get_meta("hud_danger", false) != _danger \
+			or now.get("village", "") != _preview.get("village", "") \
+			or now.get("cost", "") != _preview.get("cost", "") \
 			or int(now.get("person_id", -1)) != int(_preview.get("person_id", -1)) \
 			or int(now.get("building_id", -1)) != int(_preview.get("building_id", -1)):
 		return

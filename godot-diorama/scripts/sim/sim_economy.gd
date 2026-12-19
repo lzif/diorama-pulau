@@ -19,6 +19,10 @@ func _init(engine: RefCounted) -> void:
 ## jatah, dan kelas isi lapak. Satu angka, tiga pembaca.
 const THIN_STOCK := 22.0
 const LUNCH_MINUTE := 765
+const MARKET_LOW := 35.0
+const MARKET_WOOD_CAP := 80.0
+const SHIPMENT_FOOD := 8.0
+const SHIPMENT_WOOD := 4.0
 
 
 ## Satu transaksi makan dari lumbung: stok lokal turun 0,36,
@@ -114,26 +118,48 @@ func lunch_check() -> void:
 				recipient.person_id, recipient.pos, v)
 
 
-## Surplus dan defisit memaksa dagang atau iri antar desa.
+## Sekali tiap pergantian hari, sebelum pemeriksaan krisis.
+## Desa yang kekurangan boleh memakai kayu terakhir untuk makan.
 func _trade_between_villages() -> void:
-	var a = float(state.field_by_village["A"])
-	var b = float(state.field_by_village["B"])
-	if a > 70.0 and b < 35.0:
-		state.field_by_village["A"] = a - 8.0
-		state.field_by_village["B"] = b + 8.0
-		state.wood_by_village["A"] = clampf(
-			float(state.wood_by_village["A"]) + 4.0, 0.0, 80.0)
-		state.emit("trade", "Desa A mengirim pangan ke B, dibayar kayu.")
-	elif b > 70.0 and a < 35.0:
-		state.field_by_village["B"] = b - 8.0
-		state.field_by_village["A"] = a + 8.0
-		state.wood_by_village["B"] = clampf(
-			float(state.wood_by_village["B"]) + 4.0, 0.0, 80.0)
-		state.emit("trade", "Desa B mengirim pangan ke A, dibayar kayu.")
-	elif a > 85.0 and b < 25.0:
-		state.trust_by_village["B"] = clampf(
-			float(state.trust_by_village["B"]) - 3.0, 0.0, 100.0)
-		state.emit("envy", "Desa B iri melihat lumbung A penuh.")
+	var a := float(state.field_by_village["A"])
+	var b := float(state.field_by_village["B"])
+	var seller := "A" if a > b else "B"
+	var buyer := "B" if seller == "A" else "A"
+	var surplus := maxf(a, b)
+	var stock := minf(a, b)
+	if surplus <= 70.0 or stock >= MARKET_LOW:
+		return
+	var unpaid := float(state.wood_by_village[buyer]) < SHIPMENT_WOOD
+	var full := float(state.wood_by_village[seller]) + SHIPMENT_WOOD > MARKET_WOOD_CAP
+	if unpaid or full:
+		if unpaid and surplus > 85.0 and stock < 25.0:
+			state.trust_by_village[buyer] = maxf(0.0,
+				float(state.trust_by_village[buyer]) - 3.0)
+			state.emit("envy",
+				"Desa %s tak mampu bayar. Warga iri melihat lumbung %s." % [buyer, seller])
+		if stock < THIN_STOCK:
+			var reason := "kayu desa %s kurang" % buyer if unpaid \
+				else "gudang kayu desa %s sesak" % seller
+			_note_trade("Pangan untuk desa %s tertahan, %s." % [buyer, reason])
+		return
+	state.field_by_village[seller] -= SHIPMENT_FOOD
+	state.field_by_village[buyer] += SHIPMENT_FOOD
+	state.wood_by_village[buyer] -= SHIPMENT_WOOD
+	state.wood_by_village[seller] += SHIPMENT_WOOD
+	var message := "Desa %s mengirim %d pangan ke %s, dibayar %d kayu." % [
+		seller, SHIPMENT_FOOD, buyer, SHIPMENT_WOOD]
+	state.emit("trade", message)
+	if stock < THIN_STOCK and stock + SHIPMENT_FOOD >= THIN_STOCK:
+		_note_trade(message + " Stok %s kembali aman." % buyer)
+
+
+## Cukup satu kabar yang sama selama tiga hari masa krisis.
+func _note_trade(message: String) -> void:
+	for entry in state.chronicle:
+		if entry.get("kind") == "dagang" and entry.get("text") == message \
+				and state.day - int(entry.get("day", -3)) < 3:
+			return
+	state.add_chronicle("dagang", message)
 
 
 func _start_tension(village: String) -> void:

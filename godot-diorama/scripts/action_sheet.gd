@@ -15,6 +15,7 @@ const ORANGE := Color("#ffb770")
 var panel: PanelContainer
 var list: GridContainer
 var title: Label
+var _market_stock: Label
 var page := 0
 var wood := 0
 var bara := 0.0
@@ -79,6 +80,11 @@ func build(hud) -> void:
 		if not hud.action_held():
 			hud._close_sheet())
 	head.add_child(close_btn)
+	_market_stock = hud._label("", 18)
+	_market_stock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_market_stock.custom_minimum_size.y = 28
+	_market_stock.hide()
+	_catalog.add_child(_market_stock)
 	list = GridContainer.new()
 	list.columns = 2
 	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -184,6 +190,10 @@ func refresh() -> void:
 		_refresh_confirmation()
 		return
 	title.text = _hud._context_label if _which == "Lainnya" else _which
+	_market_stock.visible = _which == "Lainnya" and _hud._context_kind == "pasar" \
+		and _hud.market_stock != ""
+	if _market_stock.visible:
+		_market_stock.text = _hud.market_stock.replace("\n", "       •       ")
 	title.add_theme_font_size_override("font_size", 24 if _which == "Bangun" and wood == 0 else 28)
 	if _which == "Kuasa":
 		title.text = "Kuasa  ·  desa %s  ·  %.0f bara  ·  %.0f percaya" % [village, bara, percaya]
@@ -388,6 +398,8 @@ func _layout() -> void:
 		var count := _page_size if _navigation.visible else _displayed.size()
 		var rows := maxi(1, ceili(float(count) / list.columns))
 		var fixed := EDGE * 2 + NAV_HEIGHT + GAP * rows
+		if _market_stock.visible:
+			fixed += int(_market_stock.custom_minimum_size.y) + GAP
 		if _navigation.visible:
 			fixed += NAV_HEIGHT + GAP
 		var space := _vp.y - _safe.y - _safe.w - EDGE * 2 - fixed

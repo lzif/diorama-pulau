@@ -16,6 +16,52 @@ const LEAVES := [Color("628c35"), Color("acc646"), Color("388157")]
 const FACING := Basis(Vector3.RIGHT, PI*0.5)
 static var _stall_fruit_meshes: Array[Mesh] = []
 
+## Bidang panji penawaran miring terhadap nok supaya terbaca dari
+## alun-alun dan dari arah kamera awal. Garis luar juga dipakai saat tap.
+const MARKET_FLAG := Transform3D(Basis(Vector3(0.8,0,0.6), Vector3.UP,
+	Vector3(-0.6,0,0.8)), Vector3(-0.56,4.0,0.51))
+const FLAG_OUTLINE := [Vector2(0,-0.79), Vector2(0.66,-0.45),
+	Vector2(0.66,0.67), Vector2(-0.66,0.67), Vector2(-0.66,-0.45)]
+
+
+## Tiang tertancap di palang nok. Panji tinggi terpisah dari lipatan
+## kain per baki, tetap bisa dipasang walau semua baki sudah kosong.
+static func market_flag(m) -> void:
+	var pole := MARKET_FLAG * Vector3(-0.85,0,0)
+	m.post(pole-Vector3.UP*0.18, 0.063, 2.08, WALNUT)
+	for y: float in [-0.91,0.83]:
+		m.post(pole+Vector3.UP*y, 0.09, 0.12, BRASS)
+	m.turn(pole, [Vector2(0.052,0.88),Vector2(0.126,0.96),Vector2(0.02,1.08)], BRASS, 6)
+	m.board(MARKET_FLAG * Vector3(-0.08,0.74,0), Vector3(1.84,0.105,0.114),
+		HONEY, MARKET_FLAG.basis)
+	for x: float in [-0.46,0.46]:
+		m.board(MARKET_FLAG * Vector3(x,0.70,0), Vector3(0.15,0.23,0.14),
+			BRASS, MARKET_FLAG.basis)
+	var hem := PackedVector3Array()
+	for p in FLAG_OUTLINE:
+		hem.append(MARKET_FLAG * Vector3(p.x,p.y,0.035))
+	m.cut(hem, MARKET_FLAG.basis.z*0.07, BRASS)
+	# Lukisan bulir di kedua muka, dibalik di sumbu tegak.
+	for angle: float in [0.0,PI]:
+		var side := MARKET_FLAG * Transform3D(Basis(Vector3.UP,angle),Vector3.ZERO)
+		var cloth := PackedVector3Array()
+		for p in FLAG_OUTLINE:
+			cloth.append(side * Vector3(p.x*0.90,p.y*0.90,0.051))
+		m.cut(cloth,side.basis.z*0.02,Color("ac2432"),false)
+		m.board(side * Vector3(0,-0.21,0.060),Vector3(0.058,0.63,0.021),
+			BRASS,side.basis)
+		for row in 3:
+			var y := -0.35 + row*0.214
+			for s: float in [-1.0,1.0]:
+				var seed := side * Vector3(0.218*s,y+0.12,0.077)
+				var along := side.basis * Vector3(0.175*s,0.132,0)
+				var wide := side.basis * Vector3(-0.056,0.091*s,0)
+				m.cut([seed-along,seed-wide,seed+along,seed+wide],
+					side.basis.z*0.028,CREAM,false)
+		m.cut([side * Vector3(0,0.16,0.077),side * Vector3(0.095,0.34,0.077),
+			side * Vector3(0,0.52,0.077),side * Vector3(-0.095,0.34,0.077)],
+			side.basis.z*0.028,CREAM,false)
+
 
 ## Daun lebar berujung lancip dari serpihan kayu tipis.
 static func leaf(m, at: Vector3, ang: float, length: float, color: Color) -> void:

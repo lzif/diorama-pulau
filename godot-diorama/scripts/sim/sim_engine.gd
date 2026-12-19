@@ -415,7 +415,7 @@ const ACTION_MINUTES = {
 	"bohong": 5, "rayu": 5, "ancam": 5,
 	"urunan-pesta": 5, "ambil-jatah": 5, "abaikan-pesta": 0,
 	"minta-rawat": 30, "ajak-ikut": 5, "minta-bekal": 5,
-	"titip-penerus": 10,
+	"titip-penerus": 10, "beli-pangan": 10, "jual-pangan": 10,
 	"bangun-gudang": 90, "ritual": 60, "bangun-mesin": 120, "bangun-tambang": 120,
 	"uap": 5, "buru": 45, "sembah": 30, "beri-makhluk": 15, "sembuh": 30, "ramal": 20, "bangun-menara": 90, "bangun-tembok": 45,
 }
@@ -563,6 +563,9 @@ func do_action(action: String, target_person_id: int = -1,
 			var lunch = dialogue.lunch_text(near)
 			if lunch != "":
 				extra += " " + lunch
+			var market_news = dialogue.market_text(near)
+			if market_news != "":
+				extra += " " + market_news
 			if state.tension_food \
 					and near.village == state.tension_village:
 				extra += " Lumbung lagi tipis, orang mulai cemas."
@@ -608,6 +611,8 @@ func do_action(action: String, target_person_id: int = -1,
 			msg = followers.designate_heir(me, near)
 		"beri-makanan", "ambil-makanan", "beri-kayu", "ambil-kayu":
 			msg = actions._give_take(action, me, near)
+		"beli-pangan", "jual-pangan":
+			msg = actions._barter(me, resolved.village, resolved.plan)
 		"bantu":
 			msg = actions._help_work(me, near, building)
 		"makan":

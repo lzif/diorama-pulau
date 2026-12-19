@@ -73,6 +73,7 @@ var _festival_active := false
 var _healer_near := false
 var _follower_state := ""
 var _previews: Dictionary = {}
+var market_stock := ""
 
 var _sheet: PanelContainer
 var _sheet_list: GridContainer
@@ -374,14 +375,14 @@ func _position_toast() -> void:
 		return
 	var text := _toast.text
 	var vp := get_viewport().get_visible_rect().size
-	var right_margin := 366 if _dewa else 300
+	var right_margin := 366.0 if _dewa else maxf(300.0, _modes.interact.size.x + 32)
 	var width := minf(640, vp.x - _safe.x - _safe.z - 300 - right_margin)
 	var left := clampf(-width * 0.5, _safe.x + 300 - vp.x * 0.5,
 		vp.x * 0.5 - _safe.z - right_margin - width)
 	var font := _toast.get_theme_font("font")
 	var lines := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER,
 		width - 24, _toast.get_theme_font_size("font_size"))
-	var top: float = _safe.y + (_guide.size.y + 32 if _guide.visible else 20)
+	var top: float = _guide.offset_bottom + 12 if _guide.visible else _guide.offset_top
 	for ctrl in [_toast, _toast_bg]:
 		var inset := 12 if ctrl == _toast else 0
 		ctrl.offset_left = left + inset
@@ -434,13 +435,17 @@ func _on_viewport_resized() -> void:
 	_top_row.offset_left = _top_row.offset_right - _pause_btn.custom_minimum_size.x \
 		- (176 if _dewa else 0)
 	_status_card.position = Vector2(20 + _safe.x, 20 + _safe.y)
-	var guide_w := minf(660, vp.x - _safe.x - _safe.z - 600)
+	_modes.layout(vp, _safe)
+	# Sisakan ruang untuk jam dan panel kanan, juga pada ukuran UI besar.
+	var margin := maxf(300.0, _modes.interact.size.x + 32)
+	var guide_w := minf(660, vp.x - _safe.x - _safe.z - 2 * margin)
 	_guide.offset_left = (_safe.x - _safe.z - guide_w) * 0.5
 	_guide.offset_right = _guide.offset_left + guide_w
+	_guide.offset_top = _modes.clock_pill.get_rect().end.y + 12
+	_guide.offset_bottom = _guide.offset_top + 80
 	_position_toast()
 	_work_panel.offset_right = minf(270, vp.x * 0.5 + _cluster.offset_left - 16)
 	_work_panel.offset_left = _work_panel.offset_right - 540
-	_modes.layout(vp, _safe)
 	_actions.resize(vp, _safe)
 	_menu.resize(vp, _safe)
 

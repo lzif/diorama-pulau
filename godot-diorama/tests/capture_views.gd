@@ -4,6 +4,8 @@ extends SceneTree
 ## Simpan juga keadaan HUD jelajah, jeda, lembar sasaran dan mode.
 
 const Ui = preload("res://tests/ui_tools.gd")
+const WorldSync = preload("res://scripts/world_sync.gd")
+const Decor = preload("res://scripts/world_decor.gd")
 
 
 func _initialize() -> void:
@@ -98,8 +100,63 @@ func _run() -> void:
 		rig._camera.global_position = at + pair[1]
 		rig._camera.look_at(at)
 		await _capture(out, pair[0], rig._camera)
+	await _market_views(game, out, rig._camera)
 	await Ui.release_scene(game)
 	quit()
+
+
+func _market_views(game, out: String, cam: Camera3D) -> void:
+	var hud = game._hud
+	var sim = game._sim
+	var me = sim.player()
+	var stall = game._world.stalls.front()
+	var place = sim.building_by_id(stall.roof.building_id)
+	var flag: Transform3D = stall.root.global_transform * Decor.MARKET_FLAG
+	var center: Vector3 = stall.root.to_global(Vector3(0, 2.4, 0))
+	game._set_time_preset("pagi")
+	game._time_current = game._time_target.duplicate()
+	game._apply_time()
+	# Hadapkan kamera ke panji dan tempatkan badan di samping meja.
+	cam.global_position = center + flag.basis.z * 7.5 + Vector3.UP * 1.8
+	cam.look_at(center + flag.basis.x * 0.6)
+	var pos: Vector3 = center + flag.basis.x * 2.4 + flag.basis.z
+	me.pos = Vector2(pos.x, pos.z)
+	pos.y = game._world_data.height_at(pos.x, pos.z) + 0.1
+	game._player.global_position = pos
+	me.food = 4
+	me.wood = 2
+	sim.field_by_village[place.village] = 24.0
+	WorldSync.sync_stalls(game._world, sim)
+	game._lock_building(place)
+	game._update_marker_and_ghost()
+	game._hud_acc = 1.0
+	game._tick_sim(0)
+	hud.show()
+	await _capture(out, "pasar-panji", cam)
+	for idx in [0, 2, 1]:
+		hud.ui_scale_idx = idx
+		hud._apply_settings(false)
+		game._update_hud_context(me)
+		game._refresh_lock_context(me)
+		if idx != 1:
+			await _capture(out, "pasar-" + hud.UI_NAMES[idx].to_lower(), cam)
+	hud.open_target()
+	await _capture(out, "pasar-tawaran", cam)
+	hud._close_sheet()
+	game._on_hud_action("jual-pangan", -1, place.building_id, place.village)
+	game._tick_sim(0)
+	game._fx.hold_transfer_mid()
+	game._fx._process(0.0)
+	await _capture(out, "pasar-barter", cam)
+	game._fx._hold_transfer = false
+	game._fx._process(2.5)
+	sim.day = 15
+	game._engine.festival._new_day()
+	sim.field_by_village[place.village] = 86.0
+	WorldSync.sync_stalls(game._world, sim)
+	hud.open_target()
+	await _capture(out, "pasar-pesta", cam)
+	hud._close_sheet()
 
 
 func _capture(out: String, key: String, camera: Camera3D) -> void:

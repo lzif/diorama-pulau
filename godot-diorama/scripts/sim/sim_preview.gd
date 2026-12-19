@@ -15,7 +15,7 @@ const ACTIONS = ["bicara", "beri-makanan", "ambil-makanan",
 	"bangun-pagar", "bangun-peti", "bangun-pohon", "bangun-rumah",
 	"bangun-alat", "bangun-gudang", "bangun-menara", "bangun-tembok",
 	"bangun-mesin", "bangun-tambang", "urunan-pesta", "ambil-jatah",
-	"abaikan-pesta"]
+	"abaikan-pesta", "beli-pangan", "jual-pangan"]
 
 
 static func kind_name(kind: String) -> String:
@@ -41,4 +41,7 @@ static func all(e, person_id: int, building_id: int,
 			"wage_text": String(r.get("wage_text", "")),
 			"wage_short": String(r.get("wage_short", "")),
 			"wage_kind": String(r.get("wage_kind", ""))}
+		if r.has("market_wood"):
+			out[action]["market_wood"] = r.market_wood
+			out[action]["market_help"] = r.market_help
 	return out
