@@ -1,0 +1,376 @@
+extends RefCounted
+## Lembar milik sasaran atau mode. Kartu dipakai ulang berdasarkan ID.
+## HUD membekukan pembaruan selama sentuhan dan memanggil refresh saat
+## lepas atau batal. Penempatan punya satu langkah tambahan di depan ghost.
+
+const HudData = preload("res://scripts/hud_data.gd")
+const ActionGrid = preload("res://scripts/action_grid.gd")
+const HudChrome = preload("res://scripts/hud_chrome.gd")
+const GAP := 10
+const EDGE := 14
+const NAV_HEIGHT := 60
+const TEAL := Color("#92e8d3")
+const ORANGE := Color("#ffb770")
+
+var panel: PanelContainer
+var list: GridContainer
+var title: Label
+var page := 0
+var wood := 0
+var prev_btn: Button
+var next_btn: Button
+var confirm_btn: Button
+var cancel_btn: Button
+var confirming := ""
+
+var _hud
+var _which := ""
+var _page_size := 6
+var _safe := Vector4.ZERO
+var _vp := Vector2(1280, 720)
+var _catalog: VBoxContainer
+var _land_btn: Button
+var _navigation: HBoxContainer
+var _page_label: Label
+var _storage: Control
+var _cards: Dictionary = {}
+var _displayed: Array = []
+var _placement: VBoxContainer
+var _build_title: Label
+var _build_detail: Label
+var _build_cost: Label
+
+
+func build(hud) -> void:
+	_hud = hud
+	panel = PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	var style: StyleBoxFlat = hud._card_style(18)
+	style.set_content_margin_all(EDGE)
+	panel.add_theme_stylebox_override("panel", style)
+	panel.visible = false
+	hud.add_child(panel)
+	_storage = Control.new()
+	_storage.visible = false
+	panel.add_child(_storage)
+
+	_catalog = VBoxContainer.new()
+	_catalog.add_theme_constant_override("separation", GAP)
+	panel.add_child(_catalog)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", GAP)
+	_catalog.add_child(head)
+	title = hud._label("", 28)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.clip_text = true
+	head.add_child(title)
+	_land_btn = hud.wood_button("Bangun", 124, NAV_HEIGHT, "orange")
+	_land_btn.pressed.connect(func() -> void:
+		if not hud.action_held():
+			hud._toggle_sheet("Bangun"))
+	head.add_child(_land_btn)
+	var close_btn: Button = hud.wood_button("Tutup", 108, NAV_HEIGHT)
+	close_btn.add_child(HudChrome.Carving.new("grain"))
+	close_btn.pressed.connect(func() -> void:
+		if not hud.action_held():
+			hud._close_sheet())
+	head.add_child(close_btn)
+	list = GridContainer.new()
+	list.columns = 2
+	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("h_separation", GAP)
+	list.add_theme_constant_override("v_separation", GAP)
+	_catalog.add_child(list)
+
+	_navigation = HBoxContainer.new()
+	_catalog.add_child(_navigation)
+	prev_btn = hud.wood_button("Sebelumnya", 190, NAV_HEIGHT)
+	prev_btn.pressed.connect(change_page.bind(-1))
+	_navigation.add_child(prev_btn)
+	_page_label = hud._label("", 22)
+	_page_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_page_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_navigation.add_child(_page_label)
+	next_btn = hud.wood_button("Berikutnya", 190, NAV_HEIGHT)
+	next_btn.pressed.connect(change_page.bind(1))
+	_navigation.add_child(next_btn)
+	_build_confirmation()
+
+
+func _build_confirmation() -> void:
+	_placement = VBoxContainer.new()
+	_placement.add_theme_constant_override("separation", GAP)
+	_placement.visible = false
+	panel.add_child(_placement)
+	_build_title = _hud._label("", 26, ORANGE)
+	_placement.add_child(_build_title)
+	_build_detail = _hud._label("", 19)
+	_build_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_build_detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_placement.add_child(_build_detail)
+	_build_cost = _hud._label("", 20, ORANGE)
+	_placement.add_child(_build_cost)
+	var controls := HBoxContainer.new()
+	controls.add_theme_constant_override("separation", GAP)
+	_placement.add_child(controls)
+	cancel_btn = _hud.wood_button("Batal", 140, 68)
+	cancel_btn.pressed.connect(reset_confirmation)
+	controls.add_child(cancel_btn)
+	confirm_btn = _hud.wood_button("Pasang", 178, 68, "orange")
+	confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hud.bind_action(confirm_btn, _apply.bind(confirm_btn), false)
+	controls.add_child(confirm_btn)
+
+
+func open(which: String) -> void:
+	_clear_confirmation()
+	_which = which
+	_page_size = _cards_per_page()
+	page = 0
+	panel.visible = true
+	refresh()
+
+
+func close() -> void:
+	_which = ""
+	panel.visible = false
+	_clear_confirmation()
+
+
+func actions() -> Array:
+	var context: String = _hud._context_kind
+	var ids := HudData.category_actions(_which, context)
+	if _which == "Lainnya" and context == "warga":
+		if _hud._dialogue_origin != "":
+			ids.append_array(HudData.DialogueSheet.ACTIONS)
+		if _hud._healer_near:
+			ids.append("minta-rawat")
+		match _hud._follower_state:
+			"bisa-diajak":
+				ids.append("ajak-ikut")
+			"pengikut":
+				ids.append_array(HudData.FOLLOWER)
+		# Penyapa bisa berdiri tepat di depan sumur.
+		if _has_building("pompa"):
+			ids.append("pompa")
+	if _which == "Lainnya" and context == "lahan" and _has_building("hancurkan"):
+		ids.append("hancurkan")
+	if _which in ["Lainnya", "Diri"] and _hud._festival_active:
+		ids.append_array(HudData.FESTIVAL)
+	return ids
+
+
+func _has_building(action: String) -> bool:
+	return int(_hud._previews.get(action, {}).get("building_id", -1)) > 0
+
+
+func change_page(delta: int) -> void:
+	if _which == "" or confirming != "" or _hud.action_held():
+		return
+	page += delta
+	refresh()
+
+
+func refresh() -> void:
+	if _which == "" or _hud.action_held():
+		return
+	if confirming != "":
+		_refresh_confirmation()
+		return
+	title.text = _hud._context_label if _which == "Lainnya" else _which
+	title.add_theme_font_size_override("font_size", 24 if _which == "Bangun" and wood == 0 else 28)
+	if _which == "Bangun":
+		title.text = "Bangun  ·  %d kayu" % wood
+		if wood == 0:
+			title.text += "  ·  Tutup, ketuk pohon"
+	title.add_theme_color_override("font_color", ORANGE if _which == "Bangun" else TEAL)
+	_land_btn.visible = _which == "Lainnya" and _hud._context_kind == "lahan"
+
+	var ids := actions()
+	var pages := maxi(1, ceili(float(ids.size()) / _page_size))
+	page = clampi(page, 0, pages - 1)
+	_navigation.visible = pages > 1
+	_page_label.text = "%d / %d" % [page + 1, pages]
+	prev_btn.disabled = page == 0
+	next_btn.disabled = page == pages - 1
+	var visible_ids := ids.slice(page * _page_size, (page + 1) * _page_size)
+	if visible_ids != _displayed:
+		_show_cards(visible_ids)
+	for action in visible_ids:
+		_update_card(action, _cards[action])
+	_layout()
+
+
+func _show_cards(ids: Array) -> void:
+	for action in _displayed:
+		if not ids.has(action):
+			_cards[action].reparent(_storage, false)
+	for i in ids.size():
+		var action: String = ids[i]
+		var card: Button
+		if not _cards.has(action):
+			var danger := HudData.requires_hold(action)
+			card = ActionGrid.make_cell(action, danger)
+			_cards[action] = card
+			list.add_child(card)
+			_hud.bind_action(card, _choose.bind(card), danger)
+		else:
+			card = _cards[action]
+			if card.get_parent() != list:
+				card.reparent(list, false)
+		if card.get_index() != i:
+			list.move_child(card, i)
+	_displayed = ids
+
+
+func _update_card(action: String, card: Button) -> void:
+	var prev: Dictionary = _hud._previews.get(action, {})
+	var info: Array = HudData.VERBS[action]
+	var ok := bool(prev.get("ok", false))
+	var label := ActionGrid.short_label(action, String(prev.get("label", "")), info[0])
+	if _which == "Kuasa" and action in ["beri-makhluk", "buru", "sembah"]:
+		label = String(prev.get("label", info[0]))
+	var desc := _description(action, prev) if ok else _reason(prev)
+	if action.begins_with("bangun-"):
+		var cost_wood := int(prev.get("cost_resources", {}).get("kayu", 0))
+		if not ok and cost_wood > wood:
+			desc = "Kurang %d kayu" % (cost_wood - wood)
+		elif ok:
+			desc = "Lihat bayangan · lelah +8"
+	var cost := String(prev.get("cost", info[2]))
+	var danger := HudData.requires_hold(action) or bool(prev.get("danger", false))
+	var accent := ActionGrid.accent_for(action, danger, ok)
+	card.set_meta("hud_danger", danger)
+	card.set_meta("preview", prev)
+	card.display(label, desc, cost, ok, accent, danger)
+
+
+static func _reason(prev: Dictionary) -> String:
+	var why := String(prev.get("reason", ""))
+	if why == "":
+		return "Menunggu pratinjau."
+	if why.begins_with("Tidak bisa bangun di titik depanmu: "):
+		why = why.trim_prefix("Tidak bisa bangun di titik depanmu: ")
+		why = why.left(1).to_upper() + why.substr(1)
+	return why.trim_prefix("Batal: ").trim_suffix(" Tidak ada biaya.").replace(
+		", tidak ada biaya.", ".").trim_suffix(" Jeda tidak terpakai.")
+
+
+func _description(action: String, prev: Dictionary) -> String:
+	var short := String(prev.get("desc_short", ""))
+	if short != "":
+		# Termasuk peringatan permanen sumur dan ladang sebelum ditekan.
+		return short
+	var text := String(prev.get("desc", HudData.VERBS[action][1]))
+	if action in HudData.DialogueSheet.ACTIONS:
+		var hint := "Saksi langsung" if _hud._dialogue_origin == "langsung" else "Dengar kabar"
+		return hint + " · " + text
+	if action in ["ritual", "ramal"] and _which == "Kuasa":
+		return "Kuil %s · %s" % [prev.get("village", ""), text]
+	if action in HudData.FESTIVAL:
+		return "Desa %s · %s" % [prev.get("village", ""), text]
+	if action == "tidur":
+		# Biaya tidur bisa berupa utang. Pertahankan jam bangun dan bayaran.
+		return text.trim_prefix("Tidur siang di ").trim_prefix("Tidur malam di ")
+	return text
+
+
+func _choose(card: Button) -> void:
+	if card.disabled or not card.is_visible_in_tree():
+		return
+	if _which == "Bangun":
+		confirming = card.get_meta("action")
+		_catalog.visible = false
+		_placement.visible = true
+		_hud.build_kind_hover.emit(confirming.trim_prefix("bangun-"))
+		_refresh_confirmation()
+		_layout()
+		return
+	_apply(card)
+
+
+func _apply(card: Button) -> void:
+	if card.disabled or not card.is_visible_in_tree():
+		return
+	var action: String = card.get_meta("action")
+	var prev: Dictionary = card.get_meta("preview")
+	if not bool(prev.get("ok", false)):
+		return
+	_hud._close_sheet()
+	_hud.game_action.emit(action, int(prev.get("person_id", -1)),
+		int(prev.get("building_id", -1)), String(prev.get("village", "")))
+
+
+func _refresh_confirmation() -> void:
+	var prev: Dictionary = _hud._previews.get(confirming, {})
+	var ok := bool(prev.get("ok", false))
+	var info: Array = HudData.VERBS[confirming]
+	_build_title.text = prev.get("label", info[0])
+	_build_detail.text = _description(confirming, prev) if ok else _reason(prev)
+	_build_cost.text = prev.get("cost", info[2])
+	confirm_btn.text = "Terapkan" if confirming.begins_with("tanah-") else "Pasang"
+	confirm_btn.set_meta("action", confirming)
+	confirm_btn.set_meta("preview", prev)
+	confirm_btn.disabled = not ok
+
+
+func _clear_confirmation() -> void:
+	if confirming != "":
+		confirming = ""
+		_hud.build_kind_hover.emit("")
+	_placement.visible = false
+	_catalog.visible = true
+
+
+func reset_confirmation() -> void:
+	if _hud.action_held():
+		return
+	_clear_confirmation()
+	refresh()
+
+
+func _cards_per_page() -> int:
+	# Delapan kuasa terbagi rata dalam dua halaman pendek.
+	return 4 if _which == "Kuasa" or _vp.y - _safe.y - _safe.w < 666 else 6
+
+
+func resize(vp: Vector2, safe: Vector4) -> void:
+	_vp = vp
+	_safe = safe
+	# Sisakan tiga baris teks tiap kartu, termasuk di balik inset layar.
+	var first := page * _page_size
+	_page_size = _cards_per_page()
+	page = floori(float(first) / _page_size)
+	if _which != "":
+		refresh()
+	_layout()
+
+
+func _layout() -> void:
+	var width := minf(660.0, _vp.x - _safe.x - _safe.z - EDGE * 2)
+	var height := 256.0
+	if confirming != "":
+		width = minf(width, 426.0)
+	else:
+		var single := _displayed.size() == 1 and not _navigation.visible
+		if single:
+			width = minf(width, 472.0)
+		list.columns = 1 if single else 2
+		# Halaman terakhir menyisakan ruang kosong supaya judul,
+		# tombol Tutup dan baris pertama tetap di tempat.
+		var count := _page_size if _navigation.visible else _displayed.size()
+		var rows := maxi(1, ceili(float(count) / list.columns))
+		var fixed := EDGE * 2 + NAV_HEIGHT + GAP * rows
+		if _navigation.visible:
+			fixed += NAV_HEIGHT + GAP
+		var space := _vp.y - _safe.y - _safe.w - EDGE * 2 - fixed
+		var row_height := clampf(floorf(space / rows), 120.0, 162.0)
+		for action in _displayed:
+			_cards[action].custom_minimum_size.y = row_height
+		height = fixed + row_height * rows
+	panel.offset_right = -EDGE - _safe.z
+	panel.offset_bottom = -EDGE - _safe.w
+	panel.offset_left = panel.offset_right - width
+	panel.offset_top = panel.offset_bottom - height

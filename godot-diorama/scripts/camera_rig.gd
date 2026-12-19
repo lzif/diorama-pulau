@@ -57,6 +57,56 @@ func _ready() -> void:
 
 func set_preset(mode: String) -> void:
 	_zoom_goal = 1.0 if mode == "karakter" else 0.0
+	if mode == "dewa":
+		pitch_extra = 0.0
+
+
+## Titik yang disetujui pemain berada di depan badan. Dekatkan
+## kamera sebelum jeda membekukannya, termasuk dari pandangan Dewa.
+func frame_build(facing: Vector2) -> void:
+	set_preset("karakter")
+	zoom_t = 1.0
+	yaw = atan2(-facing.x, -facing.y)
+	pitch_extra = 0.24
+	_process(1.0)
+
+
+## Geser bingkai proyeksi selama panel menutup bagian kanan.
+## Titik kamera tetap agar dinding dan benda di depannya tidak berubah.
+func frame_sheet(point: Vector3) -> void:
+	if _camera.is_position_behind(point):
+		return
+	var vp := get_viewport().get_visible_rect().size
+	var x := _camera.unproject_position(point).x
+	if x < vp.x * 0.38 or x > vp.x:
+		return
+	var height := 2.0 * _camera.near * tan(deg_to_rad(_camera.fov * 0.5))
+	var offset := Vector2((x - vp.x * 0.26) * height / vp.y, 0.0)
+	_camera.set_frustum(height, offset, _camera.near, _camera.far)
+
+
+func clear_frame() -> void:
+	if _camera.projection == Camera3D.PROJECTION_FRUSTUM:
+		_camera.set_perspective(_camera.fov, _camera.near, _camera.far)
+
+
+func cancel_gesture() -> void:
+	_touches.clear()
+	_pinch_dist = 0.0
+	_dragging = false
+	joystick_active = false
+	_joystick_was_active = false
+
+
+## Jari yang mulai di dunia bisa lepas di atas Control. Bersihkan
+## sebelum GUI mengonsumsi pelepasan agar cubit berikut tidak macet.
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and (not event.pressed or event.canceled):
+		if _touches.erase(event.index):
+			_pinch_dist = 0.0
+	elif event is InputEventMouseButton and not event.pressed \
+			and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		_dragging = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -74,7 +124,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		pitch_extra = clampf(pitch_extra + mm.relative.y * 0.0035, -0.42, 0.42)
 	elif event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
-		if st.pressed:
+		if st.pressed and not st.canceled:
 			_touches[st.index] = st.position
 			# Pasangan jari berubah, baseline cubit lama tidak berlaku.
 			_pinch_dist = 0.0
@@ -83,8 +133,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_pinch_dist = 0.0
 	elif event is InputEventScreenDrag:
 		var sd := event as InputEventScreenDrag
-		if _touches.has(sd.index):
-			_touches[sd.index] = sd.position
+		if not _touches.has(sd.index):
+			return
+		_touches[sd.index] = sd.position
 		if _touches.size() >= 2:
 			var pts: Array = _touches.values()
 			var d: float = (pts[0] as Vector2).distance_to(pts[1] as Vector2)
@@ -114,7 +165,9 @@ func _process(delta: float) -> void:
 		_pinch_dist = 0.0
 	zoom_t = lerpf(zoom_t, _zoom_goal, clampf(delta * 3.2, 0.0, 1.0))
 	var ease_t := zoom_t * zoom_t * (3.0 - 2.0 * zoom_t)
-	var god_target := Vector3(0, 2.5, 0)
+	# Perspektif memperbesar pantai terdekat. Bidik sedikit ke sana
+	# agar garis air tetap punya ruang di kedua sisi gambar.
+	var god_target := Vector3(sin(yaw) * 8.0, 2.5, cos(yaw) * 8.0)
 	var char_target := god_target
 	if target_node != null:
 		char_target = target_node.global_position + Vector3(0, 1.35, 0)

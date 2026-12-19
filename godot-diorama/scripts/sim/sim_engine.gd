@@ -575,7 +575,7 @@ func do_action(action: String, target_person_id: int = -1,
 				extra += " Dia ingat: " + String(mem["text"])
 			extra += festival.invite_text(near.village)
 			if near.follows_id == me.person_id:
-				extra += " Dia pengikutmu, minta bekal lewat Lainnya."
+				extra += " Dia pengikutmu. Ketuk namanya untuk minta bekal."
 				if me.preferred_heir_id == near.person_id:
 					extra += " Dia penerus titipanmu."
 			elif near.follows_id >= 0:
@@ -583,12 +583,12 @@ func do_action(action: String, target_person_id: int = -1,
 				if leader != null:
 					extra += " Dia mengikuti %s." % leader.display_name
 			if near.heal_progress >= 2:
-				extra += " Dia sudah belajar Sembuh, minta dirawat lewat Lainnya."
+				extra += " Dia sudah belajar Sembuh. Ketuk namanya untuk minta dirawat."
 			elif near.heal_progress == 1:
 				extra += " Dia sedang belajar Sembuh di kuil."
 			var accusation = dialogue.accusation_for(near, me.person_id)
 			if not accusation.is_empty():
-				extra += " Dia menuduhmu mengambil barang, %s. Jawab lewat Lainnya." % (
+				extra += " Dia menuduhmu mengambil barang, %s. Ketuk namanya untuk menjawab." % (
 					"aku lihat sendiri"
 					if String(accusation["origin_kind"]) == "langsung"
 					else "aku dengar dari orang")

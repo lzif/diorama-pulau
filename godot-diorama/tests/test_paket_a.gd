@@ -3,6 +3,7 @@ extends SceneTree
 ## terstruktur, HUD antrian, onboarding, bekas aksi utuh.
 ## godot --headless --path . --script res://tests/test_paket_a.gd
 
+const Ui = preload("res://tests/ui_tools.gd")
 const SimState = preload("res://scripts/sim/sim_state.gd")
 const SimEngine = preload("res://scripts/sim/sim_engine.gd")
 const SimPreview = preload("res://scripts/sim/sim_preview.gd")
@@ -251,8 +252,8 @@ func _test_hud_layout() -> void:
 	hud._toggle_sheet("Lainnya")
 	await process_frame
 	check(hud._sheet.visible and not hud._cluster.visible
-		and not hud._top_row.visible and hud._debug_btn.visible,
-		"A5 sheet terbuka kluster sembunyi Debug tetap terlihat")
+		and not hud._top_row.visible and not hud._debug_btn.is_visible_in_tree(),
+		"A5 sheet terbuka kluster dan Debug tersembunyi")
 	var rows_ok = true
 	for row in hud._sheet_list.get_children():
 		if row.custom_minimum_size.y < 80.0:
@@ -260,8 +261,8 @@ func _test_hud_layout() -> void:
 	check(rows_ok and hud._sheet_list.get_child_count() > 3,
 		"A5 baris sheet tinggi cukup judul deskripsi biaya")
 	hud._close_sheet()
-	check(hud._cluster.visible and hud._debug_btn.visible,
-		"A5 sheet tutup chrome kembali, Debug terlihat")
+	check(hud._cluster.visible and not hud._debug_btn.is_visible_in_tree(),
+		"A5 sheet tutup kendali kembali, Debug tetap di Jeda")
 	# Layar lebar: sheet dan panel tidak melewati separuh layar.
 	root.size = Vector2i(2400, 1080)
 	await process_frame
@@ -463,6 +464,16 @@ func _test_kind_lock_and_failures() -> void:
 	engine.do_action("hancurkan", -1, field.building_id)
 	check(bool(engine.last_result["ok"]) and field.condition <= 0.0,
 		"R8 hancurkan ladang berhasil record roboh")
+	house.kind = "rumah-pemain"
+	house.owner_person_id = state.persons[1].person_id
+	me.pos = house.pos + Vector2(0, house.radius + 1.0)
+	prev = SimPreview.all(engine, -1, house.building_id, Vector2(0, 1))
+	check(prev.hancurkan.label == "Hancurkan Rumah" and prev.hancurkan.desc.contains("bukan milikmu")
+		and prev.tidur.desc.contains("di Rumah desa"), "R1 rumah wajah lama memakai nama netral")
+	me.pos = Vector2(50, 50)
+	prev = SimPreview.all(engine, -1, house.building_id, Vector2(0, 1))
+	check(prev.tidur.reason.contains("Rumah terlalu jauh")
+		and prev.hancurkan.reason.contains("Rumah terlalu jauh"), "R1 alasan jarak menjaga pemilik")
 	# Ramal kedua: gagal terstruktur nol waktu.
 	pair = _fresh(7202)
 	state = pair[0]
@@ -599,12 +610,13 @@ func _test_sheet_refresh_pill_queue() -> void:
 	var hud = HudScript.new()
 	root.add_child(hud)
 	await process_frame
-	# Pill Dekat panel kontras, bukan teks telanjang.
+	# Nama sasaran beralas kontras dan tidak menjanjikan jarak.
 	var style = hud._near_pill.get_theme_stylebox("panel") as StyleBoxFlat
 	check(style != null and style.bg_color.a > 0.9
-		and style.bg_color.get_luminance() < 0.12,
-		"R4 pill Dekat panel gelap kontras ter-render")
-	# Sheet kategori terbuka dibangun ulang saat preview berubah.
+		and style.bg_color.get_luminance() < 0.12
+		and not hud._near_label.text.begins_with("Dekat"),
+		"R4 nama sasaran jujur di atas panel kontras")
+	# Biaya baru memperbarui sel pada tempatnya.
 	var pair = _fresh(7221)
 	var state = pair[0]
 	var engine = pair[1]
@@ -623,6 +635,7 @@ func _test_sheet_refresh_pill_queue() -> void:
 			ritual_row = row
 	check(ritual_row != null and not (ritual_row as Button).disabled,
 		"R5 baris ritual sheet Kuasa aktif saat sesaji ada")
+	var old_ritual = ritual_row
 	me.food = 0
 	hud.set_action_previews(SimPreview.all(engine, -1,
 		temple.building_id, Vector2(0, 1)))
@@ -636,13 +649,14 @@ func _test_sheet_refresh_pill_queue() -> void:
 			_v: String) -> void: picked.append(a))
 	if ritual_row != null:
 		(ritual_row as Button).pressed.emit()
-	check(ritual_row != null and not (ritual_row as Button).disabled
+	check(ritual_row != null and ritual_row == old_ritual
+		and (ritual_row as Button).disabled
 		and _row_text(ritual_row).contains("Butuh 1")
-		and picked.is_empty() and hud._sheet.visible
-		and hud._toast.text.contains("Butuh 1"),
-		"R5 sel tidak ok redup, tap alasan terbaca nol aksi")
-	check(hud._debug_btn.visible,
-		"R9 Debug tetap terlihat saat sheet terbuka")
+		and picked.is_empty() and hud._sheet.visible,
+		"R5 sel tetap di tempat, nonaktif, alasan langsung terbaca, nol aksi")
+	check(not hud._debug_btn.is_visible_in_tree(),
+		"R9 Debug hanya di Jeda")
+	hud._close_sheet()
 	# Antrian prioritas: hasil lokal dan luka tidak dibuang event dunia.
 	hud._toast_until = 0.0
 	hud._toast_queue.clear()
@@ -874,7 +888,7 @@ func _test_help_plan() -> void:
 		"bantuan B tidak menyelesaikan krisis A")
 
 
-## Pompa sel ke-12 Dunia konteks warga dekat sumur, desc_short
+## Pompa tetap bisa dipilih dari warga dekat sumur, desc_short
 ## dua baris, sasaran persis sumur, redup cooldown tidak kirim.
 func _test_pump_cell_warga() -> void:
 	var pair = _fresh(7401)
@@ -897,13 +911,12 @@ func _test_pump_cell_warga() -> void:
 	await process_frame
 	hud.set_context_kind("warga", greeter.display_name)
 	hud.set_action_previews(prev)
-	hud._toggle_sheet("Dunia")
+	hud.open_target()
 	await process_frame
 	var actions = hud._sheet_actions()
-	check(actions.size() == 12 and String(actions[11]) == "pompa"
-		and hud._sheet_list.get_child_count() == 12,
-		"Dunia warga dekat sumur 12 sel pompa terakhir")
-	var pump_row = hud._sheet_list.get_child(11) as Button
+	check(actions.count("pompa") == 1, "lembar warga dekat sumur punya satu pompa")
+	var pump_row := Ui.cell(hud, "pompa")
+	await process_frame
 	check(pump_row != null
 		and _row_text(pump_row).contains("Nyalakan Pompa")
 		and _row_text(pump_row).contains("A · pakai 0,1 bara")
@@ -924,37 +937,36 @@ func _test_pump_cell_warga() -> void:
 		and String(picked[0][3]) == "A"
 		and not hud._sheet.visible,
 		"tap pompa kirim sasaran sumur persis bukan warga")
-	# Cooldown: sel tetap muncul redup, tap alasan nol aksi.
+	# Cooldown menampilkan alasan langsung dan benar-benar mematikan tombol.
 	engine.do_action("pompa", -1, well.building_id)
 	prev = SimPreview.all(engine, greeter.person_id, -1,
 		Vector2(0, 1))
 	hud.set_action_previews(prev)
-	hud._toggle_sheet("Dunia")
+	hud.open_target()
 	await process_frame
 	actions = hud._sheet_actions()
-	pump_row = hud._sheet_list.get_child(11) as Button \
-		if hud._sheet_list.get_child_count() == 12 else null
-	check(actions.size() == 12 and pump_row != null
+	pump_row = Ui.cell(hud, "pompa")
+	await process_frame
+	check(actions.has("pompa") and pump_row != null and pump_row.disabled
 		and _row_text(pump_row).contains("Matikan Pompa")
-		and _row_text(pump_row).contains("A · air berhenti")
+		and _row_text(pump_row).contains("baru saja diubah")
 		and not bool(prev["pompa"]["ok"]),
-		"sel pompa cooldown tetap tampil redup desc_short mati")
+		"sel pompa cooldown tetap tampil nonaktif dengan alasan")
 	if pump_row != null:
-		pump_row.pressed.emit()
-	check(picked.size() == 1 and hud._sheet.visible
-		and hud._toast.text.contains("baru saja diubah"),
-		"tap pompa cooldown alasan lengkap nol aksi sheet tetap")
+		Ui.tap(pump_row)
+	check(picked.size() == 1 and hud._sheet.visible,
+		"tap pompa cooldown nol aksi sheet tetap")
 	hud._close_sheet()
-	# Jauh dari sumur preview tanpa building, Dunia warga 11.
+	# Jauh dari sumur tidak ada tombol pompa yang keliru.
 	me.pos = Vector2(0, -45)
 	greeter.pos = me.pos + Vector2(1.0, 0)
 	prev = SimPreview.all(engine, greeter.person_id, -1,
 		Vector2(0, 1))
 	hud.set_action_previews(prev)
-	hud._toggle_sheet("Dunia")
+	hud.open_target()
 	await process_frame
 	actions = hud._sheet_actions()
 	check(int(prev["pompa"]["building_id"]) == -1
-		and actions.size() == 11 and not actions.has("pompa"),
-		"Dunia warga jauh sumur tetap 11 sel tanpa pompa")
+		and not actions.has("pompa"),
+		"lembar warga jauh sumur tanpa pompa")
 	hud.queue_free()

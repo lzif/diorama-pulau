@@ -3,6 +3,7 @@ extends SceneTree
 ## dan validasi footprint layout desa. Jalankan:
 ## godot --headless --path . --script res://tests/test_input.gd
 
+const Ui = preload("res://tests/ui_tools.gd")
 const HudScript = preload("res://scripts/hud.gd")
 const PlayerScript = preload("res://scripts/player.gd")
 const WorldBuilder = preload("res://scripts/world_builder.gd")
@@ -108,19 +109,18 @@ func _test_floating_origin() -> void:
 		not HudScript.is_joystick_zone(Vector2(1100, 660), size))
 	_check("zona orbit kanan bukan joystick",
 		not HudScript.is_joystick_zone(Vector2(1000, 300), size))
-	# Debug tetap terlihat di kiri bawah kartu status, areanya
-	# dikecualikan dari joystick dan tap badan.
+	# Tombol interaktif dikecualikan dari joystick dan tap badan.
 	var excluded = [Rect2(20, 420, 340, 280)]
 	_check("area panel dikecualikan dari zona joystick",
 		not HudScript.is_joystick_zone(Vector2(100, 520), size, excluded))
-	_check("tombol debug terlihat di bawah kartu status",
-		hud._debug_btn.visible
-		and hud._debug_btn.get_global_rect().position.x < 80.0
-		and hud._debug_btn.get_global_rect().position.y >= \
-			hud._status_card.get_global_rect().end.y - 4.0
-		and not hud._debug_btn.get_global_rect().intersects(
-			hud._status_card.get_global_rect()),
-		str(hud._debug_btn.get_global_rect()))
+	_check("Debug tidak tampil saat jelajah", not hud._debug_btn.is_visible_in_tree())
+	Ui.tap(hud._pause_btn)
+	await process_frame
+	_check("Debug dapat dibuka dari Jeda", hud._panel.visible
+		and hud._debug_btn.is_visible_in_tree())
+	Ui.tap(hud._debug_btn)
+	await process_frame
+	_check("Debug aktif di dalam Jeda", hud._debug_panel.is_visible_in_tree())
 	# Tombol waktu hanya di dalam debug panel, bukan build main.
 	var time_buttons := 0
 	var time_in_debug := 0
@@ -218,16 +218,6 @@ func _test_layout() -> void:
 	builder.queue_free()
 
 
-func _row_title(row: Node) -> String:
-	for node in row.get_children():
-		if node is Label:
-			return String(node.text)
-		var found = _row_title(node)
-		if found != "":
-			return found
-	return ""
-
-
 func _test_contextual_ui() -> void:
 	# Semua kata kerja lama terjangkau lewat konteks atau kategori.
 	var engine_verbs = ["bicara", "beri-makanan", "ambil-makanan",
@@ -251,11 +241,11 @@ func _test_contextual_ui() -> void:
 	_check("aksi utama konteks demo",
 		HudScript.CONTEXTS["warga"][0] == "bicara"
 		and HudScript.CONTEXTS["kuil"][0] == "ritual"
-		and HudScript.CONTEXTS["bengkel"][1] == "Kerja Uap"
+		and HudScript.CONTEXTS["bengkel"][0] == "bantu"
 		and HudScript.CONTEXTS["makhluk"][0] == "beri-makhluk"
-		and HudScript.CONTEXTS["lahan"][0] == "bangun-pohon")
+		and HudScript.CONTEXTS["lahan"][0] == "")
 	# Tidak ada grid tombol permanen: tombol terlihat saat HUD baru
-	# hanya kluster kontekstual, bukan 25 tombol.
+	# hanya Jeda, nama sasaran dan aksi utama.
 	var hud = HudScript.new()
 	root.add_child(hud)
 	await process_frame
@@ -271,10 +261,9 @@ func _test_contextual_ui() -> void:
 		for child in node.get_children():
 			stack.append(child)
 	_check("tidak ada grid tombol permanen", grids == 0, str(grids) + " grid")
-	_check("tombol permanen sedikit", visible_buttons <= 12,
+	_check("tombol permanen sedikit", visible_buttons <= 3,
 		str(visible_buttons) + " tombol terlihat")
-	# Semua tombol permanen utuh di dalam viewport dan safe area,
-	# pill jam tidak tertimpa kartu status maupun baris kanan atas.
+	# Semua tombol permanen utuh di dalam viewport dan safe area.
 	var vp_rect := Rect2(Vector2(8, 8), Vector2(1280, 720) - Vector2(16, 16))
 	var clipped: Array = []
 	stack = [hud]
@@ -288,143 +277,77 @@ func _test_contextual_ui() -> void:
 			stack.append(child2)
 	_check("semua tombol permanen utuh di viewport", clipped.is_empty(),
 		"kepotong: " + str(clipped))
-	_check("pill jam tidak tertimpa kartu status",
-		not hud._clock_pill.get_global_rect().intersects(
-			hud._status_card.get_global_rect()),
-		str(hud._clock_pill.get_global_rect()) + " vs "
-		+ str(hud._status_card.get_global_rect()))
-	_check("pill jam tidak tertimpa tombol kanan atas",
-		not hud._clock_pill.get_global_rect().intersects(
-			hud._top_row.get_global_rect()),
-		str(hud._clock_pill.get_global_rect()) + " vs "
-		+ str(hud._top_row.get_global_rect()))
-	# Sheet Bicara: baris jawaban hanya saat ada tuduhan, target
-	# berubah barisnya hilang, pilih baris mengirim aksi.
+	hud.set_player("Pengembara", "", 50, 10, 100, 4, 2, 14, 55)
+	_check("badan sehat dan jam tersembunyi saat jelajah",
+		not hud._status_card.is_visible_in_tree()
+		and not hud._clock_label.is_visible_in_tree())
+	hud.set_player("Pengembara", "", 98, 96, 15, 4, 2, 14, 55)
+	_check("peringatan kondisi genting tidak menutup Jeda",
+		hud._status_card.is_visible_in_tree()
+		and not hud._status_card.get_global_rect().intersects(
+			hud._pause_btn.get_global_rect()))
 	hud.set_context_kind("warga", "Sari · Petani")
 	hud.set_dialogue_origin("langsung")
-	hud._toggle_sheet("Lainnya")
-	var dialogue_rows := 0
-	var bohong_btn: Button = null
-	for child in hud._sheet_list.get_children():
-		if child is Button and _row_title(child).begins_with("Bohong"):
-			dialogue_rows += 1
-			bohong_btn = child
-		if child is Button and (_row_title(child).begins_with("Rayu")
-				or _row_title(child).begins_with("Ancam")):
-			dialogue_rows += 1
-	_check("sheet Bicara menampilkan tiga jawaban saat dituduh",
-		dialogue_rows == 3, str(dialogue_rows) + " baris jawaban")
+	hud.set_action_previews({"bohong": {"ok": true, "danger": true,
+		"person_id": 2, "village": "A", "label": "Bohong ke Sari"}})
+	hud.open_target()
+	var actions: Array = hud._sheet_actions()
+	_check("lembar tuduhan punya tiga jawaban",
+		actions.has("bohong") and actions.has("rayu") and actions.has("ancam"))
 	var picked: Array = []
-	hud.game_action.connect(func(a: String, _pid: int, _bid: int, _v: String) -> void: picked.append(a))
-	if bohong_btn != null:
-		bohong_btn.pressed.emit()
-	_check("pilih Bohong mengirim aksi dan sheet tertutup",
-		picked == ["bohong"] and not hud._sheet.visible, str(picked))
+	hud.game_action.connect(func(a: String, pid: int, _bid: int, _v: String) -> void:
+		picked.append([a, pid]))
+	var lie := Ui.cell(hud, "bohong")
+	await process_frame
+	await process_frame
+	if lie != null:
+		Ui.tap(lie)
+		_check("ketuk singkat Bohong aman", picked.is_empty() and hud._sheet.visible)
+		var center := lie.get_global_rect().get_center()
+		Ui.touch(root, center, true)
+		hud._press.started_ms -= 850
+		Ui.touch(root, center, false)
+	_check("tahan Bohong mengirim tepat satu aksi lalu menutup lembar",
+		picked == [["bohong", 2]] and not hud._sheet.visible, str(picked))
 	hud.set_dialogue_origin("")
-	hud._toggle_sheet("Lainnya")
-	var rows_after := 0
-	for child in hud._sheet_list.get_children():
-		if child is Button and _row_title(child).begins_with("Bohong"):
-			rows_after += 1
-	_check("target tanpa tuduhan tidak ada baris jawaban",
-		rows_after == 0, str(rows_after))
-	hud._close_sheet()
-	# Sheet festival: baris pilihan hanya saat pesta berlangsung.
+	hud.open_target()
+	actions = hud._sheet_actions()
+	_check("tanpa tuduhan ketiga jawaban hilang",
+		not actions.has("bohong") and not actions.has("rayu") and not actions.has("ancam"))
 	hud.set_festival_active(true)
-	hud._toggle_sheet("Lainnya")
-	var festival_rows := 0
-	for child in hud._sheet_list.get_children():
-		if child is Button and (_row_title(child).begins_with("Urunan")
-				or _row_title(child).begins_with("Ambil Jatah")
-				or _row_title(child).begins_with("Abaikan Pesta")):
-			festival_rows += 1
-	_check("sheet Lainnya menampilkan pilihan pesta saat berlangsung",
-		festival_rows == 3, str(festival_rows) + " baris pesta")
+	actions = hud._sheet_actions()
+	_check("pesta berlangsung membuka ketiga pilihan",
+		actions.has("urunan-pesta") and actions.has("ambil-jatah")
+		and actions.has("abaikan-pesta"))
 	hud.set_festival_active(false)
-	var festival_after := 0
-	for child in hud._sheet_list.get_children():
-		if child is Button and _row_title(child).begins_with("Urunan"):
-			festival_after += 1
-	_check("pesta selesai baris pilihan hilang dari sheet terbuka",
-		festival_after == 0, str(festival_after))
-	hud._close_sheet()
-	# Sheet warga: minta dirawat hanya dekat penyembuh mahir.
-	hud.set_context_kind("warga", "Sari · Petani")
+	_check("pesta selesai pilihan hilang", not hud._sheet_actions().has("urunan-pesta"))
 	hud.set_healer_near(true)
-	hud._toggle_sheet("Lainnya")
-	var healer_rows := 0
-	for child in hud._sheet_list.get_children():
-		if child is Button and _row_title(child).begins_with("Minta Dirawat"):
-			healer_rows += 1
-	_check("sheet warga menampilkan minta dirawat dekat penyembuh",
-		healer_rows == 1, str(healer_rows))
+	_check("minta dirawat ke penyembuh", hud._sheet_actions().has("minta-rawat"))
 	hud.set_healer_near(false)
-	var healer_after := 0
-	for child in hud._sheet_list.get_children():
-		if child is Button and _row_title(child).begins_with("Minta Dirawat"):
-			healer_after += 1
-	_check("target berubah baris minta dirawat hilang",
-		healer_after == 0, str(healer_after))
-	hud._close_sheet()
-	# Sheet warga: ajak ikut dan minta bekal bergantian per hubungan.
-	hud.set_context_kind("warga", "Sari · Petani")
+	_check("warga biasa tidak bisa dimintai perawatan",
+		not hud._sheet_actions().has("minta-rawat"))
 	hud.set_follower_state("bisa-diajak")
-	hud._toggle_sheet("Lainnya")
-	var invite_rows := 0
-	for child in hud._sheet_list.get_children():
-		if child is Button and _row_title(child).begins_with("Ajak Ikut"):
-			invite_rows += 1
-	_check("sheet warga menampilkan ajak ikut", invite_rows == 1,
-		str(invite_rows))
+	_check("ajak ikut untuk warga bebas", hud._sheet_actions().has("ajak-ikut"))
 	hud.set_follower_state("pengikut")
-	var aid_rows := 0
-	var invite_after := 0
-	for child in hud._sheet_list.get_children():
-		if child is Button and _row_title(child).begins_with("Minta Bekal"):
-			aid_rows += 1
-		if child is Button and _row_title(child).begins_with("Ajak Ikut"):
-			invite_after += 1
-	_check("pengikut menampilkan minta bekal bukan ajak ikut",
-		aid_rows == 1 and invite_after == 0,
-		str(aid_rows) + "/" + str(invite_after))
-	var heir_rows := 0
-	for child in hud._sheet_list.get_children():
-		if child is Button and _row_title(child).begins_with("Titip Penerus"):
-			heir_rows += 1
-	_check("pengikut menampilkan titip penerus", heir_rows == 1,
-		str(heir_rows))
-	hud.set_follower_state("")
-	hud._close_sheet()
-	# Festival plus konteks warga pengikut: tidak ada baris
-	# ganda, baris pengikut hanya dari konteks warga.
-	hud.set_context_kind("warga", "Sari · Petani")
+	actions = hud._sheet_actions()
+	_check("pengikut bisa dimintai bekal dan dititipi penerus",
+		actions.has("minta-bekal") and actions.has("titip-penerus")
+		and not actions.has("ajak-ikut"))
 	hud.set_festival_active(true)
-	hud.set_follower_state("pengikut")
 	hud.set_healer_near(true)
-	hud._toggle_sheet("Lainnya")
-	var labels: Dictionary = {}
-	var dupes := 0
-	for child in hud._sheet_list.get_children():
-		if child is Button:
-			var first_line = _row_title(child)
-			if labels.has(first_line):
-				dupes += 1
-			labels[first_line] = true
-	_check("sheet festival warga nol baris ganda",
-		dupes == 0 and labels.has("Urunan Pesta")
-			and labels.has("Minta Bekal"),
-		str(dupes) + " ganda")
-	hud.set_festival_active(false)
-	hud.set_follower_state("")
-	hud.set_healer_near(false)
+	hud.set_dialogue_origin("langsung")
+	actions = hud._sheet_actions()
+	var unique := {}
+	for action in actions:
+		unique[action] = true
+	_check("semua pilihan bersamaan utuh, tanpa duplikasi",
+		actions.size() > 12 and actions.size() == unique.size()
+		and actions.has("urunan-pesta") and actions.has("minta-bekal")
+		and actions.has("minta-rawat") and actions.has("ancam")
+		and actions.has("pukul"), str(actions))
 	hud._close_sheet()
-	# Sheet kategori membuka kata kerja, debug di luar zona joystick.
 	hud._toggle_sheet("Bangun")
-	_check("sheet Bangun grid terbuka tanpa scroll", hud._sheet.visible
-		and hud._sheet_list.get_child_count() == 10,
-		str(hud._sheet_list.get_child_count()) + " sel")
-	hud._close_sheet()
-	var vp := Vector2(1280, 720)
-	_check("debug di luar zona joystick",
-		not HudScript.is_joystick_zone(Vector2(1150, 170), vp))
+	_check("Bangun punya sepuluh rancangan dan dua aksi tanah",
+		hud._sheet.visible and hud._sheet_actions().size() == 12
+		and hud._sheet_list.get_child_count() <= 6)
 	hud.queue_free()

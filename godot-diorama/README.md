@@ -1,5 +1,26 @@
 # Diorama Pulau — Godot 4 Android
 
+## 0.9.0 · code 27
+
+Ketuk warga, pohon, bangunan atau makhluk untuk melihat pilihannya.
+Papan nama membuka lembar sasaran yang sama. Tombol teal di bawahnya
+menjalankan aksi utama. Saat tubuh sehat, angka lengkap ada di **Jeda**.
+Tombol redup menjelaskan syaratnya. Untuk tindakan bertanda **Tahan**,
+tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
+
+- **Jeda → Diri** untuk makan dan tidur. **Jeda → Bangun** untuk memilih rancangan,
+  memeriksa bayangan dan menyetujui lokasi. **Jeda → Kuasa** untuk tindakan
+  yang memengaruhi warga, kuil, cuaca atau makhluk.
+- **Jeda → Kamera Dewa** untuk melihat pulau. Ketuk **Ke Karakter** untuk kembali.
+- **Jeda** juga memuat Kronik, Gelar, Faksi, Suara, ukuran tombol dan Debug.
+  Simulasi berhenti saat menu atau lembar terbuka.
+- Lihat [peta 43 aksi dan aturan sentuh](../DESAIN-UI-090.md)
+  serta [status verifikasi](../PROGRESS.md).
+
+## Riwayat kendali sebelum 0.9.0
+
+Nama tombol dan susunan layar di catatan versi berikut berlaku untuk versi masing-masing.
+
 v0.6.1 fix round review, 18 Desember 2026. Kalimat jatah
 tidak lagi ketimpa kabar bengkel berhenti, label pilih kasih
 hanya saat benar ada yang disalip, pinch tidak lompat saat
@@ -61,6 +82,8 @@ layar bersih tanpa grid tombol, satu aksi utama per konteks
 terkunci ID, sheet Lainnya dan kategori Bangun/Kuasa/Dunia,
 panel Kronik/Gelar/Faksi dari kanan.
 
+## Dunia permainan
+
 Game sandbox pulau 3D diorama low-poly cozy, dua desa campur medieval +
 magic + steampunk, makhluk kuno raksasa mengelilingi pulau, kamera zoom
 dari pandangan dewa turun ke belakang karakter dengan tabrakan kamera
@@ -80,11 +103,11 @@ dan kuasa dewa penuh, semuanya named limit keputusan pemilik.
   melayang, bengkel steampunk pipa kuningan, cerobong berasap, roda gigi
   berputar, tangki tembaga, sumur dengan pompa uap, pasar, lampu jalan.
 - Pemain chibi bertudung: joystick sentuh atau WASD, relatif arah kamera.
-- 14 warga NPC berjalan sendiri antar titik desa, berhenti ngobrol,
+- 24 warga berjalan sendiri antar titik desa, berhenti ngobrol,
   sebagian membawa kotak.
 - Makhluk kuno raksasa berlumut berjalan pelan mengelilingi pulau.
-- Kamera: cubit/scroll zoom dewa ke karakter, seret orbit, tombol preset
-  Dewa/Karakter, tabrakan kamera tidak menembus terrain dan bangunan.
+- Cubit atau gulir untuk zoom, seret untuk orbit. Preset Dewa dan Karakter
+  ada di Jeda. Kamera mendeteksi tanah dan bangunan yang menghalangi.
 - Waktu Pagi/Senja/Malam: matahari, langit, kabut, lampu desa, jendela,
   dan rune berubah halus.
 - Semua scene dibangun dari kode GDScript, tanpa aset eksternal.
@@ -127,7 +150,7 @@ Export preset: Android arm64-v8a saja, package `id.luki.dioramapulau`,
 nama app "Diorama Pulau", renderer Mobile Vulkan, orientasi sensor
 landscape, gradle build mati (template prebuilt), APK signed.
 
-## Verifikasi yang sudah dilakukan
+## Arsip verifikasi build awal
 
 - Project jalan headless 240 frame tanpa error script.
 - Render visual dicek lewat Xvfb + OpenGL software (llvmpipe) di
@@ -137,7 +160,7 @@ landscape, gradle build mati (template prebuilt), APK signed.
 - APK ter-export, `apksigner verify` lolos skema v2 dan v3,
   `aapt2 dump badging` menunjukkan package, version, min/target SDK.
 
-## Belum terverifikasi
+## Batas verifikasi build awal
 
 - APK belum diuji di HP fisik: instalasi, joystick sentuh, cubit zoom,
   tabrakan kamera, dan FPS di GPU HP asli masih harus dibuktikan di

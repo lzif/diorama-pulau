@@ -3,6 +3,7 @@ extends SceneTree
 ## aksi fisik berdurasi selesai serta batal tanpa biaya.
 ## Jalankan: godot --headless --path . --script res://tests/test_grid_work.gd
 
+const Ui = preload("res://tests/ui_tools.gd")
 const HudScript = preload("res://scripts/hud.gd")
 const HudData = preload("res://scripts/hud_data.gd")
 const WorkAction = preload("res://scripts/work_action.gd")
@@ -38,30 +39,21 @@ func _run() -> void:
 
 
 func _test_categories() -> void:
-	var contexts := ["warga", "kuil", "bengkel", "makhluk",
-		"rumah", "kerja", "lahan"]
-	var all_ok := true
-	for cat in ["Bangun", "Kuasa", "Dunia"]:
-		for ctx in contexts:
-			var acts: Array = HudData.category_actions(cat, ctx)
-			if acts.size() > 12 or acts.is_empty():
-				all_ok = false
-	_check("kategori semua konteks maksimal 12 sel", all_ok)
-	_check("Bangun 10 pilihan bangun tanpa pompa hancurkan",
-		HudData.category_actions("Bangun", "lahan").size() == 10
-		and not HudData.category_actions("Bangun", "lahan").has("pompa")
-		and not HudData.category_actions("Bangun", "lahan").has("hancurkan"))
-	_check("Kuasa makhluk relevan, lahan terpangkas",
-		HudData.category_actions("Kuasa", "makhluk").size() == 7
-		and HudData.category_actions("Kuasa", "lahan").size() == 4)
-	_check("Dunia warga 11 sel luruskan mengaku ikut",
-		HudData.category_actions("Dunia", "warga").size() == 11
-		and HudData.category_actions("Dunia", "warga").has("luruskan")
-		and HudData.category_actions("Dunia", "warga").has("mengaku"))
-	_check("Dunia warga sosial, lahan fisik",
-		HudData.category_actions("Dunia", "warga").has("beri-kayu")
-		and HudData.category_actions("Dunia", "lahan").has("hancurkan")
-		and not HudData.category_actions("Dunia", "lahan").has("bicara"))
+	var build: Array = HudData.category_actions("Bangun", "lahan")
+	var powers: Array = HudData.category_actions("Kuasa", "warga")
+	var citizen: Array = HudData.category_actions("Lainnya", "warga")
+	_check("Bangun sepuluh rancangan dan dua perubahan tanah",
+		build.size() == 12 and build.has("tanah-naik") and build.has("tanah-turun")
+		and not build.has("pompa") and not build.has("hancurkan"))
+	_check("Kuasa menjangkau langit, warga, kuil dan makhluk",
+		powers.has("kuasa") and powers.has("sembuh") and powers.has("uap")
+		and powers.has("ritual") and powers.has("buru"))
+	_check("lembar warga mempertahankan seluruh aksi sosial",
+		citizen.has("luruskan") and citizen.has("mengaku")
+		and citizen.has("beri-kayu") and citizen.has("bicara"))
+	_check("Diri selalu bisa dibuka dari semua sasaran",
+		HudData.category_actions("Diri", "lahan") == ["makan", "tidur"]
+		and HudData.category_actions("Diri", "warga") == ["makan", "tidur"])
 
 
 func _sheet_has_scroll(hud) -> bool:
@@ -85,26 +77,32 @@ func _test_grid_layout() -> void:
 	hud.set_follower_state("pengikut")
 	hud.set_healer_near(true)
 	hud.set_dialogue_origin("langsung")
-	for sheet in ["Lainnya", "Bangun", "Kuasa", "Dunia"]:
+	for sheet in ["Lainnya", "Bangun", "Kuasa", "Diri"]:
 		hud._toggle_sheet(sheet)
-		await process_frame
-		await process_frame
-		var cells: Array = hud._sheet_list.get_children()
-		var sheet_rect: Rect2 = hud._sheet.get_global_rect()
-		var inside := true
-		var big := true
-		for cell in cells:
-			var r: Rect2 = (cell as Button).get_global_rect()
-			if not sheet_rect.encloses(r):
-				inside = false
-			if r.size.x < 64.0 or r.size.y < 64.0:
-				big = false
-		_check("grid %s muat satu layar" % sheet,
-			cells.size() <= 12 and inside and big
-			and not _sheet_has_scroll(hud),
-			"%d sel dalam %s" % [cells.size(), str(sheet_rect.size)])
+		var expected: Array = hud._sheet_actions()
+		var visited: Array = []
+		var fits := true
+		for page in ceili(expected.size() / 6.0):
+			await process_frame
+			await process_frame
+			var bounds: Rect2 = hud._sheet.get_global_rect()
+			var count := 0
+			for cell in hud._sheet_list.get_children():
+				if not cell.visible:
+					continue
+				var r: Rect2 = cell.get_global_rect()
+				if not bounds.encloses(r) or r.size.x < 64 or r.size.y < 64:
+					fits = false
+				visited.append(cell.get_meta("action", ""))
+				count += 1
+			if count < 1 or count > 6 or not root.get_visible_rect().encloses(bounds):
+				fits = false
+			if visited.size() < expected.size():
+				Ui.tap(hud._actions.next_btn)
+		_check("seluruh halaman %s muat tanpa gulir atau aksi terpotong" % sheet,
+			fits and not _sheet_has_scroll(hud) and visited == expected, str(visited))
 		hud._close_sheet()
-	# Sel tidak ok: tap alasan, nol aksi, sheet tetap terbuka.
+	# Sel nonaktif menampilkan alasan tanpa mengirim aksi.
 	hud.set_festival_active(false)
 	hud.set_follower_state("")
 	hud.set_healer_near(false)
@@ -121,20 +119,13 @@ func _test_grid_layout() -> void:
 			_v: String) -> void: picked.append(a))
 	hud._toggle_sheet("Kuasa")
 	await process_frame
-	var ritual_cell: Button = null
-	for cell in hud._sheet_list.get_children():
-		if cell is Button:
-			for node in cell.get_children():
-				if node is VBoxContainer:
-					for sub in node.get_children():
-						if sub is Label and String(sub.text) == "Ritual":
-							ritual_cell = cell
+	var ritual_cell := Ui.cell(hud, "ritual")
 	_check("sel ritual pendek ditemukan", ritual_cell != null)
 	if ritual_cell != null:
-		ritual_cell.pressed.emit()
-	_check("tap sel tidak ok alasan tampil nol aksi",
-		picked.is_empty() and hud._sheet.visible
-		and hud._toast.text.contains("Butuh 1"))
+		Ui.tap(ritual_cell)
+	_check("sel nonaktif alasan tampil nol aksi",
+		picked.is_empty() and hud._sheet.visible and ritual_cell != null
+		and ritual_cell.disabled and Ui.text(ritual_cell).contains("Butuh 1"))
 	hud._close_sheet()
 	hud.queue_free()
 	await process_frame
@@ -174,8 +165,11 @@ func _test_kronik_drag() -> void:
 		str(scrolled))
 	_check("isi kronik tidak merebut drag",
 		hud._panel_body.mouse_filter == Control.MOUSE_FILTER_IGNORE)
-	# Tombol tab di luar area scroll tetap bekerja.
-	(hud._tab_btns["Gelar"] as Button).pressed.emit()
+	# Kembali ke Jeda dan buka buku lain melalui tombol yang terlihat.
+	Ui.tap(hud._tab_btns["Jeda"])
+	await process_frame
+	await process_frame
+	Ui.tap(hud._tab_btns["Gelar"])
 	_check("tab kronik tetap bisa ditap", hud._panel_tab == "Gelar"
 		and hud._panel_body.text == "Gelar uji")
 	hud.queue_free()
@@ -324,19 +318,7 @@ func _test_main_integration() -> void:
 	main._on_game_action("makan", -1, -1)
 	_check("makan tetap instan", not main._work.active
 		and me.food == 1 and me.hunger < 40.0)
-	main.queue_free()
-	await process_frame
-
-
-func _cell_by_title(hud, title: String) -> Button:
-	for cell in hud._sheet_list.get_children():
-		if cell is Button:
-			for node in cell.get_children():
-				if node is VBoxContainer:
-					for sub in node.get_children():
-						if sub is Label and String(sub.text) == title:
-							return cell
-	return null
+	await Ui.release_scene(main)
 
 
 ## Tap warga kedua lalu tekan tombol frame yang sama: nama,
@@ -392,8 +374,12 @@ func _test_exact_person_and_ghost() -> void:
 		main._lock_person_id == ratri.person_id
 		and int(main._last_previews["bicara"]["person_id"])
 			== ratri.person_id
-		and main._hud._primary_btn.text.contains("Ratri"),
+		and main._hud._sheet.visible and main._hud._actions.title.text.contains("Ratri"),
 		main._hud._primary_btn.text)
+	var body: Vector3 = ratri_node.global_position + Vector3.UP * 1.1
+	_check("lembar menyisakan Ratri di kiri", cam.unproject_position(body).x < 500)
+	main._hud._close_sheet()
+	_check("bingkai pulih persis sesudah tutup", cam.unproject_position(body).is_equal_approx(screen))
 	main._hud._primary_btn.pressed.emit()
 	_check("Bicara frame sama hasil dari Ratri",
 		int(main._engine.last_result["person_id"]) == ratri.person_id
@@ -403,17 +389,16 @@ func _test_exact_person_and_ghost() -> void:
 	_check("marker mengikuti badan Ratri",
 		Vector2(marker_pos.x, marker_pos.z).distance_to(ratri.pos) < 0.6,
 		str(marker_pos))
-	# Beri lewat Lainnya sesudah tap ulang juga tepat orang.
+	# Beri lewat nama sesudah tap ulang juga tepat orang.
 	me.food = 1
 	bimo.food = 0
 	ratri.food = 0
 	main._lock_person_id = bimo.person_id
 	main._refresh_lock_context(me)
 	main._tap_select(screen)
-	main._hud._toggle_sheet("Lainnya")
 	await process_frame
-	var beri_cell = _cell_by_title(main._hud, "Beri Pangan")
-	_check("sel Beri Pangan Lainnya ada", beri_cell != null)
+	var beri_cell := Ui.cell(main._hud, "beri-makanan")
+	_check("sel Beri Pangan di lembar warga ada", beri_cell != null)
 	if beri_cell != null:
 		beri_cell.pressed.emit()
 	_check("Beri frame sama masuk tas Ratri bukan Bimo",
@@ -426,10 +411,10 @@ func _test_exact_person_and_ghost() -> void:
 		main._fx.ghost_kind == "rumah"
 		and absf(main._fx.ghost_radius - 2.2) < 0.001
 		and main._fx._ghost_box.scale.x > 3.0)
-	main._sheet_open = "Dunia"
+	main._ghost_build_kind = "tanah-naik"
 	main._lock_kind = "lahan"
 	main._update_marker_and_ghost()
-	_check("ghost Dunia tanah menang atas lahan",
+	_check("ghost tanah mengikuti pilihan Bangun",
 		main._fx.ghost_kind == ""
 		and absf(main._fx.ghost_radius - 1.6) < 0.001)
 	main._sheet_open = ""
@@ -510,5 +495,4 @@ func _test_exact_person_and_ghost() -> void:
 		absf(rig._zoom_goal - 0.5) < 0.001, str(rig._zoom_goal))
 	rig._touches.clear()
 	rig.joystick_active = false
-	main.queue_free()
-	await process_frame
+	await Ui.release_scene(main)

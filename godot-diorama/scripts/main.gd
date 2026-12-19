@@ -20,6 +20,8 @@ const ShotMode = preload("res://scripts/shot_mode.gd")
 const WorkAction = preload("res://scripts/work_action.gd")
 const AmbientAudio = preload("res://scripts/ambient_audio.gd")
 const WorldSync = preload("res://scripts/world_sync.gd")
+const WorldPick = preload("res://scripts/world_pick.gd")
+const SimResolve = preload("res://scripts/sim/sim_resolve.gd")
 
 ## Satu tick sim = 1 menit game, dipanggil tiap 0,5 detik nyata.
 ## Hari game 1440 menit = 720 detik = 12 menit nyata, sesuai plan.
@@ -43,7 +45,6 @@ var _engine: RefCounted
 var _tick_acc := 0.0
 var _save_acc := 0.0
 var _hud_acc := 1.0
-var _message_until := 0.0
 var _saved: Dictionary = {}
 var _load_status := "belum-ada"
 var _load_blocked := false
@@ -56,18 +57,24 @@ var _fx: Node3D
 var _lock_kind := "lahan"
 var _lock_person_id := -1
 var _lock_building_id := -1
-var _lock_label := "Lahan Kosong"
+var _lock_label := "Lahan"
 var _sheet_open := ""
+var _panel_open := false
 var _npc_nodes: Dictionary = {}
 var _last_previews: Dictionary = {}
+var _preview_actor_id := -1
 var _fresh_world := false
+const MOUSE_POINTER := -2
+var _tap_pointer := -1
 var _tap_pos := Vector2.ZERO
 var _tap_time := 0
+var _tap_target: Dictionary = {}
+var _stick_target: Dictionary = {}
 var _work: Node3D = null
 var _ambient: Node = null
 var _shot_work_hold := false
 var _guide_snoozed := false
-var _ghost_build_kind := "peti"
+var _ghost_build_kind := ""
 var _sapa_done := false
 var _prune_day := -1
 var _homes_minute := -1
@@ -126,21 +133,37 @@ func _ready() -> void:
 	_camera_rig.roofs = _world["roofs"]
 	_camera_rig.world_data = _world_data
 	add_child(_camera_rig)
+	# Dari sisi sumur, lapak tidak menutup penyapa di dunia baru.
+	_camera_rig.yaw = -0.72
+	_camera_rig.set_preset("karakter")
 
 	_hud = HudScript.new()
 	add_child(_hud)
 	_hud.camera_preset.connect(func(mode: String) -> void:
 		_camera_rig.set_preset(mode))
 	_hud.time_preset.connect(_set_time_preset)
-	_hud.game_action.connect(_on_game_action)
+	_hud.game_action.connect(_on_hud_action)
+	_hud.multitouch_started.connect(_clear_tap)
+	# Tap singkat di luar cakram analog juga bisa memilih figur.
+	# Seret tetap langsung menggerakkan badan seperti biasa.
+	_hud.stick_candidate.connect(func(pos: Vector2) -> void:
+		_stick_target = WorldPick.at(self, pos))
+	_hud.stick_tapped.connect(func(pos: Vector2) -> void:
+		if not _stick_target.is_empty():
+			_tap_select(pos, _stick_target)
+		_stick_target = {})
 	_hud.debug_action.connect(_on_debug_action)
+	_hud.panel_requested.connect(_on_panel_requested)
 	_hud.sheet_changed.connect(func(which: String) -> void:
 		_sheet_open = which
-		if which != "":
-			_cancel_work("Batal, tidak ada biaya."))
+		_ghost_build_kind = ""
+		if which == "Bangun":
+			_hud.set_dewa(false)
+			_camera_rig.frame_build(_facing())
+		_sync_modal())
 	_hud.panel_changed.connect(func(open: bool) -> void:
-		if open:
-			_cancel_work("Batal, tidak ada biaya."))
+		_panel_open = open
+		_sync_modal())
 	_ambient = AmbientAudio.new()
 	add_child(_ambient)
 	_hud.set_muted_label(_ambient.muted)
@@ -168,9 +191,6 @@ func _ready() -> void:
 		_hud.set_message("Save lama rusak dan dikarantina, tidak dihapus. Dunia baru dimulai.")
 	elif _load_status == "dari-backup":
 		_hud.set_message("Save utama rusak, dunia dipulihkan dari backup.")
-	elif _load_status == "belum-ada":
-		_hud.set_message("Kamu yang bertudung teal. Warga di cincin cahaya menyapamu.")
-		_camera_rig.set_preset("karakter")
 	_sync_dynamic_structures()
 	if _fresh_world:
 		SaveManager.save(_sim)
@@ -188,6 +208,42 @@ func _setup_screenshot_mode() -> void:
 	_shot_mode = String(result[0])
 	_shot_out = String(result[1])
 	_shot_ctx = bool(result[2])
+	# Shot dapat langsung membuka lembar sebelum kamera punya
+	# frame pertama untuk mencapai posisi yang diminta.
+	if _shot_mode != "":
+		_camera_rig.set_process(true)
+
+
+func _modal_open() -> bool:
+	return _panel_open or _sheet_open != ""
+
+
+func _sync_modal() -> void:
+	var paused := _modal_open()
+	_player.set_physics_process(not paused)
+	_camera_rig.set_process_unhandled_input(not paused)
+	_camera_rig.set_process(not paused)
+	_creature.set_process(not paused)
+	for npc in _npc_nodes.values():
+		npc.set_process(not paused)
+	_hud_acc = 1.0
+	_camera_rig.clear_frame()
+	if not paused:
+		return
+	_camera_rig.frame_sheet(WorldPick.focus_point(self))
+	_clear_tap()
+	_camera_rig.cancel_gesture()
+	_player.joystick_vector = Vector2.ZERO
+	_cancel_work("Batal, tidak ada biaya.")
+	var me = _sim.player()
+	me.pos = Vector2(_player.global_position.x, _player.global_position.z)
+	if _panel_open:
+		_update_status(me)
+	else:
+		# Saat masuk lembar, bekukan biaya dan titik bangun persis
+		# dari posisi dan arah badan terbaru. ID sasaran tetap.
+		_hud.set_build_stock(me.wood)
+		_refresh_lock_context(me)
 
 
 func _init_sim() -> void:
@@ -219,6 +275,7 @@ func _set_time_preset(name: String) -> void:
 		_time_target = TIME_PRESETS[name].duplicate()
 		_sim.minute_of_day = {"pagi": 480.0, "senja": 1050.0,
 			"malam": 1260.0}[name]
+		_update_status(_sim.player())
 
 
 func _save_shot() -> void:
@@ -240,12 +297,15 @@ func _process(delta: float) -> void:
 		if _shot_frames == 14:
 			_save_shot()
 	if _player != null and _hud != null and _camera_rig != null:
-		_player.joystick_vector = Vector2.ZERO if _sheet_open != "" \
+		_player.joystick_vector = Vector2.ZERO if _modal_open() \
 			else _hud.joystick_vector
 		_player.camera_yaw = _camera_rig.yaw
-		_camera_rig.joystick_active = _hud.joystick_active()
+		_camera_rig.joystick_active = not _modal_open() and _hud.joystick_active()
 		_camera_rig.joystick_pos = _hud.joystick_pos
-	if _player != null and _player.fall_impact > 0.0:
+		if _tap_pointer != -1 and (_hud.joystick_active() or _hud.action_held()
+				or Time.get_ticks_msec() - _tap_time >= 300):
+			_clear_tap()
+	if not _modal_open() and _player != null and _player.fall_impact > 0.0:
 		var fall_msg = _engine.hazard_fall(_player.fall_impact)
 		if fall_msg != "":
 			_hud.set_message(fall_msg, 2)
@@ -253,6 +313,8 @@ func _process(delta: float) -> void:
 	if _sim != null and _player != null \
 			and _sim.player_person_id != _known_player_id:
 		# G1: kerja wajah lama batal sebelum badan baru mewarisinya.
+		_clear_tap()
+		_stick_target = {}
 		_cancel_work("Batal, tidak ada biaya.")
 		_known_player_id = WorldSync.sync_identity(self, _sim,
 			_known_player_id, _npc_nodes, _player, _world_data,
@@ -309,15 +371,13 @@ func _tick_sim(delta: float) -> void:
 		return
 	var me = _sim.player()
 	me.pos = Vector2(_player.global_position.x, _player.global_position.z)
-	# Sheet terbuka adalah modal baca: sim beku, sasaran dan
-	# biaya di baris tidak berubah di bawah jari pemain.
-	if _sheet_open == "":
+	# Simpan sisa pecahan tick saat jeda, tanpa mengejar durasi
+	# selama pemain membaca lembar atau menjelajahi menu.
+	if not _modal_open():
 		_tick_acc += delta
 		while _tick_acc >= SIM_TICK_SECONDS:
 			_tick_acc -= SIM_TICK_SECONDS
 			_engine.tick()
-	else:
-		_tick_acc = 0.0
 	_save_acc += delta
 	if _save_acc >= 30.0:
 		_save_acc = 0.0
@@ -328,7 +388,8 @@ func _tick_sim(delta: float) -> void:
 		var priority = 2 if e.kind in ["hazard", "death", "hit"] else \
 			1 if e.kind in ["title", "festival", "succession",
 				"tension", "weather"] else 0
-		_hud.set_message(e.message, priority)
+		if not e.message.begins_with("Debug: "):
+			_hud.set_message(e.message, priority)
 		if e.kind == "weather" and e.at != Vector2.ZERO:
 			if e.variant == "hujan":
 				_fx.spawn_rain(e.at)
@@ -342,31 +403,35 @@ func _tick_sim(delta: float) -> void:
 			_fx.spawn_ring(e.at, Color(0.45, 0.95, 0.85))
 	_sim.events.clear()
 	_sync_sun_to_sim()
-	# Teks HUD, kronik, dan reputasi dibangun ulang maksimal 4x
-	# per detik, bukan tiap frame. Konteks aksi tetap terasa responsif.
+	# Jangan menukar nama, target atau biaya di tengah sentuhan.
 	_hud_acc += delta
-	if _hud_acc < 0.25:
+	if _hud_acc < 0.25 or _modal_open() or _hud.action_held() \
+			or _tap_pointer != -1:
 		return
 	_hud_acc = 0.0
-	if _shot_ctx:
-		_last_previews = SimPreview.all(_engine,
-			_lock_person_id, _lock_building_id, _facing())
-		_hud.set_action_previews(_last_previews)
 	if not _shot_ctx:
 		_update_hud_context(me)
-		_refresh_lock_context(me)
+	_refresh_lock_context(me)
+	if not _shot_ctx:
 		_update_onboarding(me)
+	_hud.set_condition(me.hunger, me.fatigue, me.health)
+
+
+func _my_titles(me) -> Array[String]:
 	var my_titles: Array[String] = []
 	for t in _sim.titles:
 		if int(t.get("person_id", -1)) == me.person_id:
 			my_titles.append(String(t["title"]))
+	return my_titles
+
+
+func _update_status(me) -> void:
 	var village = "A" if me.pos.distance_to(Geo.VILLAGE_A) \
 		<= me.pos.distance_to(Geo.VILLAGE_B) else "B"
-	_hud.set_player(me.display_name,
-		", ".join(my_titles) if not my_titles.is_empty() else "",
+	_hud.set_player(me.display_name, ", ".join(_my_titles(me)),
 		me.hunger, me.fatigue, me.health, me.wood, me.food,
 		float(_sim.coal_by_village[village]),
-		float(_sim.trust_by_village[village]), village)
+		float(_sim.trust_by_village[village]), village, float(_sim.field_by_village[village]))
 	var minute = _sim.minute_of_day
 	var phase := "Malam" if minute < 360.0 else \
 		"Pagi" if minute < 660.0 else \
@@ -376,20 +441,37 @@ func _tick_sim(delta: float) -> void:
 	var cm = int(minute) % 1440
 	_hud.set_clock("Hari %d, %02d:%02d, %s, %s" % [_sim.day,
 		cm / 60, cm % 60, phase, _sim.season()])
+
+
+## Halaman buku dibangun hanya ketika diminta. Membaca gelar
+## atau angka debug tidak perlu menyusun seluruh kronik.
+func _on_panel_requested(tab: String) -> void:
+	match tab:
+		"Kronik":
+			var lines: Array[String] = []
+			var last_day := -1
+			for i in range(_sim.chronicle.size() - 1, -1, -1):
+				var entry: Dictionary = _sim.chronicle[i]
+				if last_day != int(entry.day):
+					last_day = int(entry.day)
+					lines.append("Hari %d" % last_day)
+				lines.append(entry.text)
+			_hud.set_panel_texts("\n\n".join(lines) if not lines.is_empty()
+				else "Belum ada catatan. Perbuatanmu di pulau akan tertulis di sini.", "", "")
+		"Gelar":
+			var titles := _my_titles(_sim.player())
+			var text := "Belum ada gelar. Warga mengingat perbuatanmu, gelar datang dari reputasi faksi."
+			if not titles.is_empty():
+				text = "★  " + "\n★  ".join(titles)
+			_hud.set_panel_texts("", text, "")
+		"Faksi":
+			_hud.set_panel_texts("", "", _sim.reputation_text(_sim.player_person_id))
+		"Debug":
+			_update_debug_text()
+
+
+func _update_debug_text() -> void:
 	_hud.set_fps(Engine.get_frames_per_second())
-	var chronicle_lines: Array[String] = []
-	for entry in _sim.chronicle:
-		chronicle_lines.append("Hari %d    %s" % [entry["day"], entry["text"]])
-	chronicle_lines.reverse()
-	var gelar_text := "Belum ada gelar. Warga mengingat perbuatanmu, gelar datang dari reputasi faksi."
-	if not my_titles.is_empty():
-		gelar_text = "\n".join(my_titles.map(
-			func(t: String) -> String: return "★  " + t))
-	_hud.set_panel_texts("\n\n".join(chronicle_lines)
-		if not chronicle_lines.is_empty()
-		else "Belum ada catatan. Perbuatanmu di pulau akan tertulis di sini.",
-		gelar_text,
-		_sim.reputation_text(me.person_id))
 	_hud.set_debug_text("Pangan ladang A %s B %s  Ketegangan %s\nBara A %.1f%s B %.1f%s\nPercaya A %.0f B %.0f  Daya ritual A %.0f B %.0f" % [
 		str(snappedf(float(_sim.field_by_village["A"]), 0.1)).replace(".", ","),
 		str(snappedf(float(_sim.field_by_village["B"]), 0.1)).replace(".", ","),
@@ -405,7 +487,7 @@ func _tick_sim(delta: float) -> void:
 ## Penyapa mengangkat telapak sekali saat kamera karakter
 ## mendekat di dunia baru. Sekali saja, tanpa menahan pemain.
 func _maybe_sapa() -> void:
-	if _sapa_done or not _fresh_world or _sim == null:
+	if _sapa_done or not _fresh_world or _sim == null or _modal_open():
 		return
 	if _camera_rig == null or _camera_rig.zoom_t < 0.55:
 		return
@@ -420,6 +502,7 @@ func _maybe_sapa() -> void:
 	var node = _npc_nodes.get(greeter.person_id, null)
 	if node != null and is_instance_valid(node):
 		node.play_gesture("sapa", 0.9)
+		_sapa_done = true
 
 
 ## Mangkuk jatah terbang dari penjaga ke penerima hanya saat
@@ -484,6 +567,7 @@ func _refresh_lock_context(me) -> void:
 		and locked.follows_id == me.person_id
 		else "bisa-diajak" if locked != null and locked.follows_id < 0
 		else "")
+	_preview_actor_id = me.person_id
 	_last_previews = SimPreview.all(_engine,
 		_lock_person_id, _lock_building_id, _facing())
 	_hud.set_action_previews(_last_previews)
@@ -496,76 +580,81 @@ func _facing() -> Vector2:
 	return Vector2(sin(yaw), cos(yaw))
 
 
-## Konteks terkunci ke ID. Orang lewat tidak mengambil alih;
-## kunci lepas hanya bila sasaran pergi jauh, mati, hancur,
-## atau pemain mengetuk badan lain.
-func _update_hud_context(me) -> void:
-	if _sheet_open != "":
-		return
-	if _lock_still_valid(me):
-		_hud.set_context_kind(_lock_kind, _lock_label)
-		return
+## Kunci dipakai bersama oleh cincin, nama dan resolver.
+func _lock_person(person) -> void:
+	_lock_kind = "warga"
+	_lock_person_id = person.person_id
+	_lock_building_id = -1
+	_lock_label = "%s · %s" % [person.display_name, person.job]
+
+
+func _lock_building(building) -> void:
+	_lock_person_id = -1
+	_lock_building_id = building.building_id
+	match building.kind:
+		"kuil", "bengkel", "sumur":
+			_lock_kind = building.kind
+		"rumah", "rumah-pemain":
+			_lock_kind = "rumah"
+		"ladang", "pasar":
+			_lock_kind = "kerja"
+		_:
+			_lock_kind = "struktur"
+	_lock_label = _engine.resolver.building_name(building)
+	if building.kind != "pohon":
+		_lock_label += " · Desa " + building.village
+
+
+func _lock_place(kind: String) -> void:
 	_lock_person_id = -1
 	_lock_building_id = -1
-	var near = _engine.nearest_person(me.pos, 4.2)
-	if near != null:
-		_lock_kind = "warga"
-		_lock_person_id = near.person_id
-		_lock_label = "%s · %s" % [near.display_name, near.job]
-		_hud.set_context_kind(_lock_kind, _lock_label)
+	_lock_kind = kind
+	_lock_label = "Makhluk Kuno" if kind == "makhluk" else "Lahan"
+
+
+## Auto-lock dekat badan dengan sedikit kelonggaran saat menjauh.
+## Setelah pemain mengetuk, ID bertahan selama sasaran masih ada
+## dan dekat. Lahan tidak menghalangi makhluk yang melintas.
+func _update_hud_context(me) -> void:
+	if _modal_open() or _hud.action_held() or _tap_pointer != -1:
 		return
-	var building = _sim.world.nearest(me.pos,
-		["kuil", "bengkel", "rumah", "rumah-pemain", "ladang", "pasar", "sumur"],
-		7.5)
-	var creature_dist = me.pos.distance_to(_engine.creature_pos())
-	var building_dist = me.pos.distance_to(building.pos) \
-		if building != null else 999.0
-	if _sim.creature_alive and creature_dist <= 9.0 \
-			and creature_dist <= building_dist:
-		_lock_kind = "makhluk"
-		_lock_label = "Makhluk Kuno"
-	elif building != null:
-		_lock_building_id = building.building_id
-		match building.kind:
-			"kuil":
-				_lock_kind = "kuil"
-				_lock_label = "Kuil Kepercayaan desa " + building.village
-			"bengkel":
-				_lock_kind = "bengkel"
-				_lock_label = "Bengkel Uap desa " + building.village
-			"rumah", "rumah-pemain":
-				_lock_kind = "rumah"
-				_lock_label = SimPreview.kind_name(building.kind) \
-					+ " desa " + building.village
-			_:
-				_lock_kind = "kerja"
-				_lock_label = SimPreview.kind_name(building.kind) \
-					+ " desa " + building.village
+	if _lock_still_valid(me):
+		# Pekerjaan dan kepemilikan bisa berubah tanpa mengganti ID.
+		if _lock_person_id > 0:
+			_lock_person(_sim.person_by_id(_lock_person_id))
+		elif _lock_building_id > 0:
+			_lock_building(_sim.building_by_id(_lock_building_id))
 	else:
-		_lock_kind = "lahan"
-		_lock_label = "Lahan Kosong"
+		var near = _engine.nearest_person(me.pos, SimResolve.PERSON_DIST)
+		if near != null:
+			_lock_person(near)
+		else:
+			var building = _sim.world.nearest(me.pos,
+				SimResolve.DESTROY_KINDS, SimResolve.WORK_EDGE)
+			var edge = me.pos.distance_to(building.pos) - building.radius \
+				if building != null else INF
+			var dist = me.pos.distance_to(_engine.creature_pos())
+			if _sim.creature_alive and dist <= SimResolve.CREATURE_DIST \
+					and dist <= edge:
+				_lock_place("makhluk")
+			elif building != null:
+				_lock_building(building)
+			else:
+				_lock_place("lahan")
 	_hud.set_context_kind(_lock_kind, _lock_label)
 
 
 func _lock_still_valid(me) -> bool:
 	if _lock_person_id > 0:
 		var p = _sim.person_by_id(_lock_person_id)
-		return p != null and p.alive \
+		return p != null and p.alive and p.person_id != me.person_id \
 			and me.pos.distance_to(p.pos) <= 6.5
 	if _lock_building_id > 0:
 		var b = _sim.building_by_id(_lock_building_id)
 		return b != null and b.condition > 0.0 \
 			and me.pos.distance_to(b.pos) - b.radius <= 9.5
-	if _lock_kind == "makhluk":
-		return _sim.creature_alive \
-			and me.pos.distance_to(_engine.creature_pos()) <= 13.0
-	if _lock_kind == "lahan":
-		# Lahan lepas begitu ada sasaran nyata cukup dekat.
-		return _engine.nearest_person(me.pos, 4.2) == null \
-			and _sim.world.nearest(me.pos,
-				["kuil", "bengkel", "rumah", "rumah-pemain",
-				"ladang", "pasar", "sumur"], 7.5) == null
-	return false
+	return _lock_kind == "makhluk" and _sim.creature_alive \
+		and me.pos.distance_to(_engine.creature_pos()) <= 18.0
 
 
 ## Penanda sasaran mengikuti badan view, bukan posisi sim yang
@@ -575,7 +664,9 @@ func _update_marker_and_ghost() -> void:
 	if _sim == null:
 		return
 	var me = _sim.player()
-	if _lock_person_id > 0:
+	if _sheet_open == "Bangun":
+		_fx.hide_marker()
+	elif _lock_person_id > 0:
 		var node = _npc_nodes.get(_lock_person_id, null)
 		if node != null and is_instance_valid(node):
 			var gp = (node as Node3D).global_position
@@ -595,19 +686,17 @@ func _update_marker_and_ghost() -> void:
 			Color(0.98, 0.62, 0.30), 0.0)
 	else:
 		_fx.hide_marker()
-	if _work != null and _work.active:
+	if _sheet_open != "Bangun" or _ghost_build_kind == "":
 		_fx.hide_ghost()
-	elif _sheet_open == "Dunia" and _lock_kind != "warga":
-		var resolved = _engine.resolver.resolve("tanah-naik",
+	elif _ghost_build_kind in ["tanah-naik", "tanah-turun"]:
+		var resolved = _engine.resolver.resolve(_ghost_build_kind,
 			-1, -1, _facing(), true)
 		_fx.set_ghost(resolved["spot"], 1.6, bool(resolved["ok"]))
-	elif _sheet_open == "Bangun" or _lock_kind == "lahan":
-		var kind = _ghost_build_kind if _sheet_open == "Bangun" else "pohon"
+	else:
+		var kind := _ghost_build_kind
 		var spot = _engine.sandbox.build_spot(me, _facing())
 		_fx.set_ghost(spot, _engine.sandbox.build_radius(kind),
 			_engine.sandbox.build_blocker(kind, spot) == "", kind)
-	else:
-		_fx.hide_ghost()
 
 
 ## Sapaan awal bebas urutan: bicara, bantu, makan, tidur boleh
@@ -628,7 +717,6 @@ func _update_onboarding(me) -> void:
 	var greeter = _sim.person_by_id(_sim.greeter_person_id)
 	var greeter_near = greeter != null and greeter.alive \
 		and me.pos.distance_to(greeter.pos) <= 5.2
-	var gname = greeter.display_name if greeter_near else "warga desa"
 	var done: Dictionary = _sim.onboarding_done
 	# Save lama tahap 1 sampai 3 tanpa milestone: tahap itu
 	# sendiri bukti milestone sebelumnya sudah lewat.
@@ -637,47 +725,23 @@ func _update_onboarding(me) -> void:
 			done[["bicara", "bantu", "makan"][i]] = true
 		_sim.onboarding_done = done
 	if not bool(done.get("bicara", false)):
-		if greeter_near:
-			_hud.set_guide("%s menyapamu di cincin teal. Kamu yang bertudung teal. Tap Bicara, atau Lainnya lalu Bantu Kerja. Upahnya tertulis di tombol." % gname)
+		if greeter_near and _lock_person_id == greeter.person_id:
+			_hud.set_guide("Kamu bertudung teal. %s menyapamu. Ketuk Bicara atau namanya." % greeter.display_name)
 		else:
-			_hud.set_guide("Dekati warga di cincin teal buat Bicara, atau bantu kerja di ladang dan pasar. Upahnya tertulis di tombol dulu.")
+			_hud.set_guide("Ketuk warga untuk Bicara. Cincin menandai sasaranmu.")
 		_hud.set_primary_override("")
 	elif not bool(done.get("bantu", false)):
-		var help_prev: Dictionary = _last_previews.get("bantu", {})
-		if not help_prev.is_empty() and not bool(help_prev.get("ok", true)):
-			_hud.set_guide("Bantu Kerja belum bisa: %s Coba tempat kerja lain, makan, atau tidur dulu." % String(help_prev.get("reason", "")))
-		else:
-			var wage = String(help_prev.get("wage_short", ""))
-			_hud.set_guide("Lainnya lalu Bantu Kerja, 45 mnt. %s. Jam 12.45 penjaga lumbung membagi mangkuk pertama di alun-alun." % (
-				(wage.substr(0, 1).to_upper() + wage.substr(1)) if wage != "" else "Upah tertulis di tombol"))
+		_hud.set_guide("Ketuk warga, ladang atau pasar. Cek upah lalu pilih Bantu Kerja.")
 		_hud.set_primary_override("")
 	elif not bool(done.get("makan", false)):
 		if me.food > 0:
-			_hud.set_guide("Upah di tasmu. Makan sendiri, atau Beri Pangan lewat Lainnya.")
+			_hud.set_guide("Ada pangan di tas. Ketuk Makan atau pilih nama warga untuk berbagi.")
 			_hud.set_primary_override("makan")
-		elif me.wood > 0:
-			_hud.set_guide("Baru dapat kayu. Bantu di ladang atau pasar buat upah pangan, tombolnya menulis hasil dulu.")
-			_hud.set_primary_override("")
 		else:
-			_hud.set_guide("Lumbung lagi tipis. Bantu di ladang atau pasar, upahnya tertulis di tombol Bantu Kerja.")
+			_hud.set_guide("Cari upah pangan di ladang atau pasar. Lalu buka Jeda → Diri untuk makan.")
 			_hud.set_primary_override("")
 	else:
-		var bed = _sim.world.nearest(me.pos,
-			["rumah", "kuil", "rumah-pemain"], 40.0)
-		var where = "rumah terdekat" if bed == null else \
-			"%s desa %s" % [SimPreview.kind_name(bed.kind), bed.village]
-		# Tahap tidur tidak merebut lock: kunci hanya diisi bila
-		# belum ada sasaran sah dan tempat tidur sudah dekat.
-		if bed != null and _sheet_open == "" \
-				and not _lock_still_valid(me) \
-				and me.pos.distance_to(bed.pos) - bed.radius <= 6.5:
-			_lock_kind = "rumah" if bed.kind != "kuil" else "kuil"
-			_lock_building_id = bed.building_id
-			_lock_person_id = -1
-			_lock_label = SimPreview.kind_name(bed.kind) \
-				+ " desa " + bed.village
-			_hud.set_context_kind(_lock_kind, _lock_label)
-		_hud.set_guide("Calon tempat tidurmu %s. Dekati lalu tap Tidur, atau buka Dunia lalu Tidur. Jam bangun dan bayarannya tertulis dulu." % where)
+		_hud.set_guide("Dekati rumah atau kuil. Buka Jeda → Diri untuk cek biaya dan jam bangun sebelum tidur.")
 		_hud.set_primary_override("")
 
 
@@ -695,6 +759,35 @@ func _sync_sun_to_sim() -> void:
 			_time_target = Daylight.blend(
 				TIME_PRESETS[keys[i][1]], TIME_PRESETS[keys[i + 1][1]], t)
 			return
+
+
+## Jalur HUD selalu membawa ID hasil pratinjau. Periksa lagi saat
+## lepas, terutama ketika pemain terus berjalan sambil menekan
+## primer atau badan berganti di antara dua frame.
+func _on_hud_action(action: String, person_id: int, building_id: int,
+		village: String) -> void:
+	_clear_tap()
+	_hud_acc = 1.0
+	var prev: Dictionary = _last_previews.get(action, {})
+	if _preview_actor_id != _sim.player_person_id or not bool(prev.get("ok", false)) \
+			or person_id != int(prev.person_id) or building_id != int(prev.building_id) \
+			or village != String(prev.village):
+		_hud.set_message("Sasaran berubah. Pilih lagi, belum ada biaya.", 1)
+		return
+	var me = _sim.player()
+	me.pos = Vector2(_player.global_position.x, _player.global_position.z)
+	var now = _engine.resolver.resolve(action, person_id, building_id,
+		_facing(), true, village)
+	if not now.ok:
+		_hud.set_message(now.reason, 2)
+		return
+	if now.person_id != person_id or now.building_id != building_id \
+			or now.village != village or now.label != prev.label \
+			or now.cost_resources != prev.cost_resources \
+			or now.cost_text != prev.cost or now.get("wage_kind", "") != prev.wage_kind:
+		_hud.set_message("Aksi, sasaran atau biaya berubah. Cek lagi, belum ada biaya.", 1)
+		return
+	_on_game_action(action, person_id, building_id, village)
 
 
 ## Aksi fisik berdurasi dan beranimasi badan: nebang, bangun,
@@ -717,14 +810,9 @@ func _on_game_action(action: String, person_id: int = -1,
 	var me = _sim.player()
 	me.pos = Vector2(_player.global_position.x,
 		_player.global_position.z)
-	var use_person = person_id
-	var use_building = building_id
-	if use_person < 0 and use_building < 0 and village == "":
-		use_person = _lock_person_id
-		use_building = _lock_building_id
 	var facing := _facing()
-	var resolved = _engine.resolver.resolve(action, use_person,
-		use_building, facing, true, village)
+	var resolved = _engine.resolver.resolve(action, person_id,
+		building_id, facing, true, village)
 	if not bool(resolved["ok"]):
 		_hud.set_message(String(resolved["reason"]), 2)
 		_fx.spawn_ring(resolved.get("at", me.pos),
@@ -732,6 +820,9 @@ func _on_game_action(action: String, person_id: int = -1,
 		_fx.spawn_float(resolved.get("at", me.pos), "✕",
 			Color(0.98, 0.55, 0.48))
 		return
+	if _hud.dewa_active():
+		_hud.set_dewa(false)
+		_camera_rig.set_preset("karakter")
 	var building = resolved.get("building", null)
 	var target_kind := ""
 	if building != null:
@@ -756,15 +847,13 @@ func _on_game_action(action: String, person_id: int = -1,
 		var person = resolved.get("person", null)
 		if person != null:
 			_engine.hold_person_for_help(person.person_id)
-	if action.begins_with("bangun-"):
-		_ghost_build_kind = action.trim_prefix("bangun-")
 	var fall_dir: Vector2 = (at - me.pos)
 	fall_dir = fall_dir.normalized() if fall_dir.length() > 0.05 \
 		else facing
 	_work.begin({"action": action, "actor_id": me.person_id,
-		"person_id": use_person,
+		"person_id": person_id,
 		"building_id": int(resolved["building_id"])
-			if building != null else use_building,
+			if building != null else building_id,
 		"village": village, "facing": facing, "at": at,
 		"target_kind": target_kind, "label": label,
 		"fall_dir": fall_dir,
@@ -845,14 +934,7 @@ func _commit_action(action: String, person_id: int = -1,
 		facing_override: Vector2 = Vector2.ZERO) -> void:
 	var me = _sim.player()
 	me.pos = Vector2(_player.global_position.x, _player.global_position.z)
-	# Sasaran eksplisit dari baris preview. Tanpa sasaran dari
-	# HUD, konteks terkunci saat ini yang dipakai.
-	var use_person = person_id
-	var use_building = building_id
-	if use_person < 0 and use_building < 0 and village == "":
-		use_person = _lock_person_id
-		use_building = _lock_building_id
-	var msg = _engine.do_action(action, use_person, use_building,
+	var msg = _engine.do_action(action, person_id, building_id,
 		facing_override if facing_override != Vector2.ZERO
 		else _facing(), village)
 	var result = _engine.last_result
@@ -928,104 +1010,103 @@ func _sync_dynamic_structures() -> void:
 
 func _on_debug_action(action: String) -> void:
 	_cancel_work("")
+	var note := ""
 	match action:
 		"loncat":
 			for i in 60:
 				_engine.tick()
-			_hud.set_message("Debug: waktu loncat 1 jam.")
+			note = "Waktu maju satu jam."
 		"tension":
-			_hud.set_message(_engine.debug_force_tension())
+			note = _engine.debug_force_tension()
 		"kill":
-			_hud.set_message(_engine.debug_kill_player())
+			note = _engine.debug_kill_player()
 		"revive":
-			_hud.set_message(_engine.debug_revive_player())
-		"save":
-			var err := SaveManager.save(_sim)
-			_hud.set_message("Debug: save %s." % ("berhasil" if err == OK else "gagal"))
-	SaveManager.save(_sim)
+			note = _engine.debug_revive_player()
+	var err := SaveManager.save(_sim)
+	if action == "save":
+		note = "Tersimpan." if err == OK else "Gagal menyimpan."
+	_hud.set_debug_note(note.trim_prefix("Debug: "))
+	_update_status(_sim.player())
+	_update_debug_text()
 
 
-## Tap badan memilih warga di kerumunan. Seret tetap orbit
-## kamera, tap yang bergerak jauh tidak memilih siapa pun.
+func _clear_tap() -> void:
+	_tap_pointer = -1
+	_tap_target = {}
+
+
+func _can_tap(pos: Vector2) -> bool:
+	if _modal_open() or _hud.action_held() or _hud.joystick_active():
+		return false
+	for rect in _hud.excluded_rects():
+		if (rect as Rect2).has_point(pos):
+			return false
+	return true
+
+
+## Satu jari dari awal sampai akhir. Seret yang kembali ke titik
+## semula dan cubit dua jari tetap dihitung sebagai gestur kamera.
 func _unhandled_input(event: InputEvent) -> void:
-	var pos := Vector2.ZERO
-	var pressed := false
-	var released := false
-	if event is InputEventScreenTouch:
-		pos = event.position
-		pressed = event.pressed
-		released = not event.pressed
-	elif event is InputEventMouseButton \
-			and event.button_index == MOUSE_BUTTON_LEFT:
-		pos = event.position
-		pressed = event.pressed
-		released = not event.pressed
-	else:
+	var id := MOUSE_POINTER
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		id = event.index
+	if event is InputEventScreenDrag or event is InputEventMouseMotion:
+		if id == _tap_pointer and event.position.distance_to(_tap_pos) >= 28.0:
+			_clear_tap()
 		return
-	if pressed:
+	if not (event is InputEventScreenTouch or (event is InputEventMouseButton
+			and event.button_index == MOUSE_BUTTON_LEFT)):
+		return
+	var pos: Vector2 = event.position
+	if event.canceled or not _can_tap(pos):
+		_clear_tap()
+	elif event.pressed:
+		if _tap_pointer != -1 or _camera_rig._touches.size() > 1:
+			_clear_tap()
+			return
+		_tap_target = WorldPick.at(self, pos)
+		_tap_pointer = id
 		_tap_pos = pos
 		_tap_time = Time.get_ticks_msec()
-	elif released and Time.get_ticks_msec() - _tap_time < 300 \
-			and pos.distance_to(_tap_pos) < 28.0:
-		_tap_select(pos)
+	elif id == _tap_pointer:
+		var target := _tap_target
+		_clear_tap()
+		if not target.is_empty() and Time.get_ticks_msec() - _tap_time < 300 \
+				and pos.distance_to(_tap_pos) < 28.0:
+			_tap_select(pos, target)
 
 
-## Tap badan memilih warga terlihat di kerumunan. Badan yang
-## tertutup bangunan atau di bawah HUD tidak dipilih, seret
-## tetap orbit kamera.
-func _tap_select(screen_pos: Vector2) -> void:
-	if _sim == null or _camera_rig == null or _sheet_open != "":
+## Saat lepas, cocokkan ulang ID semula, jangan mencari ulang
+## figur yang kebetulan melintas di bawah jari.
+func _tap_select(pos: Vector2, target: Dictionary = {}) -> void:
+	if not _can_tap(pos):
 		return
-	for rect in _hud.excluded_rects():
-		if (rect as Rect2).has_point(screen_pos):
+	if target.is_empty():
+		target = WorldPick.at(self, pos)
+	if target.has("person_id"):
+		var person = _sim.person_by_id(target.person_id)
+		if person == null or not person.alive or person.person_id == _sim.player_person_id:
 			return
-	var cam = _camera_rig._camera as Camera3D
-	if cam == null:
+		_lock_person(person)
+	elif target.has("building_id"):
+		var building = _sim.building_by_id(target.building_id)
+		if building == null or building.condition <= 0.0:
+			return
+		_lock_building(building)
+	elif target.has("creature") and _sim.creature_alive:
+		_lock_place("makhluk")
+	else:
 		return
-	var me = _sim.player()
-	var best = null
-	var best_d = 80.0
-	var space = get_world_3d().direct_space_state
-	for person in _sim.persons:
-		if person.person_id == me.person_id or not person.alive:
-			continue
-		if me.pos.distance_to(person.pos) > 8.0:
-			continue
-		var node = _npc_nodes.get(person.person_id, null)
-		var body_pos = (node as Node3D).global_position \
-			if node != null and is_instance_valid(node) else Vector3(
-				person.pos.x,
-				_world_data.height_at(person.pos.x, person.pos.y),
-				person.pos.y)
-		var world_pos = body_pos + Vector3(0, 1.1, 0)
-		if cam.is_position_behind(world_pos):
-			continue
-		var d = cam.unproject_position(world_pos).distance_to(screen_pos)
-		if d >= best_d:
-			continue
-		# Tertutup bangunan: ray kamera ke badan menabrak collider
-		# dunia jauh sebelum badan, warga itu tidak dipilih.
-		var query := PhysicsRayQueryParameters3D.create(
-			cam.global_position, world_pos, 2)
-		query.collide_with_areas = false
-		var hit := space.intersect_ray(query)
-		if not hit.is_empty():
-			var hit_dist = cam.global_position.distance_to(
-				hit["position"])
-			var body_dist = cam.global_position.distance_to(world_pos)
-			if hit_dist < body_dist - 0.85:
-				continue
-		best_d = d
-		best = person
-	if best != null:
-		_lock_kind = "warga"
-		_lock_person_id = best.person_id
-		_lock_building_id = -1
-		_lock_label = "%s · %s" % [best.display_name, best.job]
-		_hud.set_context_kind(_lock_kind, _lock_label)
-		_refresh_lock_context(me)
+	_hud.set_context_kind(_lock_kind, _lock_label)
+	_hud.open_target()
 
 
 func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT,
+			NOTIFICATION_APPLICATION_PAUSED]:
+		_clear_tap()
+		_stick_target = {}
+		if _camera_rig != null:
+			_camera_rig.cancel_gesture()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and _sim != null:
 		SaveManager.save(_sim)

@@ -1,12 +1,12 @@
 extends RefCounted
-## Sel grid ikon sheet aksi: ikon digambar dari bentuk dasar,
-## tanpa font emoji, jadi tidak ada kotak tofu di HP. Satu sel
-## satu kata kerja, target sentuh besar, muat satu layar.
+## Kartu aksi dengan lencana digambar dari bentuk dasar, tanpa emoji.
+## Isi diperbarui pada kartu yang sama, termasuk saat syarat berubah.
+
+const HudPress = preload("res://scripts/hud_press.gd")
 
 const CREAM := Color(0.953, 0.898, 0.765)
 const GOLD_DIM := Color(0.804, 0.733, 0.573)
 const TEAL_LIGHT := Color(0.561, 0.910, 0.847)
-const CARD_BORDER := Color(0.788, 0.639, 0.361, 0.55)
 const DANGER := Color(1.0, 0.702, 0.639)
 
 const ICONS := {
@@ -68,7 +68,7 @@ class IconBadge:
 		var c := Vector2(size.x * 0.5, size.y * 0.5)
 		var r := minf(size.y * 0.46, 22.0)
 		draw_circle(c, r, Color(0.10, 0.16, 0.15, 0.92))
-		draw_arc(c, r, 0, TAU, 40, accent, 2.5)
+		draw_arc(c, r, 0, TAU, 48, accent, 2.0, true)
 		var s := r / 26.0
 		var a := accent
 		var cream := Color(0.953, 0.898, 0.765)
@@ -276,9 +276,9 @@ static func accent_for(action: String, danger: bool, ok: bool) -> Color:
 	if not ok:
 		return Color(0.62, 0.58, 0.50)
 	if danger:
-		return Color(0.98, 0.55, 0.45)
-	if action.begins_with("bangun-"):
-		return Color(0.95, 0.78, 0.38)
+		return Color(1.0, 0.67, 0.55)
+	if action.begins_with("bangun-") or action.begins_with("tanah-"):
+		return Color(1.0, 0.71, 0.38)
 	if action in ["kuasa", "ritual", "ramal", "sembah", "sembuh"]:
 		return TEAL_LIGHT
 	return Color(0.65, 0.85, 0.62)
@@ -286,7 +286,7 @@ static func accent_for(action: String, danger: bool, ok: bool) -> Color:
 
 static func short_label(action: String, preview_label: String,
 		fallback: String) -> String:
-	if action == "hancurkan" and preview_label != "":
+	if action in ["hancurkan", "uap", "sembuh"] and preview_label != "":
 		return preview_label
 	if action == "pompa" and preview_label != "":
 		return "Matikan Pompa" if preview_label.begins_with("Matikan") \
@@ -298,75 +298,127 @@ static func short_label(action: String, preview_label: String,
 	return fallback
 
 
-## Satu sel grid. Sel tidak ok tetap bisa ditap supaya alasan
-## terbaca lewat toast, tapi tidak mengirim aksi.
-static func make_cell(action: String, title: String, desc: String,
-		cost_text: String, danger: bool, ok: bool) -> Button:
-	var b := Button.new()
-	b.custom_minimum_size = Vector2(124, 132)
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	b.modulate = Color(1, 1, 1, 1) if ok \
-		else Color(0.74, 0.72, 0.68, 0.88)
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(1, 1, 1, 0.055) if ok \
-		else Color(0, 0, 0, 0.30)
-	normal.border_color = CARD_BORDER if ok \
-		else Color(0.55, 0.48, 0.38, 0.45)
-	normal.set_border_width_all(1)
-	normal.set_corner_radius_all(20)
-	normal.content_margin_left = 8
-	normal.content_margin_right = 8
-	normal.content_margin_top = 8
-	normal.content_margin_bottom = 8
-	var pressed := normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(0.341, 0.851, 0.773, 0.18)
-	pressed.border_color = TEAL_LIGHT
-	b.add_theme_stylebox_override("normal", normal)
-	b.add_theme_stylebox_override("hover", pressed)
-	b.add_theme_stylebox_override("pressed", pressed)
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	box.offset_left = 8
-	box.offset_right = -8
-	box.offset_top = 8
-	box.offset_bottom = -8
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 3)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(box)
-	box.add_child(IconBadge.new(String(ICONS.get(action, "talk")),
-		accent_for(action, danger, ok)))
-	var title_lab := Label.new()
-	title_lab.text = title
-	title_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title_lab.add_theme_font_size_override("font_size", 19)
-	title_lab.add_theme_color_override("font_color",
-		(DANGER if danger else CREAM) if ok
-		else Color(0.82, 0.76, 0.66))
-	title_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(title_lab)
-	var desc_lab := Label.new()
-	desc_lab.text = desc
-	desc_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	desc_lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc_lab.clip_text = true
-	desc_lab.max_lines_visible = 2
-	desc_lab.custom_minimum_size = Vector2(0, 40)
-	desc_lab.add_theme_font_size_override("font_size", 13)
-	desc_lab.add_theme_color_override("font_color",
-		GOLD_DIM if ok else Color(0.88, 0.80, 0.66))
-	desc_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(desc_lab)
-	var cost := Label.new()
-	cost.text = cost_text
-	cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	cost.add_theme_font_size_override("font_size", 17)
-	cost.add_theme_color_override("font_color",
-		TEAL_LIGHT if ok else Color(0.78, 0.72, 0.62))
-	cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(cost)
-	return b
+## Bentuk dan ukuran tetap supaya biaya atau alasan yang berubah tidak
+## memindahkan target sentuh. Hanya judul dan isi menyesuaikan huruf.
+class ActionCell:
+	extends Button
+	var badge: IconBadge
+	var heading: Label
+	var detail: Label
+	var price: Label
+	var mark: Label
+	var _hold_text := ("Tahan %.1f dtk" % (HudPress.HOLD_MS / 1000.0)).replace(".", ",")
+
+	func show_release(ready: bool) -> void:
+		mark.text = "Lepas" if ready else _hold_text
+
+	func _init(action: String, danger: bool) -> void:
+		set_meta("action", action)
+		custom_minimum_size = Vector2(220, 144)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		focus_mode = Control.FOCUS_NONE
+		add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		var normal := StyleBoxFlat.new()
+		var workshop := action.begins_with("bangun-") or action.begins_with("tanah-")
+		normal.bg_color = Color("#66372c") if danger else (
+			Color("#674025") if workshop else Color("#214c46"))
+		normal.border_color = Color("#d38264") if danger else (
+			Color("#d9914e") if workshop else Color("#6aa597"))
+		normal.set_border_width_all(1)
+		normal.border_width_bottom = 4
+		normal.set_corner_radius_all(12)
+		var hover := normal.duplicate() as StyleBoxFlat
+		hover.bg_color = normal.bg_color.lightened(0.07)
+		var pressed := normal.duplicate() as StyleBoxFlat
+		pressed.bg_color = normal.bg_color.lightened(0.13)
+		pressed.border_color = CREAM
+		var unavailable := normal.duplicate() as StyleBoxFlat
+		unavailable.bg_color = Color("#342d27")
+		unavailable.border_color = Color("#655448")
+		add_theme_stylebox_override("normal", normal)
+		add_theme_stylebox_override("hover", hover)
+		add_theme_stylebox_override("pressed", pressed)
+		add_theme_stylebox_override("disabled", unavailable)
+
+		var box := VBoxContainer.new()
+		box.set_anchors_preset(Control.PRESET_FULL_RECT)
+		box.offset_left = 14
+		box.offset_right = -14
+		box.offset_top = 8
+		box.offset_bottom = -12
+		box.add_theme_constant_override("separation", 2)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(box)
+
+		heading = _line(box, 22)
+		heading.custom_minimum_size.y = 36
+		var indent := StyleBoxEmpty.new()
+		indent.content_margin_left = 44
+		heading.add_theme_stylebox_override("normal", indent)
+		badge = IconBadge.new(String(ICONS[action]), TEAL_LIGHT)
+		badge.custom_minimum_size = Vector2(36, 36)
+		badge.size = Vector2(36, 36)
+		badge.position = Vector2(12, 8)
+		add_child(badge)
+
+		detail = _line(box, 18)
+		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var footer := HBoxContainer.new()
+		footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(footer)
+		price = _line(footer, 18)
+		price.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mark = _line(footer, 18)
+		mark.clip_text = false
+		mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		resized.connect(_fit_text)
+
+	func _line(parent: Container, font_size: int) -> Label:
+		var lab := Label.new()
+		lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lab.add_theme_font_size_override("font_size", font_size)
+		lab.add_theme_constant_override("line_spacing", 0)
+		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lab.clip_text = true
+		parent.add_child(lab)
+		return lab
+
+	func _fit_text() -> void:
+		if not is_node_ready() or size.x < 200:
+			return
+		var font := heading.get_theme_font("font")
+		var heading_size := 22
+		while heading_size > 14 and font.get_string_size(heading.text,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, heading_size).x > size.x - 74:
+			heading_size -= 1
+		heading.add_theme_font_size_override("font_size", heading_size)
+		var detail_size := 18
+		# Teks, lis, judul dan harga berbagi ruang vertikal yang tetap.
+		var available := size.y - 60 - price.get_combined_minimum_size().y
+		while detail_size > 13 and font.get_multiline_string_size(detail.text,
+				HORIZONTAL_ALIGNMENT_LEFT, size.x - 30, detail_size).y > available:
+			detail_size -= 1
+		detail.add_theme_font_size_override("font_size", detail_size)
+
+	func display(title: String, desc: String, cost: String, ok: bool,
+			accent: Color, danger: bool) -> void:
+		disabled = not ok
+		heading.text = title
+		heading.add_theme_color_override("font_color",
+			CREAM if ok else Color("#cbbda4"))
+		detail.text = desc
+		detail.add_theme_color_override("font_color",
+			Color("#ffefd1") if ok else Color("#edd4b0"))
+		price.text = cost
+		price.add_theme_color_override("font_color", accent if ok else GOLD_DIM)
+		mark.text = (_hold_text if danger else "") if ok else "Belum"
+		mark.add_theme_color_override("font_color", DANGER if ok else GOLD_DIM)
+		badge.accent = accent
+		badge.modulate = Color.WHITE if ok else Color(0.68, 0.68, 0.68)
+		badge.queue_redraw()
+		_fit_text()
+
+
+static func make_cell(action: String, danger: bool) -> ActionCell:
+	return ActionCell.new(action, danger)

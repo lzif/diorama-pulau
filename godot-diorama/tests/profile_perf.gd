@@ -10,6 +10,7 @@ var _sum := {}
 var _max_frame_ms := 0.0
 var _scene: Node
 
+const Ui = preload("res://tests/ui_tools.gd")
 const WARMUP := 20
 const SAMPLES := 60
 const MONITORS := {
@@ -33,6 +34,8 @@ func _initialize() -> void:
 
 
 func _process(delta: float) -> bool:
+	if _samples >= SAMPLES:
+		return false
 	_frames += 1
 	if _frames == 2:
 		# Kamera karakter menghadap desa, skenario sama tiap run.
@@ -54,5 +57,10 @@ func _process(delta: float) -> bool:
 		for key in MONITORS:
 			print("PROFILE %s=%.2f" % [key, _sum[key] / _samples])
 		print("PROFILE max_frame_ms=%.2f" % _max_frame_ms)
-		return true
+		_finish.call_deferred()
 	return false
+
+
+func _finish() -> void:
+	await Ui.release_scene(_scene)
+	quit()

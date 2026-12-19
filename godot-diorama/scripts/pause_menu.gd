@@ -1,0 +1,178 @@
+extends RefCounted
+## Semua angka lengkap, catatan dan alat uji hanya tampil saat jeda.
+const HudChrome = preload("res://scripts/hud_chrome.gd")
+const PAPER := Color("f4dfae")
+const INK := Color("432d20")
+var panel: PanelContainer
+var title: Label
+var tabs: Dictionary = {}
+var clock: Label
+var debug_panel: VBoxContainer
+var debug_text: Label
+var debug_note: Label
+var scroll: ScrollContainer
+var body: Label
+var _hud
+var _home: VBoxContainer
+var _stats: Label
+var _paper: PanelContainer
+var _back: Button
+
+
+func build(hud) -> void:
+	_hud = hud
+	panel = PanelContainer.new()
+	panel.name = "Jeda"
+	panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	panel.add_theme_stylebox_override("panel", hud._card_style())
+	panel.hide()
+	hud.add_child(panel)
+	var margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 20)
+	panel.add_child(margin)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 16)
+	margin.add_child(box)
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 10)
+	box.add_child(heading)
+	var pennant := HudChrome.Carving.new("panji")
+	pennant.custom_minimum_size = Vector2(44, 60)
+	heading.add_child(pennant)
+	title = hud._label("Jeda", 32)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(title)
+	_back = hud.wood_button("Kembali", 124)
+	tabs["Jeda"] = _back
+	_back.pressed.connect(func() -> void: hud._open_panel("Jeda"))
+	heading.add_child(_back)
+	var resume: Button = hud.wood_button("Lanjut", 120, 64, "teal")
+	resume.pressed.connect(hud._close_panel)
+	heading.add_child(resume)
+	_build_home(box)
+	_build_notebook(box)
+	_build_debug(box)
+	_paper.hide()
+	debug_panel.hide()
+	_back.hide()
+
+
+func _build_home(box: VBoxContainer) -> void:
+	_home = VBoxContainer.new()
+	_home.add_theme_constant_override("separation", 12)
+	box.add_child(_home)
+	clock = _hud._label("", 22, Color("ffcf80"))
+	_home.add_child(clock)
+	_stats = _hud._label("", 20)
+	_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_home.add_child(_stats)
+	for keys in [["Diri", "Bangun", "Kuasa"], ["Dewa", "Karakter"],
+			["Kronik", "Gelar", "Faksi"], ["Suara", "Ukuran", "Debug"]]:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		_home.add_child(row)
+		for key in keys:
+			var accent := "orange" if key == "Bangun" else "teal" if key == "Kuasa" else ""
+			var b: Button = _hud.wood_button("Kamera " + key if key in ["Dewa", "Karakter"] else key,
+				0, 64, accent)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.pressed.connect(_hud._choose_menu.bind(key))
+			tabs[key] = b
+			row.add_child(b)
+
+
+func set_player(name_text: String, title_text: String, hunger: float,
+		fatigue: float, health: float, wood: int, food: int,
+		coal: float, trust: float, village: String, stock: float) -> void:
+	_stats.text = "%s\nLapar %.0f    Lelah %.0f    Badan %.0f\nTas    %d kayu · %d pangan\nDesa %s    %.0f pangan · %.0f bara · %.0f percaya" % [
+		name_text + (" · " + title_text.get_slice(", ", 0) if title_text != "" else ""),
+		hunger, fatigue, health, wood, food, village, stock, coal, trust]
+
+
+func update_camera(dewa: bool) -> void:
+	for key in ["Dewa", "Karakter"]:
+		var active: bool = dewa == (key == "Dewa")
+		tabs[key].text = "Kamera " + key + (" · aktif" if active else "")
+
+
+func _build_notebook(box: VBoxContainer) -> void:
+	_paper = PanelContainer.new()
+	_paper.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var style := StyleBoxFlat.new()
+	style.bg_color = PAPER
+	style.border_color = Color("b88955")
+	style.border_width_left = 8
+	style.border_width_bottom = 5
+	style.set_corner_radius_all(8)
+	style.content_margin_top = 16
+	style.content_margin_bottom = 16
+	style.content_margin_left = 24
+	style.content_margin_right = 12
+	_paper.add_theme_stylebox_override("panel", style)
+	box.add_child(_paper)
+	scroll = ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_paper.add_child(scroll)
+	body = _hud._label("", 23, INK)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(body)
+
+
+func _build_debug(box: VBoxContainer) -> void:
+	debug_panel = VBoxContainer.new()
+	debug_panel.add_theme_constant_override("separation", 12)
+	box.add_child(debug_panel)
+	debug_text = _hud._label("", 19)
+	debug_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	debug_panel.add_child(debug_text)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	debug_panel.add_child(grid)
+	for pair in [["Pagi (debug)", "pagi"], ["Senja (debug)", "senja"],
+			["Malam (debug)", "malam"], ["Loncat 1 jam", "loncat"],
+			["Paksa ketegangan", "tension"], ["Tahan · Bunuh pemain", "kill"],
+			["Bangunkan", "revive"], ["Simpan sekarang", "save"]]:
+		var key := String(pair[1])
+		var b: Button = _hud.wood_button(pair[0], 0, 64, "danger" if key == "kill" else "")
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(b)
+		_hud.bind_action(b, _debug.bind(key), key == "kill")
+	debug_note = _hud._label("", 18, Color("ffcf80"))
+	debug_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	debug_panel.add_child(debug_note)
+
+
+func _debug(key: String) -> void:
+	if key in ["pagi", "senja", "malam"]:
+		_hud.time_preset.emit(key)
+		debug_note.text = clock.text
+	else:
+		_hud.debug_action.emit(key)
+	_hud.panel_requested.emit("Debug")
+
+
+func show_tab(tab: String) -> void:
+	title.text = "Kronik Pulau" if tab == "Kronik" else tab
+	_back.visible = tab != "Jeda"
+	_home.visible = tab == "Jeda"
+	_paper.visible = tab in ["Kronik", "Gelar", "Faksi"]
+	debug_panel.visible = tab == "Debug"
+	debug_note.text = ""
+	scroll.scroll_vertical = 0
+	panel.show()
+
+
+func resize(vp: Vector2, safe: Vector4) -> void:
+	panel.offset_left = -minf(680, vp.x * 0.53) - safe.z
+	panel.offset_right = -18 - safe.z
+	var compact := vp.y - safe.y - safe.w < 640
+	_home.add_theme_constant_override("separation", 4 if compact else 12)
+	_stats.add_theme_font_size_override("font_size", 18 if compact else 20)
+	debug_text.add_theme_font_size_override("font_size", 17 if compact else 19)
+	panel.offset_top = safe.y + (6 if compact else 16)
+	panel.offset_bottom = -safe.w - (8 if compact else 18)

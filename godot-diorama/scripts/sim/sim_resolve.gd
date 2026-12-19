@@ -49,6 +49,13 @@ static func kind_name(kind: String) -> String:
 	return String(KIND_NAMES.get(kind, kind.capitalize()))
 
 
+## Rumah buatan pemain tetap milik badan lama setelah berganti penerus.
+func building_name(b) -> String:
+	if b.kind == "rumah-pemain" and b.owner_person_id != state.player_person_id:
+		return "Rumah"
+	return kind_name(b.kind)
+
+
 static func fmt_minutes(minutes: int) -> String:
 	if minutes >= 120 and minutes % 60 == 0:
 		return "%d jam" % (minutes / 60)
@@ -148,7 +155,7 @@ func _resolve_building(r: Dictionary, me, building_id: int,
 			if explicit:
 				_set_building(r, b)
 				_fail(r, "Batal: sasaran terkunci %s, aksi ini hanya di %s. Tidak ada biaya." % [
-					kind_name(b.kind), only_text])
+					building_name(b), only_text])
 				return false
 			b = _nearest_building(me, kinds, edge_limit)
 			if b == null:
@@ -158,7 +165,7 @@ func _resolve_building(r: Dictionary, me, building_id: int,
 			return true
 		_set_building(r, b)
 		if me.pos.distance_to(b.pos) - b.radius > edge_limit:
-			_fail(r, "Batal: %s terlalu jauh sekarang. Dekati lagi, tidak ada biaya." % kind_name(b.kind))
+			_fail(r, "Batal: %s terlalu jauh sekarang. Dekati lagi, tidak ada biaya." % building_name(b))
 			return false
 		return true
 	var near = _nearest_building(me, kinds, edge_limit)
@@ -470,11 +477,11 @@ func _resolve_help(r: Dictionary, me, person_id: int,
 		if b.kind in WORK_KINDS:
 			if me.pos.distance_to(b.pos) - b.radius > WORK_EDGE:
 				_set_building(r, b)
-				return _fail(r, "Batal: %s terlalu jauh sekarang. Dekati lagi, tidak ada biaya." % kind_name(b.kind))
+				return _fail(r, "Batal: %s terlalu jauh sekarang. Dekati lagi, tidak ada biaya." % building_name(b))
 			building = b
 		elif explicit:
 			_set_building(r, b)
-			return _fail(r, "Batal: sasaran terkunci %s, bantu hanya di ladang, bengkel, kuil, pasar, sumur, atau warga. Tidak ada biaya." % kind_name(b.kind))
+			return _fail(r, "Batal: sasaran terkunci %s, bantu hanya di ladang, bengkel, kuil, pasar, sumur, atau warga. Tidak ada biaya." % building_name(b))
 	if building == null:
 		building = _nearest_building(me, WORK_KINDS, WORK_EDGE)
 	if person == null and building == null:
@@ -489,10 +496,10 @@ func _resolve_help(r: Dictionary, me, person_id: int,
 		if person != null:
 			r["at"] = building.pos
 			r["label"] = "Bantu di %s desa %s" % [
-				kind_name(building.kind), building.village]
+				building_name(building), building.village]
 		else:
 			r["label"] = "Bantu di %s desa %s" % [
-				kind_name(building.kind), building.village]
+				building_name(building), building.village]
 	else:
 		r["label"] = "Bantu " + person.display_name
 	var plan = e.actions.help_plan(me, person, building)
@@ -564,7 +571,7 @@ func _resolve_sleep(r: Dictionary, me, building_id: int,
 	var wake = int(plan["wake"])
 	r["desc"] = "%s di %s desa %s, bangun %02d:%02d, lelah -%d, badan +%d" % [
 		"Tidur siang" if plan["nap"] else "Tidur malam",
-		kind_name(bed.kind), bed.village, wake / 60, wake % 60,
+		building_name(bed), bed.village, wake / 60, wake % 60,
 		35 if plan["nap"] else 75, 6 if plan["nap"] else 18]
 	if String(plan["pay"]) != "":
 		r["desc"] += ". " + String(plan["pay"]).capitalize()
@@ -645,7 +652,7 @@ func _resolve_destroy(r: Dictionary, me, building_id: int,
 		_set_building(r, target)
 	var target = r["building"]
 	var own = target.owner_person_id == me.person_id
-	r["label"] = "Hancurkan " + kind_name(target.kind)
+	r["label"] = "Hancurkan " + building_name(target)
 	# Sumur dan ladang sama-sama memutus irigasi permanen,
 	# diperingatkan di depan sebelum kayu dan lelah disebut.
 	# Pompa yang sudah padam tetap disebut tidak bisa hidup lagi.
@@ -659,7 +666,7 @@ func _resolve_destroy(r: Dictionary, me, building_id: int,
 	if target.kind in ["sumur", "ladang"]:
 		r["desc_short"] = "Irigasi %s putus permanen\n+1 kayu · lelah +6" % target.village
 	r["desc"] = "%s desa %s%s.%s Dapat 1 kayu, lelah +6%s" % [
-		kind_name(target.kind), target.village,
+		building_name(target), target.village,
 		" milikmu" if own else " bukan milikmu",
 		irrigation_warning,
 		"" if own else ", warga melihat dan mengingat"]

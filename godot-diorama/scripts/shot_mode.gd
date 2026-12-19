@@ -1,11 +1,10 @@
 extends RefCounted
 ## Mode verifikasi render: --shot=dewa|karakter --out=/path.png
 ## --time=pagi|senja|malam
-## --ctx=marker|sumur|kuil|panel|grid|grid-lainnya|nebang.
+## --ctx=marker|sumur|kuil|panel|grid|grid-lainnya|nebang|jeda|kuasa.
 ## Dipakai screenshot bukti, bukan gameplay.
 
 const Geo = preload("res://scripts/geo.gd")
-const SimPreview = preload("res://scripts/sim/sim_preview.gd")
 
 
 static func setup(m) -> Array:
@@ -32,6 +31,7 @@ static func setup(m) -> Array:
 		return [shot_mode, shot_out, shot_ctx]
 	m._sim.onboarding_stage = 99
 	m._hud.set_guide("")
+	m._hud.set_dewa(shot_mode == "dewa")
 	if shot_mode == "karakter":
 		m._player.position = Vector3(Geo.VILLAGE_A.x + 1.5,
 			m._world_data.height_at(Geo.VILLAGE_A.x + 1.5, Geo.VILLAGE_A.y + 6.5) + 0.4,
@@ -81,7 +81,7 @@ static func setup(m) -> Array:
 			me.pos = well.pos + Vector2(-2.7, 3.2)
 			m._player.global_position = Vector3(me.pos.x,
 				m._world_data.height_at(me.pos.x, me.pos.y) + 0.4, me.pos.y)
-			m._lock_kind = "kerja"
+			m._lock_kind = "sumur"
 			m._lock_person_id = -1
 			m._lock_building_id = well.building_id
 			m._lock_label = "Sumur Pompa desa A"
@@ -99,19 +99,16 @@ static func setup(m) -> Array:
 			m._lock_building_id = temple.building_id
 			m._lock_label = "Kuil Kepercayaan desa A"
 			m._hud.set_context_kind(m._lock_kind, m._lock_label)
-			m._hud._toggle_sheet("Lainnya")
+			m._hud.open_target()
 			m._camera_rig.yaw = 0.0
 			m._camera_rig.zoom_t = 1.0
 			m._camera_rig.set_preset("karakter")
-		"panel":
-			m._hud.set_context_kind("lahan", "Lahan Kosong")
-			m._hud._open_panel("Kronik")
-		"grid":
-			m._hud.set_context_kind("lahan", "Lahan Kosong")
-			m._last_previews = SimPreview.all(m._engine, -1, -1,
-				Vector2(0, 1))
-			m._hud.set_action_previews(m._last_previews)
-			m._hud._toggle_sheet("Bangun")
+		"panel", "jeda", "grid", "kuasa":
+			m._hud.set_context_kind("lahan", "Lahan")
+			if ctx in ["grid", "kuasa"]:
+				m._hud._toggle_sheet("Bangun" if ctx == "grid" else "Kuasa")
+			else:
+				m._hud._open_panel("Kronik" if ctx == "panel" else "Jeda")
 		"grid-lainnya":
 			var person = m._sim.persons[1]
 			me.pos = person.pos + Vector2(-2.0, 1.4)
@@ -123,11 +120,8 @@ static func setup(m) -> Array:
 			m._lock_building_id = -1
 			m._lock_label = "%s · %s" % [person.display_name, person.job]
 			m._hud.set_context_kind(m._lock_kind, m._lock_label)
-			m._last_previews = SimPreview.all(m._engine,
-				person.person_id, -1, Vector2(0, 1))
-			m._hud.set_action_previews(m._last_previews)
-			m._hud._toggle_sheet("Lainnya")
-			m._camera_rig.yaw = -0.25
+			m._hud.open_target()
+			m._camera_rig.yaw = 2.55
 			m._camera_rig.zoom_t = 1.0
 			m._camera_rig.set_preset("karakter")
 		"nebang":
@@ -146,11 +140,11 @@ static func setup(m) -> Array:
 					m._world_data.height_at(me.pos.x, me.pos.y) + 0.4,
 					me.pos.y)
 				m._player._facing = atan2(away.x, away.y)
-				m._lock_kind = "lahan"
+				m._lock_kind = "struktur"
 				m._lock_person_id = -1
 				m._lock_building_id = tree.building_id
 				m._lock_label = "Pohon"
-				m._hud.set_context_kind("lahan", "Lahan Kosong")
+				m._hud.set_context_kind(m._lock_kind, m._lock_label)
 				m._camera_rig.yaw = atan2(-away.x, -away.y) + 0.55
 				m._camera_rig.zoom_t = 1.0
 				m._camera_rig.set_preset("karakter")
@@ -245,7 +239,7 @@ static func setup(m) -> Array:
 			m._camera_rig.set_preset("karakter")
 		_:
 			var labels := {"bengkel": "Bengkel Uap",
-				"makhluk": "Makhluk Kuno", "lahan": "Lahan Kosong"}
+				"makhluk": "Makhluk Kuno", "lahan": "Lahan"}
 			if labels.has(ctx):
 				m._hud.set_context_kind(ctx, labels[ctx])
 	m._camera_rig._smooth_target = m._player.global_position + Vector3(0, 1.35, 0)

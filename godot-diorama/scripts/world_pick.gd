@@ -1,0 +1,108 @@
+extends RefCounted
+## Pilih ID saat jari turun. Sinar berakhir di dinding atau tanah
+## pertama. Warga, pohon MultiMesh, ladang dan makhluk tidak punya
+## collider sendiri, jadi uji juga bentuknya sampai batas sinar ini.
+
+
+static func focus_point(m) -> Vector3:
+	if m._sheet_open == "Lainnya":
+		var npc := m._npc_nodes.get(m._lock_person_id) as Node3D
+		if is_instance_valid(npc):
+			return npc.global_position + Vector3.UP * 1.1
+		if m._lock_kind == "makhluk":
+			return m._creature.global_position + Vector3.UP * 4.0
+		var b = m._sim.building_by_id(m._lock_building_id)
+		if b != null:
+			return Vector3(b.pos.x, m._world_data.height_at(b.pos.x, b.pos.y), b.pos.y)
+	return m._player.global_position + Vector3.UP * 1.35
+
+
+static func at(m, pos: Vector2) -> Dictionary:
+	var cam := m._camera_rig._camera as Camera3D
+	var origin := cam.project_ray_origin(pos)
+	var dir := cam.project_ray_normal(pos)
+	var space := cam.get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * cam.far, 2)
+	var hit := space.intersect_ray(query)
+	var limit := cam.far
+	var target := {}
+	if not hit.is_empty():
+		limit = origin.distance_to(hit.position)
+		var id := _building_at_hit(m, hit)
+		if id > 0:
+			target = {"building_id": id}
+	if m._sim.creature_alive:
+		# Kepala dan tempurung mengikuti putaran model.
+		var local: Transform3D = m._creature.global_transform.affine_inverse()
+		var start := local * origin
+		var ray := local.basis * dir
+		var shell := _box_distance(start, ray, Vector3(0, 4.4, 0), Vector3(6.2, 6.4, 8.6))
+		var head := _box_distance(start, ray, Vector3(0, 5.8, 5.0), Vector3(3.0, 3.0, 3.4))
+		if minf(head, shell) < limit:
+			limit = minf(head, shell)
+			target = {"creature": true}
+	for b in m._sim.world.buildings:
+		if b.kind not in ["pohon", "pohon-tanam"] or b.condition <= 0.0:
+			continue
+		var size := clampf(b.condition / 100.0, 0.25, 1.0)
+		var base := Vector3(b.pos.x, m._world_data.height_at(b.pos.x, b.pos.y), b.pos.y)
+		var d := _box_distance(origin, dir, base + Vector3.UP * 2.35 * size,
+			Vector3(1.9, 2.6, 1.9) * size)
+		d = minf(d, _box_distance(origin, dir, base + Vector3.UP * 0.7 * size,
+			Vector3(0.56, 1.4, 0.56) * size))
+		if d < limit:
+			limit = d
+			target = {"building_id": b.building_id}
+	var best := INF
+	for person in m._sim.persons:
+		if not person.alive or person.person_id == m._sim.player_person_id:
+			continue
+		var node := m._npc_nodes.get(person.person_id) as Node3D
+		if not is_instance_valid(node) or not node.is_visible_in_tree():
+			continue
+		var body := node.global_position + Vector3.UP * 1.1
+		if cam.is_position_behind(body) or origin.distance_to(body) > limit + 0.4:
+			continue
+		# Toleransi jempol ikut ukuran figur. Pada kamera jauh
+		# badan kecil tidak menutupi pilihan bangunan sekitarnya.
+		var center := cam.unproject_position(body)
+		var top := cam.unproject_position(body + Vector3.UP * 0.7)
+		var bottom := cam.unproject_position(body - Vector3.UP * 0.7)
+		var gap := Geometry2D.get_closest_point_to_segment(pos, top, bottom).distance_to(pos)
+		if gap > clampf(center.distance_to(top), 9.0, 54.0):
+			continue
+		var d := center.distance_to(pos)
+		if d >= best:
+			continue
+		# Toleransi tepi jari tidak boleh memilih warga di balik tembok.
+		query.to = body
+		if not space.intersect_ray(query).is_empty():
+			continue
+		best = d
+		target = {"person_id": person.person_id}
+	return target
+
+
+static func _building_at_hit(m, hit: Dictionary) -> int:
+	for entry in m._world.roofs:
+		if entry.collider == hit.collider:
+			return int(entry.building_id)
+	for id in m._dynamic_nodes:
+		if m._dynamic_nodes[id].is_ancestor_of(hit.collider):
+			return int(id)
+	if hit.collider == m._builder._terrain_body:
+		for b in m._sim.world.buildings:
+			if b.kind != "ladang" or b.condition <= 0.0:
+				continue
+			var field := m._builder.structure_root(b.building_id) as Node3D
+			if field != null:
+				var local := field.to_local(hit.position)
+				if absf(local.x) <= 6.3 and absf(local.z) <= 4.1:
+					return b.building_id
+	return -1
+
+
+static func _box_distance(origin: Vector3, dir: Vector3, center: Vector3,
+		size: Vector3) -> float:
+	var hit = AABB(center - size * 0.5, size).intersects_ray(origin, dir)
+	return origin.distance_to(hit) if hit != null else INF

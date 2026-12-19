@@ -1,21 +1,20 @@
 extends RefCounted
-## Data statis HUD: kata kerja cadangan, konteks, kategori.
-## Label dan biaya hidup datang dari preview resolver, data ini
-## hanya fallback sebelum preview pertama dan peta konteks.
+## Sasaran menentukan pilihan. Label, biaya dan alasan aktif mengikuti
+## resolver. Risiko tetap berlaku juga sebelum pratinjau pertama.
 
 const DialogueSheet = preload("res://scripts/dialogue_sheet.gd")
 
 const VERBS := {
 	"bicara": ["Bicara", "Sapa dan dengar kabarnya", "5 mnt", false],
 	"beri-makanan": ["Beri Pangan", "Kasih 1 pangan dari tasmu", "1 pangan", false],
-	"ambil-makanan": ["Ambil Pangan", "Minta atau ambil pangan", "3 mnt", false],
+	"ambil-makanan": ["Ambil Pangan", "Minta atau ambil pangan", "3 mnt", true],
 	"beri-kayu": ["Beri Kayu", "Kasih 1 kayu dari tasmu", "1 kayu", false],
-	"ambil-kayu": ["Ambil Kayu", "Minta atau ambil kayu", "3 mnt", false],
+	"ambil-kayu": ["Ambil Kayu", "Minta atau ambil kayu", "3 mnt", true],
 	"bantu": ["Bantu Kerja", "Ikut kerja di tempat ini", "45 mnt", false],
 	"luruskan": ["Luruskan Rumor", "Bantah cerita tentangmu", "10 mnt", false],
-	"mengaku": ["Mengaku Identitas", "Klaim wajah lamamu", "15 mnt", false],
+	"mengaku": ["Mengaku Identitas", "Klaim wajah lamamu", "15 mnt", true],
 	"pukul": ["Pukul", "Saksi akan mengingat", "2 mnt", true],
-	"bohong": ["Bohong", "Sangkal tuduhan pengambilan", "5 mnt", false],
+	"bohong": ["Bohong", "Sangkal tuduhan pengambilan", "5 mnt", true],
 	"rayu": ["Rayu", "Tawarkan 1 pangan dari tasmu", "1 pangan", false],
 	"ancam": ["Ancam", "Dia takut dan menjaga jarak", "5 mnt", true],
 	"urunan-pesta": ["Urunan Pesta", "Kasih 1 pangan ke lumbung pesta", "1 pangan", false],
@@ -26,7 +25,7 @@ const VERBS := {
 	"minta-bekal": ["Minta Bekal", "Seporsi dari pengikutmu", "5 mnt", false],
 	"titip-penerus": ["Titip Penerus", "Dia memimpin pengikutmu nanti", "10 mnt", false],
 	"makan": ["Makan", "Isi perut dari tas", "1 pangan", false],
-	"tidur": ["Tidur", "Jam bangun dan bayaran di tombol utama", "lihat preview", false],
+	"tidur": ["Tidur", "Lihat jam bangun dan bayaran", "lihat preview", false],
 	"kuasa": ["Ubah Cuaca", "Kuasa kecil, badan ikut kena", "15 mnt", true],
 	"ritual": ["Ritual", "Sesaji buat kuil, hasil tidak pasti", "1 pangan · 60 mnt", false],
 	"sembuh": ["Rawat Warga Sakit", "Kamu penyembuh: badanmu -3, pasien pulih 25", "30 mnt", false],
@@ -50,91 +49,61 @@ const VERBS := {
 	"bangun-mesin": ["Bangun Mesin", "Mesin uap produksi", "14 kayu · 120 mnt", false],
 	"bangun-tambang": ["Buka Tambang", "Gali batu bara", "14 kayu · 120 mnt", false],
 }
+
+## Aksi primer, judul singkat, lalu isi lembar sasaran. Primer kosong
+## membuka lembar tanpa menjalankan aksi pada struktur atau tanah.
 const CONTEXTS := {
 	"warga": ["bicara", "Bicara",
-		["bantu", "makan", "beri-makanan", "ambil-makanan",
-		"beri-kayu", "ambil-kayu", "luruskan", "mengaku", "pukul"]],
+		["bicara", "bantu", "beri-makanan", "beri-kayu",
+		"ambil-makanan", "ambil-kayu", "luruskan", "mengaku",
+		"pukul", "sembuh", "uap"]],
 	"kuil": ["ritual", "Ritual",
-		["sembuh", "ramal", "bantu", "tidur"]],
-	"bengkel": ["bantu", "Kerja Uap",
-		["uap", "pompa", "bangun-alat", "bangun-mesin"]],
+		["ritual", "ramal", "bantu", "tidur", "hancurkan"]],
+	"bengkel": ["bantu", "Kerja Uap", ["bantu", "hancurkan"]],
 	"makhluk": ["beri-makhluk", "Beri Makan",
-		["sembah", "buru"]],
-	"rumah": ["tidur", "Tidur",
-		["makan", "bantu", "hancurkan"]],
-	"kerja": ["bantu", "Bantu Kerja",
-		["makan", "pompa", "hancurkan"]],
-	"lahan": ["bangun-pohon", "Tanam Pohon",
-		["hancurkan", "bangun-pagar", "bangun-peti",
-		"tanah-naik", "tanah-turun", "tidur"]],
+		["beri-makhluk", "sembah", "buru"]],
+	"rumah": ["tidur", "Tidur", ["tidur", "makan", "hancurkan"]],
+	"kerja": ["bantu", "Bantu Kerja", ["bantu", "hancurkan"]],
+	"sumur": ["pompa", "Pompa", ["pompa", "bantu", "hancurkan"]],
+	"struktur": ["", "Buka pilihan", ["hancurkan"]],
+	"lahan": ["", "Buka pilihan", ["makan", "tidur"]],
 }
+
 const CATEGORIES := {
 	"Bangun": ["bangun-pagar", "bangun-peti", "bangun-pohon", "bangun-rumah",
 		"bangun-alat", "bangun-gudang", "bangun-menara", "bangun-tembok",
-		"bangun-mesin", "bangun-tambang", "pompa", "hancurkan"],
-	"Kuasa": ["kuasa", "ritual", "sembuh", "ramal", "sembah",
-		"beri-makhluk", "buru", "uap"],
-	"Dunia": ["makan", "tidur", "bicara", "beri-makanan", "ambil-makanan",
-		"beri-kayu", "ambil-kayu", "bantu", "pukul", "luruskan", "mengaku",
-		"tanah-naik", "tanah-turun"],
+		"bangun-mesin", "bangun-tambang", "tanah-naik", "tanah-turun"],
+	"Kuasa": ["kuasa", "ritual", "ramal", "sembuh", "uap",
+		"beri-makhluk", "sembah", "buru"],
+	"Diri": ["makan", "tidur"],
 }
+const FESTIVAL := ["urunan-pesta", "ambil-jatah", "abaikan-pesta"]
+const FOLLOWER := ["minta-bekal", "titip-penerus"]
+
+
 static func all_reachable_actions() -> Array:
 	var out: Array = []
 	for ctx in CONTEXTS.values():
-		if not out.has(ctx[0]):
-			out.append(ctx[0])
-		for a in ctx[2]:
-			if not out.has(a):
-				out.append(a)
+		for action in ctx[2]:
+			if not out.has(action):
+				out.append(action)
 	for cat in CATEGORIES.values():
-		for a in cat:
-			if not out.has(a):
-				out.append(a)
-	for a in ["urunan-pesta", "ambil-jatah", "abaikan-pesta",
-			"minta-rawat", "ajak-ikut", "minta-bekal",
-			"titip-penerus"]:
-		if not out.has(a):
-			out.append(a)
-	for a in DialogueSheet.ACTIONS:
-		if not out.has(a):
-			out.append(a)
+		for action in cat:
+			if not out.has(action):
+				out.append(action)
+	out.append_array(DialogueSheet.ACTIONS)
+	out.append_array(["minta-rawat", "ajak-ikut"])
+	out.append_array(FOLLOWER)
+	out.append_array(FESTIVAL)
 	return out
 
-## Kategori terpangkas per konteks: grid satu layar, bukan
-## daftar panjang. Bangun tetap semua pilihan bangun (10 sel),
-## Kuasa dan Dunia hanya kata kerja yang relevan di tempat ini.
-## Kata kerja lain tetap terjangkau lewat Lainnya konteksnya.
+
 static func category_actions(cat: String, context: String) -> Array:
-	match cat:
-		"Bangun":
-			return ["bangun-pagar", "bangun-peti", "bangun-pohon",
-				"bangun-rumah", "bangun-alat", "bangun-gudang",
-				"bangun-menara", "bangun-tembok", "bangun-mesin",
-				"bangun-tambang"]
-		"Kuasa":
-			var kuasa: Array = ["kuasa", "ritual", "sembuh", "ramal"]
-			if context == "makhluk":
-				kuasa.append_array(["sembah", "beri-makhluk", "buru"])
-			elif context in ["warga", "bengkel"]:
-				kuasa.append("uap")
-			return kuasa
-		"Dunia":
-			match context:
-				"warga":
-					return ["makan", "tidur", "bicara",
-						"beri-makanan", "ambil-makanan",
-						"beri-kayu", "ambil-kayu", "bantu", "pukul",
-						"luruskan", "mengaku"]
-				"bengkel", "kerja":
-					return ["makan", "tidur", "bantu", "pompa",
-						"hancurkan", "tanah-naik", "tanah-turun"]
-				"rumah":
-					return ["makan", "tidur", "bantu", "hancurkan",
-						"tanah-naik", "tanah-turun"]
-				"kuil", "makhluk":
-					return ["makan", "tidur", "tanah-naik",
-						"tanah-turun"]
-				_:
-					return ["makan", "tidur", "hancurkan",
-						"tanah-naik", "tanah-turun"]
-	return []
+	if cat == "Lainnya":
+		return CONTEXTS[context][2].duplicate()
+	return CATEGORIES.get(cat, []).duplicate()
+
+
+## Semua jalur, termasuk saat pratinjau kosong atau berubah saat ditekan.
+static func requires_hold(action: String) -> bool:
+	return bool(VERBS[action][3])

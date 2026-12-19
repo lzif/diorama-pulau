@@ -2,6 +2,7 @@ extends SceneTree
 ## Uji Paket B: desa terbaca saat pemain berhenti menekan tombol.
 ## Jalankan: godot --headless --path . --script res://tests/test_paket_b.gd
 
+const Ui = preload("res://tests/ui_tools.gd")
 const WorldData = preload("res://scripts/sim/world_data.gd")
 const SimState = preload("res://scripts/sim/sim_state.gd")
 const SimEngine = preload("res://scripts/sim/sim_engine.gd")
@@ -288,5 +289,4 @@ func _test_stall_and_gesture() -> void:
 		AudioServer.is_bus_mute(AudioServer.get_bus_index("Master")))
 	audio.set_muted(false)
 	audio.queue_free()
-	main.queue_free()
-	await process_frame
+	await Ui.release_scene(main)
