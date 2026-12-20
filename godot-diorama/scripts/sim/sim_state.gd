@@ -6,7 +6,9 @@ const WorldData = preload("res://scripts/sim/world_data.gd")
 const SimEvent = preload("res://scripts/sim/sim_event.gd")
 const Geo = preload("res://scripts/geo.gd")
 
-const SCHEMA_VERSION = 9
+const PromiseRecord = preload("res://scripts/sim/promise_record.gd")
+
+const SCHEMA_VERSION = 10
 const NAMES_A = ["Sari", "Bimo", "Ratri", "Danu", "Wulan", "Agus",
 	"Intan", "Rudi", "Maya", "Eko", "Laras", "Joko", "Nia", "Bambang",
 	"Dewi", "Tono"]
@@ -114,6 +116,8 @@ var onboarding_done: Dictionary = {}
 ## {A: {day, keeper_id, recipient_id, skipped_id, favor}}.
 ## Field opsional skema v9, save lama tanpa field tetap terbaca.
 var lunch_by_village: Dictionary = {}
+## Satu janji aktif; hasil disimpan di kronik, terikat wajah lama.
+var food_promise: PromiseRecord = null
 
 
 static func create(occupied: Array, seed_v: int = 16122026,
@@ -470,6 +474,7 @@ func to_dict(saved_unix: int) -> Dictionary:
 		"greeter_person_id": greeter_person_id,
 		"onboarding_done": onboarding_done,
 		"lunch_by_village": lunch_by_village,
+		"food_promise": food_promise.to_dict() if food_promise != null else {},
 		"chronicle": chronicle,
 				"field_food": field_food, "tension_food": tension_food,
 		"field_by_village": field_by_village,
@@ -556,6 +561,8 @@ static func from_dict(d: Dictionary,
 					"recipient_id": int(rec.get("recipient_id", -1)),
 					"skipped_id": int(rec.get("skipped_id", -1)),
 					"favor": bool(rec.get("favor", false))}
+	if not d.get("food_promise", {}).is_empty():
+		s.food_promise = PromiseRecord.from_dict(d["food_promise"])
 	s.chronicle = d.get("chronicle", [])
 	if d.has("heal_service_day"):
 		for v in ["A", "B"]:

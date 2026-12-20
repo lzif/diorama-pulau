@@ -1,4 +1,6 @@
 extends Node3D
+
+const MainFeedback = preload("res://scripts/main_feedback.gd")
 ## Orkestrasi prototipe diorama: dunia, pemain, warga, makhluk kuno,
 ## kamera, HUD, dan siklus waktu pagi/senja/malam.
 
@@ -398,7 +400,7 @@ func _tick_sim(delta: float) -> void:
 			_play_jatah_fx(e)
 		var priority = 2 if e.kind in ["hazard", "death", "hit"] else \
 			1 if e.kind in ["title", "festival", "succession",
-				"tension", "weather"] else 0
+				"tension", "weather", "janji"] else 0
 		if not e.message.begins_with("Debug: "):
 			_hud.set_message(e.message, priority)
 		if e.kind == "weather" and e.at != Vector2.ZERO:
@@ -433,135 +435,34 @@ func _tick_sim(delta: float) -> void:
 
 
 func _my_titles(me) -> Array[String]:
-	var my_titles: Array[String] = []
-	for t in _sim.titles:
-		if int(t.get("person_id", -1)) == me.person_id:
-			my_titles.append(String(t["title"]))
-	return my_titles
+	return MainFeedback.my_titles(self, me)
 
 
 func _update_status(me) -> void:
-	var village = "A" if me.pos.distance_to(Geo.VILLAGE_A) \
-		<= me.pos.distance_to(Geo.VILLAGE_B) else "B"
-	_hud.set_player(me.display_name, ", ".join(_my_titles(me)),
-		me.hunger, me.fatigue, me.health, me.wood, me.food,
-		float(_sim.coal_by_village[village]),
-		float(_sim.trust_by_village[village]), village, float(_sim.field_by_village[village]))
-	var minute = _sim.minute_of_day
-	var phase := "Malam" if minute < 360.0 else \
-		"Pagi" if minute < 660.0 else \
-		"Siang" if minute < 990.0 else \
-		"Sore" if minute < 1140.0 else \
-		"Senja" if minute < 1200.0 else "Malam"
-	var cm = int(minute) % 1440
-	_hud.set_clock("Hari %d, %02d:%02d, %s, %s" % [_sim.day,
-		cm / 60, cm % 60, phase, _sim.season()])
+	MainFeedback.update_status(self, me)
 
 
 ## Halaman buku dibangun hanya ketika diminta. Membaca gelar
 ## atau angka debug tidak perlu menyusun seluruh kronik.
 func _on_panel_requested(tab: String) -> void:
-	match tab:
-		"Kronik":
-			var lines: Array[String] = []
-			var last_day := -1
-			for i in range(_sim.chronicle.size() - 1, -1, -1):
-				var entry: Dictionary = _sim.chronicle[i]
-				if last_day != int(entry.day):
-					last_day = int(entry.day)
-					lines.append("Hari %d" % last_day)
-				lines.append(entry.text)
-			_hud.set_panel_texts("\n\n".join(lines) if not lines.is_empty()
-				else "Belum ada catatan. Perbuatanmu di pulau akan tertulis di sini.", "", "")
-		"Gelar":
-			var titles := _my_titles(_sim.player())
-			var text := "Belum ada gelar. Warga mengingat perbuatanmu, gelar datang dari reputasi faksi."
-			if not titles.is_empty():
-				text = "★  " + "\n★  ".join(titles)
-			_hud.set_panel_texts("", text, "")
-		"Faksi":
-			_hud.set_panel_texts("", "", _sim.reputation_text(_sim.player_person_id))
-		"Debug":
-			_update_debug_text()
+	MainFeedback.on_panel_requested(self, tab)
 
 
 func _update_debug_text() -> void:
-	_hud.set_fps(Engine.get_frames_per_second())
-	_hud.set_debug_text("Pangan ladang A %s B %s  Ketegangan %s\nBara A %.1f%s B %.1f%s\nPercaya A %.0f B %.0f  Daya ritual A %.0f B %.0f" % [
-		str(snappedf(float(_sim.field_by_village["A"]), 0.1)).replace(".", ","),
-		str(snappedf(float(_sim.field_by_village["B"]), 0.1)).replace(".", ","),
-		"ya" if _sim.tension_food else "tidak",
-		float(_sim.coal_by_village["A"]),
-		"" if bool(_sim.workshop_by_village["A"]) else " (berhenti)",
-		float(_sim.coal_by_village["B"]),
-		"" if bool(_sim.workshop_by_village["B"]) else " (berhenti)",
-		float(_sim.trust_by_village["A"]), float(_sim.trust_by_village["B"]),
-		float(_sim.belief_by_village["A"]), float(_sim.belief_by_village["B"])])
+	MainFeedback.update_debug_text(self)
 
 
 ## Penyapa mengangkat telapak sekali saat kamera karakter
 ## mendekat di dunia baru. Sekali saja, tanpa menahan pemain.
 func _maybe_sapa() -> void:
-	if _sapa_done or not _fresh_world or _sim == null or _modal_open():
-		return
-	if _camera_rig == null or _camera_rig.zoom_t < 0.55:
-		return
-	var greeter = _sim.person_by_id(_sim.greeter_person_id)
-	var me = _sim.player()
-	if greeter == null or me == null or not greeter.alive:
-		_sapa_done = true
-		return
-	if me.pos.distance_to(greeter.pos) > 8.0 or _elapsed > 25.0:
-		_sapa_done = true
-		return
-	var node = _npc_nodes.get(greeter.person_id, null)
-	if node != null and is_instance_valid(node):
-		node.play_gesture("sapa", 0.9)
-		_sapa_done = true
+	MainFeedback.maybe_sapa(self)
 
 
 ## Mangkuk jatah terbang dari penjaga ke penerima hanya saat
 ## kejadian masih menit ini dan dekat pemain. Lompatan waktu
 ## lewat aksi melewatkan FX lama, hasil sim tetap utuh.
 func _play_jatah_fx(e) -> void:
-	if int(_sim.minute_of_day) != 765:
-		return
-	var rec: Dictionary = _sim.lunch_by_village.get(e.variant, {})
-	if int(rec.get("day", -1)) != _sim.day:
-		return
-	if int(rec.get("recipient_id", -1)) != e.person_id:
-		return
-	var me = _sim.player()
-	var recipient = _sim.person_by_id(e.person_id)
-	var keeper = _sim.person_by_id(int(rec.get("keeper_id", -1)))
-	if me == null or recipient == null or keeper == null:
-		return
-	if me.pos.distance_to(recipient.pos) > 16.0:
-		return
-	var from_pos = keeper.pos
-	var to_pos = recipient.pos
-	var keeper_node = _npc_nodes.get(keeper.person_id, null)
-	if keeper_node != null and is_instance_valid(keeper_node):
-		var gp = (keeper_node as Node3D).global_position
-		from_pos = Vector2(gp.x, gp.z)
-		keeper_node.play_gesture("ulur", 1.1)
-	var recip_node = _npc_nodes.get(recipient.person_id, null)
-	if recip_node != null and is_instance_valid(recip_node):
-		var gp2 = (recip_node as Node3D).global_position
-		to_pos = Vector2(gp2.x, gp2.z)
-		recip_node.play_gesture("terima", 1.9)
-	_fx.spawn_transfer(from_pos, to_pos, true)
-	if bool(rec.get("favor", false)):
-		var skipped = _sim.person_by_id(
-			int(rec.get("skipped_id", -1)))
-		if skipped != null and skipped.alive \
-				and skipped.village == e.variant:
-			var snode = _npc_nodes.get(skipped.person_id, null)
-			if snode != null and is_instance_valid(snode):
-				snode.play_gesture("disalip", 1.4)
-	if _ambient != null:
-		get_tree().create_timer(0.9).timeout.connect(
-			_ambient.play_knock)
+	MainFeedback.play_jatah_fx(self, e)
 
 
 ## Segarkan semua yang terikat ID terkunci sekarang juga:
@@ -585,6 +486,12 @@ func _refresh_lock_context(me) -> void:
 	_preview_actor_id = me.person_id
 	_last_previews = SimPreview.all(_engine,
 		_lock_person_id, _lock_building_id, _facing())
+	_hud.person_note = ""
+	if locked != null and locked.alive:
+		if _engine.promises.active_for(locked):
+			_hud.person_note = "Janji: beri 1 pangan"
+		elif locked.hunger >= 55.0:
+			_hud.person_note = "Lapar · " + ("bekal kosong" if locked.food == 0 else "membawa bekal")
 	if _lock_kind == "pasar":
 		# Baca lumbung lapak yang dipilih, termasuk saat dilihat dari jauh.
 		# Tampilkan satuan utuh agar stok 36,99 tidak menjanjikan 37.
@@ -686,88 +593,14 @@ func _lock_still_valid(me) -> bool:
 ## melompat antar tick. Bayangan bangun dan tanah mengikuti
 ## titik resolver yang sama dengan preview.
 func _update_marker_and_ghost() -> void:
-	if _sim == null:
-		return
-	var me = _sim.player()
-	if _sheet_open == "Bangun":
-		_fx.hide_marker()
-	elif _lock_person_id > 0:
-		var node = _npc_nodes.get(_lock_person_id, null)
-		if node != null and is_instance_valid(node):
-			var gp = (node as Node3D).global_position
-			_fx.set_marker(Vector2(gp.x, gp.z), 0.68,
-				Color(0.35, 0.95, 0.88), 2.28)
-		else:
-			var p = _sim.person_by_id(_lock_person_id)
-			if p != null:
-				_fx.set_marker(p.pos, 0.68, Color(0.35, 0.95, 0.88), 2.28)
-	elif _lock_building_id > 0:
-		var b = _sim.building_by_id(_lock_building_id)
-		if b != null:
-			_fx.set_marker(b.pos, minf(b.radius + 0.35, 2.6),
-				Color(1.0, 0.78, 0.38), 0.0)
-	elif _lock_kind == "makhluk" and _sim.creature_alive:
-		_fx.set_marker(_engine.creature_pos(), 3.4,
-			Color(0.98, 0.62, 0.30), 0.0)
-	else:
-		_fx.hide_marker()
-	if _sheet_open != "Bangun" or _ghost_build_kind == "":
-		_fx.hide_ghost()
-	elif _ghost_build_kind in ["tanah-naik", "tanah-turun"]:
-		var resolved = _engine.resolver.resolve(_ghost_build_kind,
-			-1, -1, _facing(), true)
-		_fx.set_ghost(resolved["spot"], 1.6, bool(resolved["ok"]))
-	else:
-		var kind := _ghost_build_kind
-		var spot = _engine.sandbox.effective_spot(kind, me, _facing())
-		_fx.set_ghost(spot, _engine.sandbox.build_radius(kind),
-			_engine.sandbox.build_blocker(kind, spot) == "", kind)
+	MainFeedback.update_marker_and_ghost(self)
 
 
 ## Sapaan awal bebas urutan: bicara, bantu, makan, tidur boleh
 ## dalam urutan apa pun, milestone tercatat di save. Panduan
 ## menunjuk yang belum selesai dan tidak merebut lock pemain.
 func _update_onboarding(me) -> void:
-	var stage = _sim.onboarding_stage
-	if stage >= 99:
-		_hud.set_guide("")
-		_hud.set_primary_override("")
-		return
-	# Panduan tidak mati diam-diam lewat tengah hari atau hari
-	# berikutnya. Abaikan hanya menidurkannya sesi ini.
-	if _guide_snoozed:
-		_hud.set_guide("")
-		_hud.set_primary_override("")
-		return
-	var greeter = _sim.person_by_id(_sim.greeter_person_id)
-	var greeter_near = greeter != null and greeter.alive \
-		and me.pos.distance_to(greeter.pos) <= 5.2
-	var done: Dictionary = _sim.onboarding_done
-	# Save lama tahap 1 sampai 3 tanpa milestone: tahap itu
-	# sendiri bukti milestone sebelumnya sudah lewat.
-	if done.is_empty() and stage > 0:
-		for i in mini(stage, 3):
-			done[["bicara", "bantu", "makan"][i]] = true
-		_sim.onboarding_done = done
-	if not bool(done.get("bicara", false)):
-		if greeter_near and _lock_person_id == greeter.person_id:
-			_hud.set_guide("Kamu bertudung hijau. %s menyapamu. Ketuk Bicara." % greeter.display_name)
-		else:
-			_hud.set_guide("Ketuk warga untuk Bicara. Cincin menandai sasaranmu.")
-		_hud.set_primary_override("")
-	elif not bool(done.get("bantu", false)):
-		_hud.set_guide("Ketuk warga, ladang atau pasar. Cek upah lalu pilih Bantu Kerja.")
-		_hud.set_primary_override("")
-	elif not bool(done.get("makan", false)):
-		if me.food > 0:
-			_hud.set_guide("Ada pangan di tas. Buka Jeda → Diri → Makan atau bagikan ke warga.")
-			_hud.set_primary_override("makan")
-		else:
-			_hud.set_guide("Bantu Kerja di ladang atau beli pangan di pasar. Makan lewat Jeda → Diri.")
-			_hud.set_primary_override("")
-	else:
-		_hud.set_guide("Dekati rumah atau kuil. Buka Jeda → Diri untuk cek biaya dan jam bangun sebelum tidur.")
-		_hud.set_primary_override("")
+	MainFeedback.update_onboarding(self, me)
 
 
 ## Satu jam untuk HUD dan matahari, diblend antar preset.
@@ -989,6 +822,9 @@ func _commit_action(action: String, person_id: int = -1,
 				Color(1.0, 0.92, 0.72))
 		if action == "makan":
 			_player.play_meal()
+		if action == "janji-pangan" and target_node != null:
+			target_node.play_gesture("sapa", 0.9)
+			_fx.spawn_float(at, "Janji seporsi", Color("ffb770"), target_node)
 		if action in ["beli-pangan", "jual-pangan"]:
 			var buying := action == "beli-pangan"
 			_fx.spawn_exchange(from_pos, at, buying)
@@ -1019,19 +855,7 @@ func _commit_action(action: String, person_id: int = -1,
 
 
 func _advance_onboarding(action: String) -> void:
-	if _sim.onboarding_stage >= 99:
-		return
-	if action not in ["bicara", "bantu", "makan", "tidur"]:
-		return
-	_sim.onboarding_done[action] = true
-	# Tidur pertama tidak mematikan milestone lain yang belum
-	# selesai. Tahap selalu menunjuk yang pertama belum beres.
-	var order = ["bicara", "bantu", "makan", "tidur"]
-	for i in order.size():
-		if not bool(_sim.onboarding_done.get(order[i], false)):
-			_sim.onboarding_stage = i
-			return
-	_sim.onboarding_stage = 99
+	MainFeedback.advance_onboarding(self, action)
 
 
 static func dynamic_collider_spec(kind: String) -> Array:
@@ -1043,25 +867,7 @@ func _sync_dynamic_structures() -> void:
 
 
 func _on_debug_action(action: String) -> void:
-	_cancel_work("")
-	var note := ""
-	match action:
-		"loncat":
-			for i in 60:
-				_engine.tick()
-			note = "Waktu maju satu jam."
-		"tension":
-			note = _engine.debug_force_tension()
-		"kill":
-			note = _engine.debug_kill_player()
-		"revive":
-			note = _engine.debug_revive_player()
-	var err := SaveManager.save(_sim)
-	if action == "save":
-		note = "Tersimpan." if err == OK else "Gagal menyimpan."
-	_hud.set_debug_note(note.trim_prefix("Debug: "))
-	_update_status(_sim.player())
-	_update_debug_text()
+	MainFeedback.on_debug_action(self, action)
 
 
 func _clear_tap() -> void:

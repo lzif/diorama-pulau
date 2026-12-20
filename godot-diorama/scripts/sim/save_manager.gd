@@ -11,7 +11,7 @@ const BACKUP_PATH = "user://diorama-pulau-save.bak.json"
 const TMP_PATH = "user://diorama-pulau-save.tmp.json"
 ## Catch-up maksimal satu hari game penuh, sesuai plan terkunci.
 const CATCHUP_CAP_MINUTES = 1440
-const CURRENT_SCHEMA = 9
+const CURRENT_SCHEMA = 10
 
 
 static func migrate(d: Dictionary) -> Dictionary:
@@ -20,6 +20,9 @@ static func migrate(d: Dictionary) -> Dictionary:
 		# Versi masa depan dikembalikan apa adanya. Pemanggil wajib
 		# berhenti aman, bukan menurunkannya jadi skema lama.
 		return d
+	if version < 10:
+		# Janji tidak dikarang dari perbuatan atau ingatan save lama.
+		d["food_promise"] = {}
 	if version < 9:
 		# v9: preferred_heir_id per person, default -1. Hasil
 		# suksesi disimpan lewat follows_id, tanpa antrean waris.
@@ -234,6 +237,40 @@ static func _person_ok(entry) -> bool:
 	return true
 
 
+static func _promise_ok(d: Dictionary, persons: Array) -> bool:
+	if not d.has("food_promise"):
+		return true
+	var rec = d["food_promise"]
+	if not (rec is Dictionary):
+		return false
+	if rec.is_empty():
+		return true
+	for key in ["actor_id", "recipient_id", "started_tick", "due_tick"]:
+		if not rec.has(key) or not _is_num(rec[key]) \
+				or not is_finite(float(rec[key])) \
+				or float(rec[key]) != floor(float(rec[key])):
+			return false
+	if not rec.has("village") or not _village_ok(rec["village"]):
+		return false
+	if int(rec.actor_id) <= 0 or int(rec.recipient_id) <= 0 \
+			or int(rec.actor_id) == int(rec.recipient_id) \
+			or int(rec.actor_id) != int(d.get("player_person_id", 1)) \
+			or int(rec.started_tick) < 0 \
+			or int(rec.started_tick) > int(d.get("tick_count", 0)) \
+			or int(rec.due_tick) <= int(d.get("tick_count", 0)) \
+			or int(rec.due_tick) - int(rec.started_tick) != 360:
+		return false
+	var actor_found := false
+	var recipient_found := false
+	for person in persons:
+		if int(person.id) == int(rec.actor_id):
+			actor_found = bool(person.get("alive", true))
+		if int(person.id) == int(rec.recipient_id):
+			recipient_found = bool(person.get("alive", true)) \
+				and String(person.get("village", "A")) == rec.village
+	return actor_found and recipient_found
+
+
 static func _semantically_valid(d: Dictionary) -> bool:
 	if not _fields_ok(d,
 			["schema_version", "seed", "day", "minute",
@@ -374,7 +411,7 @@ static func _semantically_valid(d: Dictionary) -> bool:
 	if not persons.is_empty() and d.has("player_person_id") \
 			and not ids.has(int(d["player_person_id"])):
 		return false
-	return true
+	return _promise_ok(d, persons)
 
 
 static func _read(path: String) -> Dictionary:

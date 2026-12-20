@@ -383,16 +383,16 @@ func _test_migrations() -> void:
 		"saved_unix": 12345}))
 	var r = SaveManager.load_with_status(v1_path)
 	check(r["status"] == "ok"
-		and int(r["dict"]["schema_version"]) == 9,
-		"save v1 termigrasi ke v9")
+		and int(r["dict"]["schema_version"]) == 10,
+		"save v1 termigrasi ke v10")
 	var v2_path = "user://test-resume-v2.json"
 	_write_file(v2_path, JSON.stringify({"schema_version": 2, "seed": 55,
 		"persons": [], "saved_unix": 999}))
 	r = SaveManager.load_with_status(v2_path)
 	check(r["status"] == "ok"
-		and int(r["dict"]["schema_version"]) == 9
+		and int(r["dict"]["schema_version"]) == 10
 		and r["dict"].has("claimed_old_person_ids"),
-		"save v2 termigrasi ke v9")
+		"save v2 termigrasi ke v10")
 	# v3: person tanpa aktivitas target rute, default posisi tersimpan.
 	var state = SimState.create(occupied(), 60606)
 	var v3 = state.to_dict(0)
@@ -406,8 +406,8 @@ func _test_migrations() -> void:
 	_write_file(v3_path, JSON.stringify(v3))
 	r = SaveManager.load_with_status(v3_path)
 	check(r["status"] == "ok"
-		and int(r["dict"]["schema_version"]) == 9,
-		"save v3 termigrasi ke v9")
+		and int(r["dict"]["schema_version"]) == 10,
+		"save v3 termigrasi ke v10")
 	var restored = SimState.restore(r["dict"], occupied())
 	var person = restored.persons[1]
 	check(person.target == person.pos and person.path.is_empty(),

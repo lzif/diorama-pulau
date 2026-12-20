@@ -47,7 +47,8 @@ func _give_take(action: String, me, near) -> String:
 		state.add_reputation(near.faction, me.person_id, 0, 1.0, 2.0, -1.0)
 		state.remember(near, "beri", me.person_id, 2.0,
 			"Pendatang memberi %s." % item)
-		return "Kamu memberi %s ke %s." % [item, near.display_name]
+		var promise_result: String = e.promises.delivered(me, near) if item == "makanan" else ""
+		return "Kamu memberi %s ke %s." % [item, near.display_name] + promise_result
 	state.add_reputation(near.faction, me.person_id, 1.5, -1.0, -1.5, 2.0)
 	if state.tension_food and item == "makanan" \
 			and near.village == state.tension_village:
@@ -365,7 +366,8 @@ func _claim_identity(me, near) -> String:
 	var best_strength = 0.0
 	for m in near.memories:
 		var actor = int(m.get("actor", -1))
-		if actor != me.person_id and actor > 0:
+		if actor != me.person_id and actor > 0 \
+				and String(m.get("kind", "")) != "janji":
 			var dead = state.person_by_id(actor)
 			if dead != null and not dead.alive \
 					and absf(float(m["strength"])) > best_strength:

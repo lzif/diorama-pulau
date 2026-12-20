@@ -6,7 +6,7 @@ extends RefCounted
 
 const SimResolve = preload("res://scripts/sim/sim_resolve.gd")
 
-const ACTIONS = ["bicara", "beri-makanan", "ambil-makanan",
+const ACTIONS = ["janji-pangan", "bicara", "beri-makanan", "ambil-makanan",
 	"beri-kayu", "ambil-kayu", "bantu", "makan", "tidur", "pukul",
 	"luruskan", "mengaku", "bohong", "rayu", "ancam", "ajak-ikut",
 	"minta-bekal", "titip-penerus", "sembuh", "minta-rawat",

@@ -14,6 +14,7 @@ const SimDialogue = preload("res://scripts/sim/sim_dialogue.gd")
 const SimFestival = preload("res://scripts/sim/sim_festival.gd")
 const SimApprentice = preload("res://scripts/sim/sim_apprentice.gd")
 const SimFollowers = preload("res://scripts/sim/sim_followers.gd")
+const SimPromises = preload("res://scripts/sim/sim_promises.gd")
 const SimResolve = preload("res://scripts/sim/sim_resolve.gd")
 
 var state: RefCounted
@@ -29,6 +30,7 @@ var festival: RefCounted
 var apprentice: RefCounted
 var followers: RefCounted
 var resolver: RefCounted
+var promises: RefCounted
 ## Hasil aksi terakhir terstruktur untuk HUD dan efek dunia:
 ## ok, text, at (koordinat penerima atau lokasi), float_text
 ## (perubahan tas pemain), target_float_text (perubahan di
@@ -54,6 +56,7 @@ func _init(state_v: RefCounted) -> void:
 	apprentice = SimApprentice.new(self)
 	followers = SimFollowers.new(self)
 	resolver = SimResolve.new(self)
+	promises = SimPromises.new(self)
 	# Save lama bisa membawa kombinasi sumur atau ladang roboh
 	# tapi pompa hidup. Normalkan saat mesin dibuat, hasil lama
 	# tidak ditagih balik.
@@ -112,6 +115,7 @@ func tick() -> void:
 	var me_now = state.player()
 	if me_now != null and me_now.alive and me_now.health <= 0.0:
 		death.die_and_respawn("badan tidak kuat lagi")
+	promises.tick_check()
 	economy.lunch_check()
 	_hourly_rules()
 	festival.tick_check()
@@ -407,7 +411,7 @@ func nearest_person(pos: Vector2, max_dist: float) -> RefCounted:
 ## Biaya waktu kata kerja dalam menit game. Aksi memajukan waktu,
 ## jadi spam klik tidak gratis dan dunia ikut bergerak.
 const ACTION_MINUTES = {
-	"bicara": 5, "beri-makanan": 3, "ambil-makanan": 3,
+	"janji-pangan": 5, "bicara": 5, "beri-makanan": 3, "ambil-makanan": 3,
 	"beri-kayu": 3, "ambil-kayu": 3, "bantu": 45, "makan": 10,
 	"pukul": 2, "kuasa": 15, "bangun-pagar": 30, "bangun-peti": 30,
 	"bangun-pohon": 20, "hancurkan": 15, "pompa": 5,
@@ -560,6 +564,9 @@ func do_action(action: String, target_person_id: int = -1,
 			var mood = "lapar" if near.hunger > 70.0 else \
 				"lelah" if near.fatigue > 70.0 else "baik-baik saja"
 			var extra = ""
+			var promise_text = promises.person_text(near)
+			if promise_text != "":
+				extra += " " + promise_text
 			var lunch = dialogue.lunch_text(near)
 			if lunch != "":
 				extra += " " + lunch
@@ -597,6 +604,8 @@ func do_action(action: String, target_person_id: int = -1,
 					else "aku dengar dari orang")
 			msg = "%s (%s) lagi %s, sekarang %s.%s" % [
 				near.display_name, near.job, near.activity, mood, extra]
+		"janji-pangan":
+			msg = promises.make(me, near)
 		"bohong", "rayu", "ancam":
 			msg = dialogue.answer(action, me, near)
 		"urunan-pesta", "ambil-jatah", "abaikan-pesta":

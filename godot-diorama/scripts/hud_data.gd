@@ -6,6 +6,7 @@ const DialogueSheet = preload("res://scripts/dialogue_sheet.gd")
 
 const VERBS := {
 	"bicara": ["Bicara", "Sapa dan dengar kabarnya", "5 mnt", false],
+	"janji-pangan": ["Janji Seporsi", "Janji 1 pangan dalam 6 jam; ingkar merusak kepercayaan", "5 mnt", true],
 	"beri-makanan": ["Beri Pangan", "Kasih 1 pangan dari tasmu", "1 pangan", false],
 	"ambil-makanan": ["Ambil Pangan", "Minta atau ambil pangan", "3 mnt", true],
 	"beri-kayu": ["Beri Kayu", "Kasih 1 kayu dari tasmu", "1 kayu", false],
@@ -56,7 +57,7 @@ const VERBS := {
 ## membuka lembar tanpa menjalankan aksi pada struktur atau tanah.
 const CONTEXTS := {
 	"warga": ["bicara", "Bicara",
-		["bicara", "bantu", "beri-makanan", "beri-kayu",
+		["bicara", "bantu", "beri-makanan", "janji-pangan", "beri-kayu",
 		"ambil-makanan", "ambil-kayu", "luruskan", "mengaku",
 		"pukul", "sembuh", "uap"]],
 	"kuil": ["ritual", "Ritual",

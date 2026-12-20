@@ -5,7 +5,7 @@ extends SceneTree
 const Hud = preload("res://scripts/hud.gd")
 const Ui = preload("res://tests/ui_tools.gd")
 const RISKS := ["pukul", "ancam", "hancurkan", "kuasa", "buru", "ambil-jatah",
-	"uap", "bohong", "mengaku", "ambil-makanan", "ambil-kayu"]
+	"uap", "bohong", "mengaku", "ambil-makanan", "ambil-kayu", "janji-pangan"]
 var _passed := 0
 var _failed := 0
 var _sent: Array = []

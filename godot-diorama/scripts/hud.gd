@@ -1,4 +1,6 @@
 extends CanvasLayer
+
+const HudMessages = preload("res://scripts/hud_messages.gd")
 ## Kendali jelajah, lembar sasaran dan jeda berbagi satu jalur input.
 signal camera_preset(mode: String)
 signal time_preset(name: String)
@@ -74,6 +76,7 @@ var _healer_near := false
 var _follower_state := ""
 var _previews: Dictionary = {}
 var market_stock := ""
+var person_note := ""
 
 var _sheet: PanelContainer
 var _sheet_list: GridContainer
@@ -139,6 +142,7 @@ func _ready() -> void:
 	_build_status()
 	_build_messages()
 	_modes.build(self)
+	_modes.clock_pill.resized.connect(_position_guide)
 	_actions.build(self)
 	_sheet = _actions.panel
 	_sheet_list = _actions.list
@@ -285,110 +289,26 @@ func set_work_progress(label_text: String, frac: float) -> void:
 
 
 func _build_messages() -> void:
-	_chrome.build_guide(self, _safe, _card_style(), func() -> void: guide_dismissed.emit())
-	_guide = _chrome.guide
-	_guide_label = _chrome.guide_label
-	_guide.resized.connect(_position_toast)
-	_work_panel = _chrome.build_work(self, _safe, _card_style())
-	_toast_bg = Panel.new()
-	_toast_bg.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_toast_bg.add_theme_stylebox_override("panel", _card_style(14))
-	_toast_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toast_bg.visible = false
-	_toast_bg.name = "ToastBg"
-	add_child(_toast_bg)
-	_toast = _label("", 21)
-	_toast.add_theme_constant_override("line_spacing", 0)
-	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_toast.visible = false
-	add_child(_toast)
+	HudMessages.build_messages(self)
 
 
 ## Antrian pesan berprioritas: hasil aksi lokal dan luka
 ## prioritas 2 tidak pernah dibuang demi event dunia. Yang
 ## dibuang saat penuh adalah pesan prioritas terendah tertua.
 func set_message(text: String, priority: int = 0) -> void:
-	if text == "" or _toast == null:
-		return
-	if _toast_source == text:
-		return
-	for entry in _toast_queue:
-		if String(entry["text"]) == text:
-			entry["priority"] = maxi(int(entry["priority"]), priority)
-			return
-	_toast_queue.append({"text": text, "priority": priority})
-	while _toast_queue.size() > 12:
-		var drop := -1
-		var drop_priority := 99
-		for i in _toast_queue.size():
-			var pr = int(_toast_queue[i]["priority"])
-			if pr <= drop_priority:
-				drop_priority = pr
-				drop = i
-		if drop < 0:
-			break
-		_toast_queue.remove_at(drop)
-	if _toast.text == "" and not _modal():
-		_show_next_toast()
+	HudMessages.set_message(self, text, priority)
 
 
 func _show_next_toast() -> void:
-	if _toast_queue.is_empty():
-		_toast_source = ""
-		_toast.text = ""
-		_toast.visible = false
-		_toast_bg.visible = false
-		return
-	var best := 0
-	for i in _toast_queue.size():
-		if int(_toast_queue[i]["priority"]) \
-				> int(_toast_queue[best]["priority"]):
-			best = i
-	_toast_source = _toast_queue[best]["text"]
-	var text := String(_toast_queue[best].get("rest", _toast_source))
-	# Percakapan panjang dibaca per bagian supaya papan tidak
-	# menutupi nama sasaran, juga ketika tombol besar dipakai.
-	const LIMIT := 160
-	if text.length() > LIMIT:
-		var end := text.rfind(". ", LIMIT - 1) + 1
-		if end < 60:
-			end = text.rfind(" ", LIMIT)
-		if end <= 0:
-			end = LIMIT
-		_toast_queue[best]["rest"] = text.substr(end).strip_edges()
-		text = text.left(end)
-	else:
-		_toast_queue.remove_at(best)
-	_toast.text = text
-	_position_toast()
-	_toast.visible = true
-	_toast_bg.visible = true
-	_toast_until = Time.get_ticks_msec() / 1000.0 \
-		+ clampf(3.2 + float(text.length()) / 34.0, 3.6, 9.0)
+	HudMessages.show_next_toast(self)
 
 
 func _position_toast() -> void:
-	if _toast.text == "":
-		return
-	var text := _toast.text
-	var vp := get_viewport().get_visible_rect().size
-	var right_margin := 366.0 if _dewa else maxf(300.0, _modes.interact.size.x + 32)
-	var width := minf(640, vp.x - _safe.x - _safe.z - 300 - right_margin)
-	var left := clampf(-width * 0.5, _safe.x + 300 - vp.x * 0.5,
-		vp.x * 0.5 - _safe.z - right_margin - width)
-	var font := _toast.get_theme_font("font")
-	var lines := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER,
-		width - 24, _toast.get_theme_font_size("font_size"))
-	var top: float = _guide.offset_bottom + 12 if _guide.visible else _guide.offset_top
-	for ctrl in [_toast, _toast_bg]:
-		var inset := 12 if ctrl == _toast else 0
-		ctrl.offset_left = left + inset
-		ctrl.offset_right = left + width - inset
-		ctrl.offset_top = top
-		ctrl.offset_bottom = top + 22 + lines.y
+	HudMessages.position_toast(self)
+
+
+func _position_guide() -> void:
+	HudMessages.position_guide(self)
 
 
 func _update_safe_area() -> void:
@@ -437,14 +357,7 @@ func _on_viewport_resized() -> void:
 		- (176 if _dewa else 0)
 	_status_card.position = Vector2(20 + _safe.x, 20 + _safe.y)
 	_modes.layout(vp, _safe)
-	# Sisakan ruang untuk jam dan panel kanan, juga pada ukuran UI besar.
-	var margin := maxf(300.0, _modes.interact.size.x + 32)
-	var guide_w := minf(660, vp.x - _safe.x - _safe.z - 2 * margin)
-	_guide.offset_left = (_safe.x - _safe.z - guide_w) * 0.5
-	_guide.offset_right = _guide.offset_left + guide_w
-	_guide.offset_top = _modes.clock_pill.get_rect().end.y + 12
-	_guide.offset_bottom = _guide.offset_top + 80
-	_position_toast()
+	_position_guide()
 	_work_panel.offset_right = minf(270, vp.x * 0.5 + _cluster.offset_left - 16)
 	_work_panel.offset_left = _work_panel.offset_right - 540
 	_actions.resize(vp, _safe)

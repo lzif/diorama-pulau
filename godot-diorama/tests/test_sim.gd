@@ -142,7 +142,7 @@ func _init() -> void:
 	check(not fallback.is_empty() and int(fallback.get("seed", 0)) == 424242,
 		"save rusak jatuh ke backup")
 	var migrated = SaveManager.migrate({"schema_version": 1, "seed": 7})
-	check(int(migrated["schema_version"]) == 9, "migrasi schema v1 ke v9")
+	check(int(migrated["schema_version"]) == 10, "migrasi schema v1 ke v10")
 	check(SaveManager.catchup_minutes(1000, 1000 + 86400 * 30) == 1440,
 		"catch-up dibatasi satu hari game")
 
@@ -196,7 +196,7 @@ func _init() -> void:
 		"saved_unix": 12345}))
 	vf.close()
 	var v1_loaded = SaveManager.load_dict(v1_path)
-	check(int(v1_loaded.get("schema_version", 0)) == 9
+	check(int(v1_loaded.get("schema_version", 0)) == 10
 		and int(v1_loaded.get("seed", 0)) == 99,
 		"save v1 termigrasi lewat load file")
 	var v1_state = SimState.restore(v1_loaded, occupied())
@@ -1063,9 +1063,9 @@ func _init() -> void:
 		"persons": [], "saved_unix": 999}))
 	v2f.close()
 	var v2_loaded = SaveManager.load_dict(v2_path)
-	check(int(v2_loaded.get("schema_version", 0)) == 9
+	check(int(v2_loaded.get("schema_version", 0)) == 10
 		and v2_loaded.has("claimed_old_person_ids"),
-		"save v2 termigrasi ke v9")
+		"save v2 termigrasi ke v10")
 
 
 	# --- Fix round v2.2 dari re-review v2.1 ---

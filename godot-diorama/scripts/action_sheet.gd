@@ -192,8 +192,11 @@ func refresh() -> void:
 	title.text = _hud._context_label if _which == "Lainnya" else _which
 	_market_stock.visible = _which == "Lainnya" and _hud._context_kind == "pasar" \
 		and _hud.market_stock != ""
+	if _which == "Lainnya" and _hud._context_kind == "warga" and _hud.person_note != "":
+		_market_stock.visible = true
 	if _market_stock.visible:
-		_market_stock.text = _hud.market_stock.replace("\n", "       •       ")
+		_market_stock.text = _hud.market_stock.replace("\n", "       •       ") \
+			if _hud._context_kind == "pasar" else _hud.person_note
 	title.add_theme_font_size_override("font_size", 24 if _which == "Bangun" and wood == 0 else 28)
 	if _which == "Kuasa":
 		title.text = "Kuasa  ·  desa %s  ·  %.0f bara  ·  %.0f percaya" % [village, bara, percaya]

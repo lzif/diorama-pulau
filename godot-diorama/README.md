@@ -1,6 +1,29 @@
 # Diorama Pulau — Godot 4 Android
 
-## 0.11.0 · Pasar Dua Desa · code 32
+## 0.12.0 · Janji Seporsi · code 35
+
+Ketika tasmu kosong, dekati warga yang lapar dan tidak membawa pangan.
+**Janji Seporsi** menawarkan satu bekal dalam enam jam game. Tahan 0,8
+detik untuk mengucapkannya; janji memakai lima menit. Cari pangan lewat
+kerja atau pasar, lalu gunakan **Beri Pangan** pada orang yang sama.
+Nama, desa, dan jam tenggat tetap terlihat di bawah jam permainan.
+
+Janji tidak memberi hadiah saat diucapkan. Menepatinya menambah hormat 1
+di luar pemberian biasa dan meninggalkan ingatan baik. Mengingkarinya
+mengurangi hormat dan sayang masing-masing 2; penerima mengingatnya.
+Hasil masuk Kronik. Tidak berjanji sama sekali tidak dihukum.
+
+- Satu janji aktif per wajah dan jeda 24 jam game sejak berjanji.
+  Jika sudah membawa pangan, berikan langsung.
+- Warga tetap makan dan bekerja. Sudah kenyang tidak membatalkan janji
+  bekal. Menjual ke lumbung, merayu, atau memberi warga lain tidak melunasi.
+- Tidur dan waktu catch-up tetap menghitung tenggat. Janji gugur tanpa
+  denda jika penerima mati. Kematian pemain menutup janji wajah lama;
+  wajah baru tidak mewarisi kewajiban atau reputasi itu.
+- Simpanan naik ke skema 10. Save lama tetap terbaca, tanpa janji buatan.
+  Janji NPC timbal balik dan pelacak lokasi penerima belum dibangun.
+
+### Pasar Dua Desa
 
 Ketuk tenda bergaris di desa A atau B. Di atas pilihan ada stok desa
 dalam satuan utuh dan isi tasmu. Kedua lapak dalam satu desa berbagi
@@ -40,7 +63,7 @@ tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
 - **Jeda** juga memuat status, Kronik, Gelar, Faksi, Pengaturan dan Debug.
   Ukuran UI, suara, sensitivitas kamera dan tampilan FPS ada di Pengaturan.
   Simulasi berhenti saat menu atau lembar terbuka.
-- Lihat [peta 45 aksi dan aturan sentuh](../DESAIN-UI-090.md)
+- Lihat [peta 46 aksi dan aturan sentuh](../DESAIN-UI-090.md)
   serta [status verifikasi](../PROGRESS.md).
 
 ## Riwayat kendali sebelum 0.9.0
@@ -140,6 +163,10 @@ dan kuasa dewa penuh, semuanya named limit keputusan pemilik.
 
 ## Build ulang APK
 
+Lane 0.12.0 hanya menyiapkan kode dan pengujian Linux. Build signed serta
+rilis APK dilakukan koordinator dengan kunci yang sama seperti instalasi
+lama; box lane ini tidak menyimpan signing keystore.
+
 Rilis 0.11.0 memakai Godot 4.8.stable.official (6b1d9928d) dan template
 Android rilis yang sama, OpenJDK 21, Android SDK platform 36 dan
 build-tools 36.1.0. Pasang template di direktori template Godot
@@ -152,9 +179,9 @@ memerlukan sertifikat yang sama.
 
 ```sh
 godot --headless --path . --import
-godot --headless --path . --export-release Android ../diorama-pulau-v0.11.0.apk
-apksigner verify --verbose ../diorama-pulau-v0.11.0.apk
-aapt2 dump badging ../diorama-pulau-v0.11.0.apk
+godot --headless --path . --export-release Android ../diorama-pulau-v0.12.0.apk
+apksigner verify --verbose ../diorama-pulau-v0.12.0.apk
+aapt2 dump badging ../diorama-pulau-v0.12.0.apk
 ```
 
 Paket `id.luki.dioramapulau` memakai arm64-v8a, Mobile Vulkan, orientasi

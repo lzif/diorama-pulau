@@ -10,6 +10,7 @@ const RED := Color("ff8a7a")
 var explore: PanelContainer
 var clock_pill: PanelContainer
 var clock_label: Label
+var promise_label: Label
 var shortcuts: VBoxContainer
 var interact: PanelContainer
 var interact_title: Label
@@ -69,7 +70,15 @@ func _build_clock() -> void:
 	clock_pill.name = "ExploreClock"
 	clock_label = _hud._label("", 19)
 	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	clock_pill.add_child(clock_label)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 5)
+	clock_pill.add_child(box)
+	box.add_child(clock_label)
+	promise_label = _hud._label("", 16, ORANGE)
+	promise_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	promise_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	promise_label.hide()
+	box.add_child(promise_label)
 	_hud.add_child(clock_pill)
 
 
@@ -98,6 +107,7 @@ func _build_interact() -> void:
 	interact_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	interact_box.add_child(interact_title)
 	_stock = _hud._label("", 16)
+	_stock.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_stock.hide()
 	interact_box.add_child(_stock)
 	_hud.add_child(interact)
@@ -113,6 +123,14 @@ func set_clock(text: String) -> void:
 	clock_label.text = text
 
 
+func set_promise(text: String) -> void:
+	if promise_label.text == text:
+		return
+	promise_label.text = text
+	promise_label.visible = text != ""
+	clock_pill.reset_size.call_deferred()
+
+
 func layout(vp: Vector2, safe: Vector4) -> void:
 	explore.position = Vector2(20 + safe.x, 20 + safe.y)
 	explore.size = Vector2(214, 86)
@@ -120,7 +138,7 @@ func layout(vp: Vector2, safe: Vector4) -> void:
 	clock_pill.position = Vector2((vp.x - 330) * 0.5, 20 + safe.y)
 	shortcuts.position = Vector2(vp.x - safe.z - 158, 104 + safe.y)
 	shortcuts.size = Vector2(132, 172)
-	var w := minf(vp.x * 0.22, 300.0) * ui_scale
+	var w := minf(vp.x * 0.22, 300.0 * ui_scale)
 	interact.custom_minimum_size = Vector2(w, 0)
 	interact.size = Vector2(w, 0)
 	interact.position = Vector2(vp.x - safe.z - w - 16, _hud._top_row.offset_bottom + 12)
@@ -144,20 +162,21 @@ func refresh_interact(kind: String, label_text: String, previews: Dictionary, mo
 	# hanya aksi sekunder supaya tidak dobel dan tidak mengintimidasi.
 	var primary_id: String = "bicara" if kind == "warga" else HudData.CONTEXTS[kind][0]
 	var all_ids: Array = ["bicara", "bantu", "beri-makanan", "ambil-makanan"] if kind == "warga" else HudData.CONTEXTS[kind][2].slice(0, 4)
+	if kind == "warga" and previews.get("janji-pangan", {}).get("ok", false):
+		all_ids[3] = "janji-pangan"
 	var ids: Array = all_ids.filter(func(id): return id != primary_id).slice(0, 3)
 	if ids.is_empty() and HudData.CONTEXTS[kind][2].size() <= all_ids.size():
-		# Sasaran satu aksi: primer kanan bawah cukup, panel kosong
-		# kanan atas hanya mengintimidasi.
 		interact.visible = false
 		shortcuts.visible = not modal and not dewa
 		_signature = ""
 		return
 	# Hanya bangun ulang jika susunan atau warna tombol berubah.
 	# Posisi warga, isi tas dan jeda berubah selama panel terbuka.
-	var sig := kind
-	_stock.visible = kind == "pasar" and _hud.market_stock != ""
+	var sig := kind + str(ids)
+	_stock.visible = (kind == "pasar" and _hud.market_stock != "") \
+		or (kind == "warga" and _hud.person_note != "")
 	if _stock.visible:
-		_stock.text = _hud.market_stock
+		_stock.text = _hud.market_stock if kind == "pasar" else _hud.person_note
 		_stock.add_theme_font_size_override("font_size", int(16 * ui_scale))
 	for id in ids:
 		var p: Dictionary = previews.get(id, {})
@@ -180,6 +199,8 @@ func refresh_interact(kind: String, label_text: String, previews: Dictionary, mo
 		var text := String(prev.get("label", info[0])) + "\n" + String(prev.get("cost", info[2]))
 		if kind == "pasar":
 			text = _market_action(id, prev, ok, danger)
+		elif id == "janji-pangan":
+			text = "Janji Seporsi · 5 mnt\n" + String(prev.get("desc_short", "1 pangan dalam 6 jam · ingkar diingat"))
 		if danger:
 			text = "Tahan · " + text
 		if not ok and kind != "pasar":

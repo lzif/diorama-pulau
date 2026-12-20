@@ -10,6 +10,7 @@ const TEAL_LIGHT := Color(0.561, 0.910, 0.847)
 const DANGER := Color(1.0, 0.702, 0.639)
 
 const ICONS := {
+	"janji-pangan": "promise",
 	"bicara": "talk", "beri-makanan": "give", "ambil-makanan": "take",
 	"beri-kayu": "give", "ambil-kayu": "take", "bantu": "work",
 	"beli-pangan": "buy", "jual-pangan": "sell",
@@ -34,6 +35,7 @@ const ICONS := {
 ## Label pendek sel. Nama sasaran lengkap ada di judul sheet
 ## dan deskripsi, sel cukup kata kerjanya.
 const SHORT := {
+	"janji-pangan": "Janji Seporsi",
 	"bantu": "Bantu Kerja", "ritual": "Ritual", "ramal": "Ramal",
 	"sembuh": "Rawat Sakit", "pompa": "Pompa", "tidur": "Tidur",
 	"beri-makanan": "Beri Pangan", "ambil-makanan": "Ambil Pangan",
@@ -78,6 +80,14 @@ class IconBadge:
 		var red := Color(0.92, 0.45, 0.38)
 		var gold := Color(0.95, 0.78, 0.38)
 		match kind:
+			"promise":
+				# Bekal dengan simpul janji: mangkuk dan pita, bukan ikon quest.
+				draw_arc(c + Vector2(0, 2) * s, 12 * s, 0, PI, 24, cream, 4 * s)
+				draw_line(c + Vector2(-14, 2) * s, c + Vector2(14, 2) * s, cream, 3 * s)
+				draw_line(c + Vector2(0, -16) * s, c + Vector2(0, 0) * s, gold, 3 * s)
+				draw_polyline(PackedVector2Array([c + Vector2(-10, -16) * s,
+					c + Vector2(0, -9) * s, c + Vector2(10, -16) * s,
+					c + Vector2(0, -16) * s, c + Vector2(-10, -16) * s]), gold, 2 * s)
 			"tree":
 				draw_rect(Rect2(c + Vector2(-3, 2) * s, Vector2(6, 16) * s), wood)
 				draw_colored_polygon(PackedVector2Array([

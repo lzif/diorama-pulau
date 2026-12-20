@@ -6,7 +6,7 @@ const Hud = preload("res://scripts/hud.gd")
 const SimPreview = preload("res://scripts/sim/sim_preview.gd")
 const Ui = preload("res://tests/ui_tools.gd")
 const RISK := ["pukul", "ancam", "hancurkan", "kuasa", "buru", "ambil-jatah",
-	"uap", "bohong", "mengaku", "ambil-makanan", "ambil-kayu"]
+	"uap", "bohong", "mengaku", "ambil-makanan", "ambil-kayu", "janji-pangan"]
 
 var failures := 0
 var passes := 0
@@ -119,8 +119,8 @@ func _test_pages(hud, safe: Vector4) -> void:
 			Ui.tap(sheet.next_btn)
 		hud._close_sheet()
 	var missing := SimPreview.ACTIONS.filter(func(id): return not visited.has(id))
-	_check(missing.is_empty() and visited.size() == 45, "45 aksi tersedia · hilang %s" % [missing])
-	_check(holds.size() == RISK.size() and holds.has_all(RISK), "sebelas aksi perlu tahan")
+	_check(missing.is_empty() and visited.size() == 46, "46 aksi tersedia · hilang %s" % [missing])
+	_check(holds.size() == RISK.size() and holds.has_all(RISK), "dua belas aksi perlu tahan")
 	_check(errors.is_empty(), "teks utuh dan navigasi tetap, inset %s · %s" % [safe, errors])
 
 

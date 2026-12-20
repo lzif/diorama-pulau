@@ -25,6 +25,7 @@ func kill_npc(person, cause: String) -> void:
 	person.death_day = state.day
 	person.activity = "mati"
 	e.followers.on_death(person)
+	e.promises.on_death(person)
 	person.path.clear()
 	state.add_chronicle("kematian", "%s (%s desa %s) mati, %s." % [
 		person.display_name, person.job, person.village, cause])
@@ -64,6 +65,7 @@ func die_and_respawn(cause: String) -> String:
 	old.health = 0.0
 	old.death_day = state.day
 	e.followers.on_death(old)
+	e.promises.on_death(old)
 	state.deaths += 1
 	var old_rep = state.reputation.get("warga:" + str(old.person_id),
 		[0, 0, 0, 0])

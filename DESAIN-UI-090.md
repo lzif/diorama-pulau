@@ -1,4 +1,4 @@
-# Diorama Pulau 0.11.0 · Kendali dari sasaran
+# Diorama Pulau 0.12.0 · Kendali dari sasaran
 
 ## Pilih sasaran dulu (noun-first)
 
@@ -14,6 +14,13 @@ stok desa serta isi tas. Panji muncul saat desa mampu membayar 2 kayu
 untuk 2 pangan. Lihat [aturan Pasar Dua Desa](godot-diorama/README.md).
 Tindakan barter terikat ID lapak. Harga, tahap bantuan dan risiko terhadap
 pesta diperiksa ulang saat jari diangkat.
+
+Pada warga lapar tanpa bekal, tas pemain kosong memunculkan **Janji
+Seporsi** di tempat pilihan Ambil pada panel cepat. Tetap empat tindakan
+dan satu Lainnya. Kartu memuat tenggat serta risiko ingkar dan meminta
+tahan. Janji aktif muncul ringkas di bawah jam; **Beri Pangan** pada
+penerima menepatinya. Tidak ada panel quest. Panel Interaksi dibatasi
+22% lebar termasuk pada pengaturan ukuran Besar.
 
 Jempol kiri menggerakkan analog mengambang. Ketukan singkat di kiri di luar
 cakram analog tetap bisa memilih sasaran. Seret di luar zona analog untuk
@@ -36,7 +43,7 @@ kiri. Angka lengkap tersedia saat jeda.
 3. Tanda **Tahan** dan kemajuan isi menyertai tindakan berisiko. Tahan minimal 0,8 detik sampai penanda kartu berubah menjadi **Lepas**, lalu lepas di dalam untuk menyetujui sekali. Perintah mematikan pemain di Debug juga meminta tahan. Lepas cepat, geser keluar atau kehilangan fokus membatalkan. Peringatan irigasi putus permanen harus terlihat sebelum menghancurkan sumur atau ladang.
 4. Pindah halaman hanya lewat navigasi yang disengaja. Perubahan biaya atau kesiapan memperbarui sel di tempat. Satu jari lain tidak dapat menukar sasaran, membalik halaman atau menyelesaikan tahan.
 
-## Peta 45 aksi
+## Peta 46 aksi
 
 Ketuk warga atau pilih Lainnya pada panelnya untuk tindakan sosial. Sumur yang terjangkau juga bisa dioperasikan dari lembar warga dekat sumur. Lahan menyediakan pintasan Bangun. Pilihan pesta ikut muncul di lembar sasaran dan Diri saat pesta aktif di sekitar pemain.
 
@@ -45,6 +52,7 @@ Kolom terakhir menyebut ID simulasi yang perlu ditahan. ID lain dalam baris yang
 | Sasaran atau jalur | Aksi yang tersedia | Tahan |
 | --- | --- | --- |
 | Warga | `bicara`, `bantu`, `beri-makanan`, `beri-kayu`, `ambil-makanan`, `ambil-kayu`, `luruskan`, `mengaku`, `pukul` | `ambil-makanan`, `ambil-kayu`, `mengaku`, `pukul` |
+| Warga yang butuh bekal ketika tas pemain kosong | `janji-pangan`; ditepati lewat `beri-makanan` | `janji-pangan` |
 | Warga yang menuduh | `bohong`, `rayu`, `ancam` | `bohong`, `ancam` |
 | Warga sesuai keahlian dan ikatan | `minta-rawat`, `ajak-ikut`, `minta-bekal`, `titip-penerus` | — |
 | Pesta yang sedang berlangsung di sekitar pemain | `urunan-pesta`, `ambil-jatah`, `abaikan-pesta` | `ambil-jatah` |
@@ -67,6 +75,7 @@ Papan kayu gelap dengan tepi potongan madu, lis tipis dan bayangan pendek member
 
 - `tests/test_world_pick.gd` mengirim event sentuh dan mouse ke dunia. Cek sasaran yang berpapasan, terhalang, menjauh, berganti pekerjaan atau mati, termasuk cubit cepat dan pompa yang padam saat disentuh.
 - `tests/test_action_sheet.gd` menelusuri halaman sampai ID terakhir. Periksa teks, inset, penanda tahan, navigasi, bayangan, pembatalan dan konfirmasi.
-- `tests/test_ui_090.gd` memeriksa tombol primer, sebelas aksi tahan, pesan panjang, analog, Jeda, kamera, pengaturan dan kapan Kronik disusun.
+- `tests/test_ui_090.gd` memeriksa tombol primer, dua belas aksi tahan, pesan panjang, analog, Jeda, kamera, pengaturan dan kapan Kronik disusun.
+- `tests/test_promise_ui.gd` memeriksa janji melalui sentuhan, pembatalan saat penerima menjauh, barter dan pelunasan, serta pengingat pada dua resolusi dan tiga ukuran UI.
 - `tests/test_market_ui.gd` memeriksa tiga ukuran UI, dua arah barter, risiko pesta dan pembatalan saat harga berubah. `tests/test_market_stalls.gd` memeriksa panji, bagian tenda yang bisa diketuk serta penghalang di depan lapak.
 - Pada HP, ulangi dari instalasi lama dengan simpanan yang sudah terisi. Coba menggerakkan analog sambil mengetuk tindakan, membatalkan tahan saat aplikasi berpindah ke latar, dan menempatkan pagar setelah keluar dari Dewa. Periksa tepi layar, ukuran tombol, suara serta kelancaran kamera.

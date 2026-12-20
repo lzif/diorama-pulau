@@ -32,7 +32,7 @@ const BED_KINDS = ["rumah", "rumah-pemain", "kuil"]
 const DESTROY_KINDS = ["pagar", "peti", "pohon-tanam", "pohon",
 	"rumah", "rumah-pemain", "kuil", "bengkel", "pasar", "sumur",
 	"ladang", "gudang", "menara", "tembok", "alat", "mesin", "tambang"]
-const PERSON_ACTIONS = ["bicara", "beri-makanan", "ambil-makanan",
+const PERSON_ACTIONS = ["janji-pangan", "bicara", "beri-makanan", "ambil-makanan",
 	"beri-kayu", "ambil-kayu", "pukul", "luruskan", "mengaku",
 	"bohong", "rayu", "ancam", "minta-rawat", "ajak-ikut",
 	"minta-bekal", "titip-penerus", "uap"]
@@ -279,7 +279,7 @@ func _resolve_person_action(r: Dictionary, me, action: String,
 	if not _resolve_person(r, me, person_id, no_target):
 		# Label tetap menyebut aksi supaya baris sheet terbaca.
 		r["label"] = {
-			"bicara": "Bicara", "beri-makanan": "Beri Pangan",
+			"janji-pangan": "Janji Seporsi", "bicara": "Bicara", "beri-makanan": "Beri Pangan",
 			"ambil-makanan": "Ambil Pangan", "beri-kayu": "Beri Kayu",
 			"ambil-kayu": "Ambil Kayu", "pukul": "Pukul",
 			"luruskan": "Luruskan Rumor", "mengaku": "Mengaku Identitas",
@@ -291,6 +291,15 @@ func _resolve_person_action(r: Dictionary, me, action: String,
 	var near = r["person"]
 	var nm = near.display_name
 	match action:
+		"janji-pangan":
+			r["label"] = "Janji Seporsi"
+			r["danger"] = true
+			r["desc"] = "Bawa 1 pangan untuk %s sebelum %s. Ingkar: hormat −2, sayang −2." % [
+				nm, e.promises.deadline_text()]
+			r["desc_short"] = "1 pangan sebelum %s · ingkar −2 hormat/sayang" % e.promises.deadline_text()
+			var refusal: String = e.promises.refusal(me, near)
+			if refusal != "":
+				return _fail(r, refusal)
 		"bicara":
 			r["label"] = "Bicara ke " + nm
 			r["desc"] = "%s, %s, lagi %s" % [nm, near.job, near.activity]
@@ -309,6 +318,11 @@ func _resolve_person_action(r: Dictionary, me, action: String,
 					item, have, nm]
 				if have <= 0:
 					return _fail(r, "Kamu kosong, tidak ada %s untuk diberi." % item)
+				if action == "beri-makanan" and e.promises.active_for(near):
+					r["desc"] = "Tepati janji kepada %s: beri 1 pangan sebelum %s." % [
+						nm, e.promises.deadline_text(state.food_promise.due_tick - state.tick_count)]
+					r["desc_short"] = "Tepati janji · sebelum %s" % \
+						e.promises.deadline_text(state.food_promise.due_tick - state.tick_count)
 			else:
 				var have2 = near.food if item == "pangan" else near.wood
 				r["desc"] = "%s membawa %d %s, saksi mengingat" % [

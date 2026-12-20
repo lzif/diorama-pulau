@@ -326,8 +326,8 @@ func _test_migration() -> void:
 	f.close()
 	var r = SaveManager.load_with_status(path_save)
 	check(r["status"] == "ok"
-		and int(r["dict"]["schema_version"]) == 9,
-		"save v8 termigrasi ke v9")
+		and int(r["dict"]["schema_version"]) == 10,
+		"save v8 termigrasi ke v10")
 	var restored = SimState.restore(r["dict"], occupied())
 	check(restored.persons[1].preferred_heir_id == -1,
 		"titipan lama default tidak ada")
