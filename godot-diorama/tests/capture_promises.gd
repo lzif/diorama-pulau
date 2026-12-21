@@ -68,7 +68,7 @@ func _run() -> void:
 		hud._apply_settings(false)
 		await Fixture.refresh(game, near)
 		await _capture(out, "janji-aktif-" + hud.UI_NAMES[idx].to_lower())
-	hud.set_guide("Bantu Kerja di ladang atau beli pangan di pasar. Makan lewat Jeda → Diri.")
+	hud.set_guide("Janji masih aktif. Beri Pangan sebelum tenggat untuk menepatinya.")
 	await _capture(out, "janji-dan-panduan")
 	hud.set_guide("")
 	hud.ui_scale_idx = 1

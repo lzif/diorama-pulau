@@ -1,7 +1,7 @@
 extends SceneTree
 ## Uji fase 8: menjawab tuduhan pengambilan.
 ## Saksi lawan pembawa kabar, tiga jawaban, cooldown bersama,
-## Luruskan tepat satu sumber, migrasi v4 ke v6, Sim30 skenario.
+## Bohong tepat satu sumber, migrasi v4 ke v6, Sim30 skenario.
 
 const SimState = preload("res://scripts/sim/sim_state.gd")
 const SimEngine = preload("res://scripts/sim/sim_engine.gd")
@@ -198,7 +198,7 @@ func _test_two_sources_clarify() -> void:
 	var engine = pair[1]
 	var me = state.player()
 	var holder = state.persons[1]
-	# Dua sumber subjek sama, Luruskan hanya menyasar satu.
+	# Dua sumber subjek sama, Bohong hanya menyasar satu.
 	state.rumors = [
 		{"rumor_id": 41, "kind": "ambil", "subject": me.person_id,
 			"text": "Pendatang mengambil makanan.", "strength": -2.0,
@@ -213,13 +213,13 @@ func _test_two_sources_clarify() -> void:
 	state.remember(holder, "rumor", me.person_id, -1.6,
 		"Kata orang, pendatang mengambil makanan.", 41, "rumor", "ambil")
 	holder.pos = me.pos + Vector2(1.0, 0)
-	var msg = engine.do_action("luruskan")
-	check(msg.contains("meluruskan"), "luruskan berhasil ke pemegang rumor")
-	check(absf(float(state.rumors[0]["strength"]) - -1.4) < 0.01,
-		"sumber yang diluruskan mengecil")
+	var msg = engine.do_action("bohong")
+	check(msg.contains("ragu"), "bohong berhasil ke pemegang rumor")
+	check(absf(float(state.rumors[0]["strength"]) - -1.0) < 0.01,
+		"sumber yang dibantah mengecil")
 	check(float(state.rumors[1]["strength"]) == -3.0
 		and state.rumors[1]["clarified_by"].is_empty(),
-		"sumber kedua subjek sama tidak disentuh luruskan")
+		"sumber kedua subjek sama tidak disentuh bohong")
 	# Ingatan lama tanpa rumor_id: klarifikasi lokal saja.
 	var pair2 = make_state(81004)
 	var state2 = pair2[0]
@@ -236,7 +236,7 @@ func _test_two_sources_clarify() -> void:
 		"strength": -1.6, "day": state2.day,
 		"text": "Kata orang, pendatang mengambil makanan."})
 	holder2.pos = me2.pos + Vector2(1.0, 0)
-	engine2.do_action("luruskan")
+	engine2.do_action("bohong")
 	check(float(state2.rumors[0]["strength"]) == -2.0,
 		"ingatan lama tanpa ID hanya klarifikasi lokal")
 
@@ -437,7 +437,7 @@ func _test_migration() -> void:
 
 
 func _test_sim30_scenario() -> void:
-	# Skenario pemicu: ambil, kabar menyebar, diluruskan, hari ke-14
+	# Skenario pemicu: ambil, kabar menyebar, dibantah, hari ke-14
 	# tidak ada sebar ulang atau sumber lama. Rumor kedua menua normal.
 	var state = SimState.create(occupied(), 777)
 	var engine = SimEngine.new(state)
@@ -456,10 +456,10 @@ func _test_sim30_scenario() -> void:
 		if not memory_of(p, "rumor", me.person_id).is_empty():
 			holder = p
 			break
-	check(holder != null, "skenario Sim30 kabar menyebar sebelum diluruskan")
+	check(holder != null, "skenario Sim30 kabar menyebar sebelum dibantah")
 	if holder != null:
 		me.pos = holder.pos + Vector2(1.0, 0)
-		engine.do_action("luruskan")
+		engine.do_action("bohong")
 	# Rumor kedua lahir hari ke-3 dari kejadian lain.
 	var victim2 = state.persons[2]
 	me.pos = victim2.pos + Vector2(1.0, 0)
@@ -482,7 +482,7 @@ func _test_sim30_scenario() -> void:
 					and String(m.get("event_kind", "")) == "ambil":
 				respread = true
 		check(not respread,
-			"yang sudah diluruskan tidak kena sebar ulang")
+			"yang sudah dibantah tidak kena sebar ulang")
 	for i in 17 * 1440:
 		engine.tick()
 	var alive = 0

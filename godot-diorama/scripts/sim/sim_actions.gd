@@ -1,5 +1,5 @@
 extends RefCounted
-## Kata kerja pemain: beri ambil, barter, bantu, tidur, luruskan, mengaku.
+## Kata kerja pemain: beri ambil, barter, bantu, tidur, mengaku.
 ## Modul aturan yang dipanggil SimEngine. State dibagi, bukan disalin.
 
 const Geo = preload("res://scripts/geo.gd")
@@ -53,16 +53,13 @@ func _give_take(action: String, me, near) -> String:
 	if state.tension_food and item == "makanan" \
 			and near.village == state.tension_village:
 		state.tension_exploit += 1
-		if state.tension_exploit >= 3:
-			e._resolve_tension("manfaatkan")
 	state.witness(me.pos, "ambil", me.person_id, -2.5,
 		"Pendatang mengambil %s dari %s." % [item, near.display_name])
 	return "Kamu mengambil %s dari %s. Dia melihatnya." % [item, near.display_name]
 
 
 ## Terapkan penawaran yang baru lolos resolver, sebelum waktu maju.
-## Stok desa berubah tepat berkebalikan dengan tas. Bonus penuntasan
-## krisis masuk sesudah pangan diserahkan supaya barter selalu utuh.
+## Stok desa berubah tepat berkebalikan dengan tas.
 func _barter(me, village: String, plan: Dictionary) -> String:
 	me.food += plan.food_delta
 	me.wood += plan.wood_delta
@@ -72,28 +69,18 @@ func _barter(me, village: String, plan: Dictionary) -> String:
 		village, plan.food_delta, plan.wood_delta]
 	if plan.market_help > 0:
 		state.tension_help = plan.market_help
-		if plan.market_help >= 3:
-			e._resolve_tension("bantu")
-			msg += " · Krisis selesai"
-		else:
-			msg += " · Bantuan %d/3" % plan.market_help
 	return msg
 
 
 ## Satu rencana bantu murni untuk preview dan eksekusi.
-## Menghitung desa, kemajuan bantuan krisis, bonus penyelesaian,
-## produksi, jenis upah, dan kepastiannya tanpa mengubah state
-## dan tanpa mengundi RNG. Bonus krisis masuk sebelum produksi
-## dan upah, persis urutan eksekusi, jadi tombol tidak pernah
-## menjanjikan hasil yang berbeda dari yang diterima.
 func help_plan(me, near, locked_place = null) -> Dictionary:
 	var b = locked_place if locked_place != null else state.world.nearest(
 		me.pos, ["ladang", "bengkel", "kuil", "pasar", "sumur"], 7.0)
 	var plan := {"building": b, "person": near, "village": "",
 		"branch": "none", "wage_kind": "tanpa", "wage_text": "",
 		"wage_short": "tanpa upah", "certain": false,
-		"production": 0.0, "bonus": 0.0, "help_progress": state.tension_help,
-		"completes_tension": false, "field_before": 0.0,
+		"production": 0.0,
+		"field_before": 0.0,
 		"field_after": 0.0, "has_tool": false}
 	if b == null and near == null:
 		plan["wage_text"] = "dekati tempat kerja atau warga"
@@ -106,8 +93,8 @@ func help_plan(me, near, locked_place = null) -> Dictionary:
 		plan["branch"] = "bengkel"
 		if not bool(state.workshop_by_village.get(b.village, false)):
 			plan["wage_kind"] = "bara"
-			plan["wage_short"] = "angkut bara"
-			plan["wage_text"] = "angkut bara, bengkel desa %s jalan lagi" % b.village
+			plan["wage_short"] = "tanpa upah"
+			plan["wage_text"] = "tanpa upah, angkut bara agar bengkel desa %s jalan lagi" % b.village
 		elif float(state.coal_by_village[b.village]) < 0.5:
 			plan["wage_text"] = "bengkel kehabisan bara, belum ada hasil"
 		else:
@@ -116,17 +103,6 @@ func help_plan(me, near, locked_place = null) -> Dictionary:
 			plan["certain"] = true
 			plan["wage_text"] = "upah 1 kayu, bara desa %s -0,5" % b.village
 		return plan
-	# Kemajuan krisis hanya dari tempat lokal desa krisis, bukan
-	# bantu warga langsung dan bukan bengkel. Bonus penyelesaian
-	# 18 pangan masuk lumbung sebelum produksi dan upah dihitung.
-	var helps_tension = state.tension_food and b != null \
-		and b.village == state.tension_village
-	if helps_tension:
-		plan["help_progress"] = state.tension_help + 1
-		plan["completes_tension"] = plan["help_progress"] >= 3
-	if plan["completes_tension"]:
-		plan["bonus"] = clampf(120.0 - plan["field_before"], 0.0, 18.0)
-		plan["field_after"] = plan["field_before"] + plan["bonus"]
 	if b != null and b.kind == "kuil":
 		plan["branch"] = "kuil"
 		if plan["field_after"] > 40.0:
@@ -134,7 +110,7 @@ func help_plan(me, near, locked_place = null) -> Dictionary:
 			plan["wage_short"] = "pangan mungkin"
 			plan["wage_text"] = "percaya desa %s naik, pangan mungkin dari surplus" % village
 		else:
-			plan["wage_short"] = "percaya naik"
+			plan["wage_short"] = "tanpa upah"
 			plan["wage_text"] = "percaya desa %s naik, tanpa upah pangan" % village
 		return plan
 	plan["branch"] = "pangan"
@@ -204,21 +180,15 @@ func _help_work(me, near, locked_place = null) -> String:
 		state.coal_by_village[b.village] = float(state.coal_by_village[b.village]) - 0.5
 		me.wood += 1
 		return "Kamu bantu di bengkel, dapat 1 kayu hasil olahan."
-	# Bonus penyelesaian diterapkan tepat sekali lewat jalur
-	# krisis yang sama, sebelum produksi dan upah rencana.
-	if state.tension_food and b != null \
-			and b.village == state.tension_village:
-		state.tension_help = int(plan["help_progress"])
-		if plan["completes_tension"]:
-			e._resolve_tension("bantu")
+	if state.tension_food and state.tension_village == village:
+		state.tension_help += 1
 	if plan["branch"] == "kuil":
 		state.trust_by_village[village] = clampf(
 			float(state.trust_by_village[village]) + 2.0, 0.0, 100.0)
 		if state.witness(b.pos, "bantu-kuil", me.person_id, 1.2,
 				"Pendatang membantu kuil.") > 0:
 			state.add_reputation("kuil", me.person_id, 0, 1.5, 1.0, 0)
-		# Makanan dari kuil hanya kalau lumbung surplus sesudah
-		# bonus, dan tidak selalu. Undian hanya saat selesai,
+		# Makanan dari kuil hanya kalau lumbung surplus, dan tidak selalu. Undian hanya saat selesai,
 		# tidak pernah di preview.
 		if float(state.field_by_village[village]) > 40.0 \
 				and state.rng.randf() < 0.5:
@@ -237,7 +207,7 @@ func _help_work(me, near, locked_place = null) -> String:
 	if plan["wage_kind"] == "pangan":
 		state.field_by_village[village] = float(state.field_by_village[village]) - 1.0
 		me.food += 1
-		return "Kamu bantu kerja, desa dapat pangan, kamu dapat makanan."
+		return "Desa mendapat pangan. Upah 1 pangan masuk tasmu."
 	if float(plan["field_after"]) >= 22.0:
 		return "Kamu bantu kerja, desa dapat %s pangan. Tanpa upah · pangan untuk desa." \
 			% _fmt_amount(float(plan["production"]))
@@ -274,9 +244,9 @@ func sleep_plan(me, locked_bed = null) -> Dictionary:
 	if bed.kind == "rumah" and bed.owner_person_id > 0 \
 			and bed.owner_person_id != me.person_id:
 		pay = "bayar 1 pangan ke pemilik" if me.food > 0 \
-			else "tanpa pangan jadi utang ke pemilik"
+			else "tanpa pangan jadi utang +2 ke pemilik"
 	elif bed.kind == "rumah-pemain" and bed.owner_person_id != me.person_id:
-		pay = "menempati rumah tokoh lama, tagihan ikut"
+		pay = "rumah tokoh lama, utang +2"
 	return {"bed": bed, "advance": advance, "nap": nap,
 		"wake": int(timing["wake"]), "pay": pay}
 
@@ -319,42 +289,6 @@ func _sleep(me, locked_bed = null) -> String:
 	me.health = clampf(me.health + (6.0 if nap else 18.0), 0.0, 100.0)
 	return ("Kamu tidur siang dua jam." if nap \
 		else "Kamu tidur sampai pagi. Desa sudah bergerak tanpamu.") + sleep_note
-
-
-func _clarify_rumor(me, near) -> String:
-	if near == null:
-		return "Dekati warga yang memegang rumor tentangmu."
-	var found: Dictionary = {}
-	for m in near.memories:
-		if String(m.get("kind", "")) == "rumor" \
-				and int(m.get("actor", -1)) == me.person_id:
-			found = m
-			break
-	if found.is_empty():
-		return "Tidak ada rumor tentangmu di kepala %s." % near.display_name
-	if e._cooldown_blocked("luruskan", str(near.person_id), 240):
-		return "%s sudah mendengar penjelasanmu hari ini." % near.display_name
-	var before = float(found["strength"])
-	found["strength"] = before * 0.35
-	# Tepat satu sumber yang diluruskan ikut mengecil, sumber lain
-	# tentang orang yang sama tidak disentuh. Ingatan lama tanpa
-	# rumor_id hanya klarifikasi lokal, pasangannya tidak ditebak.
-	var target_rumor_id = int(found.get("rumor_id", -1))
-	if target_rumor_id >= 0:
-		for rumor in state.rumors:
-			if int(rumor.get("rumor_id", -2)) == target_rumor_id:
-				var clarified: Array = rumor.get("clarified_by", [])
-				if near.person_id not in clarified:
-					clarified.append(near.person_id)
-				rumor["clarified_by"] = clarified
-				var heard: Array = rumor.get("heard_by", [])
-				if near.person_id not in heard:
-					heard.append(near.person_id)
-				rumor["heard_by"] = heard
-				rumor["strength"] = float(rumor.get("strength", 0.0)) * 0.7
-				break
-	state.add_reputation(near.faction, me.person_id, 0, 0.8, 0.4, 0)
-	return "Kamu meluruskan rumor ke %s, ceritanya mengecil." % near.display_name
 
 
 ## Mengaku sebagai tokoh lama adalah klaim yang diuji warga,

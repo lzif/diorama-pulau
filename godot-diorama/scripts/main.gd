@@ -165,7 +165,6 @@ func _ready() -> void:
 			_hud.set_dewa(false)
 			_hud.set_build_stock(_sim.player().wood)
 			_refresh_lock_context(_sim.player())
-			_camera_rig.frame_build(_facing())
 		_sync_modal())
 	_hud.panel_changed.connect(func(open: bool) -> void:
 		_panel_open = open
@@ -180,12 +179,10 @@ func _ready() -> void:
 	_camera_rig.sensitivity = _hud.SENS[_hud.cam_sens_idx]
 	_ambient.set_muted(_hud._muted)
 	_hud.guide_dismissed.connect(func() -> void:
-		# Abaikan hanya menidurkan panduan sesi ini. Milestone
-		# yang belum selesai tetap ditunjuk saat aplikasi dibuka
-		# lagi, tanpa schema baru.
 		_guide_snoozed = true
-		_hud.set_guide("")
-		_hud.set_primary_override(""))
+		_sim.onboarding_stage = 99
+		_update_onboarding(_sim.player())
+		SaveManager.save(_sim))
 	_hud.build_kind_hover.connect(func(kind: String) -> void:
 		_ghost_build_kind = kind)
 	_fx = FxLayer.new()
@@ -231,6 +228,8 @@ func _modal_open() -> bool:
 
 func _sync_modal() -> void:
 	var paused := _modal_open()
+	if paused:
+		_fx.hide_floats()
 	_player.set_physics_process(not paused)
 	_camera_rig.set_process_unhandled_input(not paused)
 	_camera_rig.set_process(not paused)
@@ -240,6 +239,8 @@ func _sync_modal() -> void:
 	_hud_acc = 1.0
 	_camera_rig.clear_frame()
 	if not paused:
+		if _sheet_open == "Bangun":
+			_camera_rig.frame_build(_facing())
 		return
 	_camera_rig.frame_sheet(WorldPick.focus_point(self))
 	_clear_tap()
@@ -314,7 +315,7 @@ func _process(delta: float) -> void:
 		_camera_rig.joystick_active = not _modal_open() and _hud.joystick_active()
 		_camera_rig.joystick_pos = _hud.joystick_pos
 		if _tap_pointer != -1 and (_hud.joystick_active() or _hud.action_held()
-				or Time.get_ticks_msec() - _tap_time >= 300):
+				or (_sheet_open != "Bangun" and Time.get_ticks_msec() - _tap_time >= 300)):
 			_clear_tap()
 	if not _modal_open() and _player != null and _player.fall_impact > 0.0:
 		var fall_msg = _engine.hazard_fall(_player.fall_impact)
@@ -502,6 +503,8 @@ func _refresh_lock_context(me) -> void:
 				me.food, me.wood]
 		else:
 			_hud.market_stock = ""
+	_hud.first_greeting = _sim.onboarding_stage != 99 and not _guide_snoozed and not _sim.onboarding_done.has("bicara")
+	_hud.finding_wage = _sim.onboarding_stage != 99 and not _guide_snoozed and _sim.onboarding_done.has("bicara") and not _sim.onboarding_done.has("bantu")
 	_hud.set_action_previews(_last_previews)
 
 
@@ -580,7 +583,7 @@ func _lock_still_valid(me) -> bool:
 	if _lock_person_id > 0:
 		var p = _sim.person_by_id(_lock_person_id)
 		return p != null and p.alive and p.person_id != me.person_id \
-			and me.pos.distance_to(p.pos) <= 6.5
+			and me.pos.distance_to(p.pos) <= SimResolve.PERSON_DIST
 	if _lock_building_id > 0:
 		var b = _sim.building_by_id(_lock_building_id)
 		return b != null and b.condition > 0.0 \
@@ -642,6 +645,7 @@ func _on_hud_action(action: String, person_id: int, building_id: int,
 	if now.person_id != person_id or now.building_id != building_id \
 			or now.village != village or now.label != prev.label \
 			or now.danger != prev.danger \
+			or (_sheet_open == "Bangun" and not now.spot.is_equal_approx(prev.at)) \
 			or now.get("market_wood", 0) != prev.get("market_wood", 0) \
 			or now.get("market_help", 0) != prev.get("market_help", 0) \
 			or now.cost_resources != prev.cost_resources \
@@ -765,17 +769,19 @@ func _update_work(delta: float) -> void:
 	var cfg: Dictionary = _work.cfg.duplicate()
 	_player.stop_work()
 	_hud.set_work_progress("", 0.0)
-	# Upah pasti yang hilang selama animasi membatalkan kerja
+	# Pergantian jenis upah selama animasi membatalkan kerja
 	# tanpa biaya aksi. Waktu alami yang berlalu tetap jalan.
 	var approved = String(cfg.get("approved_wage", ""))
-	if String(cfg["action"]) == "bantu" and approved in ["pangan", "kayu"]:
+	if String(cfg["action"]) == "bantu":
 		var now = _engine.resolver.resolve("bantu",
 			int(cfg.get("approved_person_id", -1)),
 			int(cfg.get("approved_building_id", -1)),
 			cfg["facing"], true)
 		if String(now.get("wage_kind", "")) != approved:
 			_work.cleanup(true)
-			var cancel_msg = "Batal, upah %s yang dijanjikan sudah hilang. Tidak ada biaya." % approved
+			var cancel_msg := "Tawaran kerja berubah. Batal tanpa biaya."
+			if approved in ["pangan", "kayu"]:
+				cancel_msg = "Batal, upah %s yang dijanjikan sudah hilang. Tidak ada biaya." % approved
 			_engine.last_result = {"ok": false, "text": cancel_msg,
 				"action": "bantu", "reason": "upah berubah",
 				"cost_minutes": 0, "food_delta": 0, "wood_delta": 0}
@@ -786,20 +792,22 @@ func _update_work(delta: float) -> void:
 	# atau berubah batal nol biaya, pohon dipulihkan.
 	_commit_action(String(cfg["action"]), int(cfg["person_id"]),
 		int(cfg["building_id"]), String(cfg["village"]),
-		cfg["facing"])
+		cfg["facing"], cfg["at"] if cfg["action"].begins_with("bangun-") or cfg["action"].begins_with("tanah-") else Vector2.INF)
 	_work.cleanup(not bool(_engine.last_result.get("ok", false)))
 
 
 func _commit_action(action: String, person_id: int = -1,
 		building_id: int = -1, village: String = "",
-		facing_override: Vector2 = Vector2.ZERO) -> void:
+		facing_override: Vector2 = Vector2.ZERO, approved_spot := Vector2.INF) -> void:
 	var me = _sim.player()
 	me.pos = Vector2(_player.global_position.x, _player.global_position.z)
 	var msg = _engine.do_action(action, person_id, building_id,
 		facing_override if facing_override != Vector2.ZERO
-		else _facing(), village)
+		else _facing(), village, approved_spot)
 	var result = _engine.last_result
-	_hud.set_message(msg, 2)
+	# Perubahan pada penerima harus terbaca meski ia di balik tenda.
+	var target_text = String(result.get("target_float_text", ""))
+	_hud.set_message(msg if target_text == "" else msg + "\n" + target_text, 2)
 	if not bool(result.get("ok", false)):
 		var reject_at: Vector2 = result.get("at", me.pos)
 		_fx.spawn_ring(reject_at, Color(0.98, 0.42, 0.36))
@@ -812,19 +820,14 @@ func _commit_action(action: String, person_id: int = -1,
 			int(result.get("person_id", -1)), null)
 		if target_node != null and not is_instance_valid(target_node):
 			target_node = null
-		var target_text = String(result.get("target_float_text", ""))
-		if target_text != "":
-			_fx.spawn_float(at, target_text,
-				Color(1.0, 0.92, 0.72), target_node)
-		elif action not in ["beli-pangan", "jual-pangan"]:
-			# Angka barter sudah di pesan. Teks di atas meja tertutup tenda.
+		if target_text == "" and action not in ["bantu", "beli-pangan", "jual-pangan"]:
+			# Hasil kerja dan barter terbaca di pesan, di atas lapak mudah tertutup.
 			_fx.spawn_float(at, String(result.get("float_text", "")),
 				Color(1.0, 0.92, 0.72))
-		if action == "makan":
+		if action in ["makan", "makan-lumbung"]:
 			_player.play_meal()
 		if action == "janji-pangan" and target_node != null:
 			target_node.play_gesture("sapa", 0.9)
-			_fx.spawn_float(at, "Janji seporsi", Color("ffb770"), target_node)
 		if action in ["beli-pangan", "jual-pangan"]:
 			var buying := action == "beli-pangan"
 			_fx.spawn_exchange(from_pos, at, buying)
@@ -847,6 +850,7 @@ func _commit_action(action: String, person_id: int = -1,
 			if target_node != null:
 				target_node.play_gesture("dekap", 0.9)
 		_advance_onboarding(action)
+		_hud_acc = 1.0
 	if action in ["tanah-naik", "tanah-turun"] \
 			and bool(result.get("ok", false)):
 		_builder.refresh_terrain()

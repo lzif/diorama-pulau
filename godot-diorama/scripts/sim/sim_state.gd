@@ -70,7 +70,7 @@ var player_sleeping: bool = false
 var rumors: Array = []
 ## Fase 8: ID sumber rumor berikutnya. Sumber dan salinan ingatan
 ## membawa rumor_id serta origin_kind langsung atau rumor, supaya
-## jawaban tuduhan dan Luruskan menyasar tepat satu kejadian.
+## jawaban tuduhan menyasar tepat satu kejadian.
 var next_rumor_id: int = 1
 ## Pompa uap per desa, kata kerja sandbox irisan pertama.
 var pump_by_village: Dictionary = {"A": false, "B": false}
@@ -103,7 +103,7 @@ var heal_service_day: Dictionary = {"A": -1, "B": -1}
 var creature_health: float = 300.0
 var creature_mood: float = 0.0
 var creature_alive: bool = true
-## Tahap sapaan awal: 0 sapa, 1 bantu, 2 makan, 3 cari tidur,
+## Sorotan 0 gerak, 1 upah, 2 pasar, 3 dunia, 4 sosial, 5 sejarah,
 ## 99 selesai atau diabaikan. Save lama tanpa field ini dianggap
 ## selesai supaya tutorial tidak berulang saat resume.
 var onboarding_stage: int = 99
@@ -550,7 +550,11 @@ static func from_dict(d: Dictionary,
 	s.creature_alive = bool(d.get("creature_alive", true))
 	s.onboarding_stage = int(d.get("onboarding_stage", 99))
 	s.greeter_person_id = int(d.get("greeter_person_id", -1))
-	s.onboarding_done = d.get("onboarding_done", {})
+	s.onboarding_done = d.get("onboarding_done", {}).duplicate()
+	# Tahap lama tanpa daftar keberhasilan mengikuti urutan tetap.
+	if s.onboarding_done.is_empty() and s.onboarding_stage in [1, 2, 3]:
+		for i in s.onboarding_stage:
+			s.onboarding_done[["bicara", "bantu", "makan"][i]] = true
 	if d.get("lunch_by_village", null) is Dictionary:
 		for v in ["A", "B"]:
 			var rec = d["lunch_by_village"].get(v, null)
@@ -622,10 +626,4 @@ static func from_dict(d: Dictionary,
 				follower_counts[leader.person_id] = count + 1
 		if not valid:
 			person.follows_id = -1
-	for person in s.persons:
-		if person.preferred_heir_id >= 0:
-			var heir = s.person_by_id(person.preferred_heir_id)
-			if heir == null or not heir.alive \
-					or heir.follows_id != person.person_id:
-				person.preferred_heir_id = -1
 	return s

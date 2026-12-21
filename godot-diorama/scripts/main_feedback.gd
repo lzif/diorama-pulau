@@ -131,63 +131,134 @@ static func play_jatah_fx(owner, e) -> void:
 			owner._ambient.play_knock)
 
 
+## Enam sorotan. Milestone disimpan terpisah agar aksi bebas urutan.
+static func _stage(s, done: Dictionary) -> int:
+	if not done.has("bicara"):
+		return 1 if done.has("gerak") else 0
+	if not done.has("makan") or not done.has("bantu"):
+		return 1
+	if not done.has("kayu") and not done.has("dunia"):
+		return 2
+	if not done.has("dunia") or (s.chronicle.is_empty() and not done.has("sosial")):
+		return 3
+	return 5 if s.day >= 15 or s.deaths > 0 or done.has("sejarah") else 4
+
+
 static func update_onboarding(owner, me) -> void:
-	var stage = owner._sim.onboarding_stage
-	if stage >= 99:
-		owner._hud.set_guide("")
-		owner._hud.set_primary_override("")
-		return
-	# Panduan tidak mati diam-diam lewat tengah hari atau hari
-	# berikutnya. Abaikan hanya menidurkannya sesi ini.
-	if owner._guide_snoozed:
-		owner._hud.set_guide("")
-		owner._hud.set_primary_override("")
-		return
-	var greeter = owner._sim.person_by_id(owner._sim.greeter_person_id)
-	var greeter_near = greeter != null and greeter.alive \
-		and me.pos.distance_to(greeter.pos) <= 5.2
-	var done: Dictionary = owner._sim.onboarding_done
-	# Save lama tahap 1 sampai 3 tanpa milestone: tahap itu
-	# sendiri bukti milestone sebelumnya sudah lewat.
-	if done.is_empty() and stage > 0:
-		for i in mini(stage, 3):
-			done[["bicara", "bantu", "makan"][i]] = true
-		owner._sim.onboarding_done = done
-	if not bool(done.get("bicara", false)):
-		if greeter_near and owner._lock_person_id == greeter.person_id:
-			owner._hud.set_guide("Kamu bertudung hijau. %s menyapamu. Ketuk Bicara." % greeter.display_name)
+	var s = owner._sim
+	var hud = owner._hud
+	var done: Dictionary = s.onboarding_done
+	var prev: Dictionary = owner._last_previews
+	var kind: String = owner._lock_kind
+	if me.wood > 0:
+		done.kayu = true
+	if kind == "kuil" or s.tension_food or prev.get("sembuh", {}).get("ok", false):
+		done.kuasa = true
+	var promoted := []
+	if done.has("kayu"):
+		promoted.append("Bangun")
+	if done.has("kuasa"):
+		promoted.append("Kuasa")
+	if not s.chronicle.is_empty():
+		promoted.append("Kronik")
+	hud._menu.promote(promoted)
+	var guided: bool = s.onboarding_stage != 99 and not owner._guide_snoozed
+	if guided:
+		if owner._hud.joystick_active() or owner._elapsed >= 8.0:
+			done.gerak = true
+		s.onboarding_stage = _stage(s, done)
+	hud.first_greeting = guided and not done.has("bicara")
+	hud.finding_wage = guided and done.has("bicara") and not done.has("bantu")
+	var action := ""
+	var tip := ""
+	var talk: bool = kind == "warga" and prev.get("bicara", {}).get("ok", false)
+	var work: bool = prev.get("bantu", {}).get("ok", false)
+	var meal: bool = me.food > 0 and prev.get("makan", {}).get("ok", false)
+	var village := "A" if me.pos.distance_to(Geo.VILLAGE_A) <= me.pos.distance_to(Geo.VILLAGE_B) else "B"
+	if owner._work != null and owner._work.active:
+		pass # Meter kerja memberi petunjuk batal.
+	elif guided and hud.first_greeting:
+		if talk:
+			tip = "Kamu Pendatang bertudung hijau di Desa %s. Lapar? Bicara untuk cari bekal." % village
+			if s.onboarding_stage == 1:
+				tip = "Seret kiri untuk jalan, kanan untuk kamera. Bicara dengan warga bercincin."
 		else:
-			owner._hud.set_guide("Ketuk warga untuk Bicara. Cincin menandai sasaranmu.")
-		owner._hud.set_primary_override("")
-	elif not bool(done.get("bantu", false)):
-		owner._hud.set_guide("Ketuk warga, ladang atau pasar. Cek upah lalu pilih Bantu Kerja.")
-		owner._hud.set_primary_override("")
-	elif not bool(done.get("makan", false)):
-		if me.food > 0:
-			owner._hud.set_guide("Ada pangan di tas. Buka Jeda → Diri → Makan atau bagikan ke warga.")
-			owner._hud.set_primary_override("makan")
+			tip = "Seret kiri untuk jalan, kanan untuk kamera. Dekati warga untuk mencari bekal."
+	elif guided and hud.finding_wage and work:
+		action = "bantu"
+		tip = "Lihat upah sebelum bekerja. Waktu berhenti saat membaca tawaran."
+	elif meal and (me.hunger >= 80 or (guided and not done.has("makan"))):
+		action = "makan"
+		if guided:
+			tip = "Makan memakai 1 pangan dari tas. Bekalmu tetap ada jika disimpan."
+	elif prev.get("makan-lumbung", {}).get("ok", false) and not meal:
+		action = "makan-lumbung"
+		if guided:
+			tip = "Lihat Makan di Lumbung untuk memakai jatah desa. Tas tetap utuh."
+	elif guided and s.onboarding_stage == 1:
+		if work:
+			action = "bantu"
+			tip = "Lihat upah. Ladang atau lapak yang cukup stok bisa membayar pangan."
 		else:
-			owner._hud.set_guide("Bantu Kerja di ladang atau beli pangan di pasar. Makan lewat Jeda → Diri.")
-			owner._hud.set_primary_override("")
-	else:
-		owner._hud.set_guide("Dekati rumah atau kuil. Buka Jeda → Diri untuk cek biaya dan jam bangun sebelum tidur.")
-		owner._hud.set_primary_override("")
+			tip = "Upah pangan tersedia di ladang atau lapak dengan stok cukup."
+	elif guided and me.fatigue >= 85 and prev.get("tidur", {}).get("ok", false):
+		action = "tidur"
+		tip = "Lihat biaya tidur. Periksa jam bangun dan utang sebelum menginap."
+	elif guided:
+		tip = _island_tip(s, kind, prev, hud)
+	hud.set_primary_override(action)
+	hud.set_guide(tip)
+	hud._apply_context()
+
+
+static func _island_tip(s, kind: String, prev: Dictionary, hud) -> String:
+	match s.onboarding_stage:
+		2:
+			if prev.get("janji-pangan", {}).get("ok", false):
+				return "Janji Seporsi berlaku 6 jam. Beri Pangan ke penerima menepatinya."
+			if kind == "pasar":
+				return "Harga tiap desa mengikuti stok. Lapak bergaris menerima barter."
+			if s.minute_of_day >= 700 and s.minute_of_day < 780:
+				return "Ransum dibagi di alun-alun pukul 12.45. Saat stok tipis, keluarga dulu."
+			return "Seporsi bisa kamu berikan ke warga. Dua porsi bisa ditukar kayu di pasar."
+		3:
+			if kind == "sumur" or kind == "bengkel":
+				return "Pompa dan bengkel berbagi bara. Tambang menambah pasokannya."
+			if kind in ["kuil", "makhluk"] or s.tension_food:
+				return "Kuasa mengubah cuaca. Makhluk bisa diberi makan atau diburu."
+			return "Bangun kini ada di Jeda. Pagar butuh 2 kayu, pohon butuh 1."
+		4:
+			if hud._dialogue_origin != "":
+				return "Saksi dan pendengar rumor mengingat hal berbeda. Jawaban ada di Lainnya."
+			if prev.get("ajak-ikut", {}).get("ok", false):
+				return "Warga yang ingat bantuanmu bisa jadi pengikut lewat Ajak Ikut."
+			return "Kronik mencatat kabar pulau. Reputasi faksi bisa memberimu gelar."
+		5:
+			if hud._festival_active:
+				return "Pesta panen pukul 18.00 bergantung pada stok. Urunan ada di Diri."
+			if s.minute_of_day >= 960 and s.minute_of_day < 1140:
+				return "Magang penyembuh berlangsung pukul 19.00 di kuil bersama pendeta."
+			return "Saat mati, kamu berganti wajah. Pengikut memilih penerus atau berpisah."
+	return ""
 
 
 static func advance_onboarding(owner, action: String) -> void:
-	if owner._sim.onboarding_stage >= 99:
+	var s = owner._sim
+	if s.onboarding_stage == 99:
 		return
-	if action not in ["bicara", "bantu", "makan", "tidur"]:
-		return
-	owner._sim.onboarding_done[action] = true
-	# Tidur pertama tidak mematikan milestone lain yang belum
-	# selesai. Tahap selalu menunjuk yang pertama belum beres.
-	var order = ["bicara", "bantu", "makan", "tidur"]
-	for i in order.size():
-		if not bool(owner._sim.onboarding_done.get(order[i], false)):
-			owner._sim.onboarding_stage = i
-			return
-	owner._sim.onboarding_stage = 99
+	var done: Dictionary = s.onboarding_done
+	done[action] = true
+	if action == "makan-lumbung":
+		done.makan = true
+	if s.player().wood > 0:
+		done.kayu = true
+	if action.begins_with("bangun-") or action in ["hancurkan", "pompa", "kuasa", "buru", "sembah", "beri-makhluk"]:
+		done.dunia = true
+	if action in ["beri-makanan", "beri-kayu", "janji-pangan", "ajak-ikut", "ambil-makanan", "bohong", "rayu", "ancam"]:
+		done.sosial = true
+	if action in ["minta-rawat", "urunan-pesta", "ambil-jatah", "mengaku"]:
+		done.sejarah = true
+	s.onboarding_stage = _stage(s, done)
 
 
 static func update_marker_and_ghost(owner) -> void:
@@ -224,9 +295,8 @@ static func update_marker_and_ghost(owner) -> void:
 		owner._fx.set_ghost(resolved["spot"], 1.6, bool(resolved["ok"]))
 	else:
 		var kind = owner._ghost_build_kind
-		var spot = owner._engine.sandbox.build_spot(me, owner._facing())
-		owner._fx.set_ghost(spot, owner._engine.sandbox.build_radius(kind),
-			owner._engine.sandbox.build_blocker(kind, spot) == "", kind)
+		var plan = owner._engine.resolver.resolve("bangun-" + kind, -1, -1, owner._facing())
+		owner._fx.set_ghost(plan.spot, owner._engine.sandbox.build_radius(kind), plan.ok, kind)
 
 
 static func on_debug_action(owner, action: String) -> void:

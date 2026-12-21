@@ -82,6 +82,7 @@ func _test_pages(hud, safe: Vector4) -> void:
 			hud.set_context_kind(mode, "Bambang" if mode == "warga" else mode.capitalize())
 			mode = "Lainnya"
 		hud._toggle_sheet(mode)
+		sheet.resize(Vector2(1280, 720), safe)
 		var nav := Rect2()
 		var heading := Rect2()
 		for i in sheet.actions().size():
@@ -94,8 +95,8 @@ func _test_pages(hud, safe: Vector4) -> void:
 				sheet.title.get_theme_font_size("font_size")).x
 			if title_width > sheet.title.size.x:
 				errors.append(route + " judul terpotong")
-			if mode == "Kuasa" and sheet.list.get_child_count() != 4:
-				errors.append("Kuasa tidak terbagi rata")
+			if mode == "Kuasa" and sheet.list.get_child_count() not in [3, 4]:
+				errors.append("jumlah kartu Kuasa salah")
 			if i == 0:
 				nav = sheet.next_btn.get_global_rect()
 				heading = sheet.title.get_global_rect()
@@ -119,7 +120,7 @@ func _test_pages(hud, safe: Vector4) -> void:
 			Ui.tap(sheet.next_btn)
 		hud._close_sheet()
 	var missing := SimPreview.ACTIONS.filter(func(id): return not visited.has(id))
-	_check(missing.is_empty() and visited.size() == 46, "46 aksi tersedia · hilang %s" % [missing])
+	_check(missing.is_empty() and visited.size() == 42, "42 aksi tersedia · hilang %s" % [missing])
 	_check(holds.size() == RISK.size() and holds.has_all(RISK), "dua belas aksi perlu tahan")
 	_check(errors.is_empty(), "teks utuh dan navigasi tetap, inset %s · %s" % [safe, errors])
 
@@ -146,6 +147,7 @@ func _test_build(hud) -> void:
 	var done: Array = []
 	hud.build_kind_hover.connect(func(kind): ghosts.append(kind))
 	hud.game_action.connect(func(action, _p, _b, _v): done.append(action))
+	hud.set_build_stock(20)
 	hud.set_context_kind("lahan", "Lahan")
 	hud.open_target()
 	await process_frame

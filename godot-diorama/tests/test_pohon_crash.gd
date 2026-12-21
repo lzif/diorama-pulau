@@ -50,9 +50,13 @@ func _run() -> void:
 	_check("kartu sasaran Pohon", game._lock_kind == "struktur"
 		and game._lock_label == "Pohon")
 	_check("primer pohon kanan bawah panel sembunyi", not game._hud._modes.interact.visible and game._hud._primary_btn.visible)
-	var cell = game._hud._primary_btn
+	Ui.tap(game._hud._primary_btn)
+	await process_frame
+	await process_frame
+	var cell = Ui.cell(game._hud, "hancurkan")
+	_check("lihat risiko belum memulai kerja", not game._work.active and tree.condition > 0)
 	_check("lembar pohon terbuka ada Hancurkan", cell != null
-		and cell.text.contains("Hancurkan") and cell.is_visible_in_tree())
+		and cell.is_visible_in_tree() and cell.detail.text.contains("saksi"))
 	_check("kamera tetap perspective saat lembar terbuka",
 		game._camera_rig._camera.projection == Camera3D.PROJECTION_PERSPECTIVE)
 	if cell != null:
@@ -69,7 +73,7 @@ func _run() -> void:
 			game._update_work(0.25)
 			await process_frame
 		_check("kerja Hancurkan selesai tanpa crash",
-			not game._work.active)
+			not game._work.active and tree.condition <= 0.0)
 	print("POHON CRASH   %d PASS   %d FAIL" % [_passed, _failed])
 	await Ui.release_scene(game)
 	quit(0 if _failed == 0 else 1)

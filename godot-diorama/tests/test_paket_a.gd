@@ -252,7 +252,7 @@ func _test_hud_layout() -> void:
 	hud._toggle_sheet("Lainnya")
 	await process_frame
 	check(hud._sheet.visible and not hud._cluster.visible
-		and not hud._top_row.visible and not hud._debug_btn.is_visible_in_tree(),
+		and not hud._top_row.visible and not hud._tab_btns.has("Debug"),
 		"A5 sheet terbuka kluster dan Debug tersembunyi")
 	var rows_ok = true
 	for row in hud._sheet_list.get_children():
@@ -261,8 +261,8 @@ func _test_hud_layout() -> void:
 	check(rows_ok and hud._sheet_list.get_child_count() > 3,
 		"A5 baris sheet tinggi cukup judul deskripsi biaya")
 	hud._close_sheet()
-	check(hud._modes.interact.visible and hud._cluster.visible and not hud._debug_btn.is_visible_in_tree(),
-		"A5 sheet tutup kendali kembali, Debug tetap di Jeda")
+	check(hud._modes.interact.visible and hud._cluster.visible and not hud._tab_btns.has("Debug"),
+		"A5 sheet tutup kendali kembali, tanpa Debug")
 	# Layar lebar: sheet dan panel tidak melewati separuh layar.
 	root.size = Vector2i(2400, 1080)
 	await process_frame
@@ -328,7 +328,7 @@ func _test_destroy_integrity() -> void:
 				and (entry["root"] as Node3D).visible:
 			visible_houses += 1
 	check(visible_houses >= 6, "A7 rumah sebelah lapak tetap terlihat")
-	# Preview peti cocok titik eksekusi segala arah hadap.
+	# Preview tembok cocok titik eksekusi segala arah hadap.
 	var state = SimState.create(occupied(), 7105)
 	var engine = SimEngine.new(state)
 	var me = state.player()
@@ -337,13 +337,13 @@ func _test_destroy_integrity() -> void:
 	me.fatigue = 0.0
 	var facing = Vector2(1, 0)
 	var spot = engine.sandbox.build_spot(me, facing)
-	engine.do_action("bangun-peti", -1, -1, facing)
+	engine.do_action("bangun-tembok", -1, -1, facing)
 	var built = null
 	for b in state.world.buildings:
-		if b.kind == "peti":
+		if b.kind == "tembok":
 			built = b
 	check(built != null and built.pos.is_equal_approx(spot),
-		"A7 preview peti cocok orbit arah hadap")
+		"A7 preview tembok cocok orbit arah hadap")
 	# Terrain dekat jalan: ribbon duduk ulang, tidak menggantung.
 	var before_y = 0.0
 	if not builder._ground_meshes.is_empty():
@@ -417,7 +417,7 @@ func _test_kind_lock_and_failures() -> void:
 		and engine._cooldown_remaining("ritual", "A") == 0
 		and String(engine.last_result["cost"]).contains("60"),
 		"R1 ritual lock rumah gagal nol efek nol waktu biaya terbaca")
-	# Ramal hanya kuil, pompa hanya sumur, tidur rumah atau kuil.
+	# Pompa hanya sumur, tidur rumah atau kuil.
 	var well = state.world.find_kind("sumur", "A")
 	me.pos = well.pos + Vector2(well.radius + 1.0, 0)
 	engine.do_action("ramal", -1, well.building_id)
@@ -474,26 +474,12 @@ func _test_kind_lock_and_failures() -> void:
 	prev = SimPreview.all(engine, -1, house.building_id, Vector2(0, 1))
 	check(prev.tidur.reason.contains("Rumah terlalu jauh")
 		and prev.hancurkan.reason.contains("Rumah terlalu jauh"), "R1 alasan jarak menjaga pemilik")
-	# Ramal kedua: gagal terstruktur nol waktu.
-	pair = _fresh(7202)
-	state = pair[0]
-	engine = pair[1]
-	me = state.player()
-	temple = state.world.find_kind("kuil", "A")
-	me.pos = temple.pos + Vector2(temple.radius + 1.0, 0)
-	engine.do_action("ramal", -1, temple.building_id)
-	check(bool(engine.last_result["ok"]), "R2 ramal pertama jalan")
+	# Perintah lama harus ditolak sebelum memakai waktu atau cooldown.
 	tick0 = state.tick_count
-	msg = engine.do_action("ramal", -1, temple.building_id)
-	check(not bool(engine.last_result["ok"])
-		and msg.contains("diramal")
-		and String(engine.last_result["cost"]).contains("20")
-		and state.tick_count == tick0,
-		"R2 ramal kedua gagal alasan biaya nol waktu")
-	prev = SimPreview.all(engine, -1, temple.building_id, Vector2(0, 1))
-	check(not bool(prev["ramal"]["ok"])
-		and String(prev["ramal"]["reason"]).contains("diramal"),
-		"R2 preview ramal cooldown tidak ok alasan terbaca")
+	engine.do_action("ramal")
+	check(not engine.last_result.ok and tick0 == state.tick_count
+		and not SimPreview.all(engine, -1, -1, Vector2.DOWN).has("ramal"),
+		"R2 ramal dihapus dari preview dan eksekusi")
 	# Bantu cooldown dan uap cooldown gagal nol efek.
 	pair = _fresh(7203)
 	state = pair[0]
@@ -654,8 +640,8 @@ func _test_sheet_refresh_pill_queue() -> void:
 		and _row_text(ritual_row).contains("Butuh 1")
 		and picked.is_empty() and hud._sheet.visible,
 		"R5 sel tetap di tempat, nonaktif, alasan langsung terbaca, nol aksi")
-	check(not hud._debug_btn.is_visible_in_tree(),
-		"R9 Debug hanya di Jeda")
+	check(not hud._tab_btns.has("Debug"),
+		"R9 menu pemain tanpa Debug")
 	hud._close_sheet()
 	# Antrian prioritas: hasil lokal dan luka tidak dibuang event dunia.
 	hud._toast_until = 0.0
@@ -708,10 +694,8 @@ func _row_text(row: Node) -> String:
 
 
 ## help_plan satu sumber: preview dan eksekusi angka sama,
-## termasuk bonus penyelesaian krisis sebelum produksi.
 func _test_help_plan() -> void:
-	# Bantuan ketiga stok 10: 10 + 18 bonus + 2,5 produksi
-	# - 1 upah = 29,5 dan pemain menerima satu pangan.
+	# Tanpa bonus hitungan, stok 10 menjadi 12,5.
 	var pair = _fresh(7301)
 	var state = pair[0]
 	var engine = pair[1]
@@ -726,24 +710,18 @@ func _test_help_plan() -> void:
 	state.tension_help = 2
 	var rng_before = state.rng.state
 	var prev = SimPreview.all(engine, -1, pasar.building_id, Vector2(0, 1))
-	check(String(prev["bantu"]["wage_kind"]) == "pangan"
-		and String(prev["bantu"]["desc"]).contains("Upah 1 pangan"),
-		"preview bantuan ketiga menjanjikan upah pangan")
+	check(prev.bantu.wage_kind == "tanpa" and prev.bantu.desc.contains("tanpa upah"),
+		"preview bantuan ketiga tidak menjanjikan upah palsu")
 	check(state.rng.state == rng_before
 		and float(state.field_by_village["A"]) == 10.0
 		and state.tension_help == 2,
 		"preview bantu murni nol RNG nol mutasi")
 	var plan = engine.actions.help_plan(me, null, pasar)
-	check(float(plan["bonus"]) == 18.0
-		and float(plan["production"]) == 2.5
-		and float(plan["field_after"]) == 30.5
-		and bool(plan["completes_tension"]),
-		"rencana bonus produksi hasil sebelum upah persis")
+	check(plan.production == 2.5 and plan.field_after == 12.5,
+		"rencana hanya menghitung produksi nyata")
 	engine.actions._help_work(me, null, pasar)
-	check(me.food == 1
-		and absf(float(state.field_by_village["A"]) - 29.5) < 0.001
-		and not state.tension_food,
-		"eksekusi bantuan ketiga stok 29,5 upah masuk")
+	check(me.food == 0 and state.field_by_village.A == 12.5 and state.tension_food,
+		"bantuan ketiga tanpa bonus, krisis berlanjut")
 	# Bantuan kedua: belum bonus, tanpa upah.
 	pair = _fresh(7302)
 	state = pair[0]
@@ -759,8 +737,7 @@ func _test_help_plan() -> void:
 	state.tension_help = 1
 	plan = engine.actions.help_plan(me, null, pasar)
 	check(String(plan["wage_kind"]) == "tanpa"
-		and int(plan["help_progress"]) == 2
-		and float(plan["bonus"]) == 0.0,
+		and plan.field_after == 12.5,
 		"bantuan kedua tanpa bonus tanpa upah")
 	engine.actions._help_work(me, null, pasar)
 	check(me.food == 0 and state.tension_help == 2
@@ -841,7 +818,7 @@ func _test_help_plan() -> void:
 	state.tension_help = 2
 	plan = engine.actions.help_plan(me, null, shop)
 	check(String(plan["wage_kind"]) == "bara"
-		and not bool(plan["completes_tension"]),
+		and plan.production == 0.0,
 		"bengkel berhenti rencana angkut bara")
 	engine.actions._help_work(me, null, shop)
 	check(float(state.coal_by_village["A"]) == 3.0
@@ -879,7 +856,7 @@ func _test_help_plan() -> void:
 	state.tension_help = 2
 	plan = engine.actions.help_plan(me, null, pasar_b)
 	check(String(plan["village"]) == "B"
-		and float(plan["bonus"]) == 0.0
+		and plan.production == 2.5
 		and String(plan["wage_kind"]) == "pangan",
 		"bantuan B rencana desa B tanpa bonus A")
 	engine.actions._help_work(me, null, pasar_b)
@@ -904,7 +881,7 @@ func _test_pump_cell_warga() -> void:
 	check(int(prev["pompa"]["building_id"]) == well.building_id
 		and int(prev["pompa"]["person_id"]) == -1
 		and String(prev["pompa"]["desc_short"])
-			== "A · pakai 0,1 bara\n≤0,25 pangan/jam",
+			== "A · pakai 0,1 bara/jam\n≤0,25 pangan/jam",
 		"preview pompa dekat penyapa membawa sumur dan desc_short")
 	var hud = HudScript.new()
 	root.add_child(hud)

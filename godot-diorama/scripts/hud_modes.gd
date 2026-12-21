@@ -11,7 +11,6 @@ var explore: PanelContainer
 var clock_pill: PanelContainer
 var clock_label: Label
 var promise_label: Label
-var shortcuts: VBoxContainer
 var interact: PanelContainer
 var interact_title: Label
 var _stock: Label
@@ -27,7 +26,6 @@ func build(hud) -> void:
 	_hud = hud
 	_build_explore()
 	_build_clock()
-	_build_shortcuts()
 	_build_interact()
 
 
@@ -82,22 +80,14 @@ func _build_clock() -> void:
 	_hud.add_child(clock_pill)
 
 
-func _build_shortcuts() -> void:
-	shortcuts = VBoxContainer.new()
-	shortcuts.name = "ModeShortcuts"
-	shortcuts.add_theme_constant_override("separation", 8)
-	for item in [["Bangun", "orange"], ["Kuasa", "teal"], ["Kronik", ""]]:
-		var b: Button = _hud.wood_button(item[0], 132, 52, item[1])
-		b.pressed.connect(_hud._choose_menu.bind(item[0]))
-		shortcuts.add_child(b)
-	_hud.add_child(shortcuts)
-
-
 func _build_interact() -> void:
 	interact = _panel()
 	interact.name = "InteractOverlay"
 	interact.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	interact.visible = false
+	# Tinggi awal tombol yang belum mendapat lebar dari VBox bisa
+	# sebesar satu baris per huruf. Susutkan lagi setelah tata letak.
+	interact.minimum_size_changed.connect(interact.reset_size, CONNECT_DEFERRED)
 	interact_box = VBoxContainer.new()
 	interact_box.add_theme_constant_override("separation", 6)
 	interact.add_child(interact_box)
@@ -136,8 +126,6 @@ func layout(vp: Vector2, safe: Vector4) -> void:
 	explore.size = Vector2(214, 86)
 	clock_pill.size = Vector2(330, 48)
 	clock_pill.position = Vector2((vp.x - 330) * 0.5, 20 + safe.y)
-	shortcuts.position = Vector2(vp.x - safe.z - 158, 104 + safe.y)
-	shortcuts.size = Vector2(132, 172)
 	var w := minf(vp.x * 0.22, 300.0 * ui_scale)
 	interact.custom_minimum_size = Vector2(w, 0)
 	interact.size = Vector2(w, 0)
@@ -147,32 +135,29 @@ func layout(vp: Vector2, safe: Vector4) -> void:
 func set_visible_explore(v: bool) -> void:
 	explore.visible = v
 	clock_pill.visible = v
-	shortcuts.visible = v and not interact.visible
 
 
-## Interaksi: empat aksi pertama konteks, Lainnya ke lembar penuh.
+## Saat berkenalan cukup tampilkan nama dan pekerjaan. Pilihan lengkap
+## tetap ada lewat Jeda → Semua fitur → Sasaran.
 func refresh_interact(kind: String, label_text: String, previews: Dictionary, modal: bool, dewa: bool) -> void:
-	var show := not modal and not dewa and kind != "lahan"
-	interact.visible = show
-	shortcuts.visible = not modal and not dewa and not show
-	if not show:
+	interact.visible = not modal and not dewa and not _hud._work_panel.visible and kind not in ["lahan", "struktur"]
+	if not interact.visible:
 		_signature = ""
 		return
-	# Aksi pertama hidup di tombol primer kanan bawah, panel ini
-	# hanya aksi sekunder supaya tidak dobel dan tidak mengintimidasi.
-	var primary_id: String = "bicara" if kind == "warga" else HudData.CONTEXTS[kind][0]
-	var all_ids: Array = ["bicara", "bantu", "beri-makanan", "ambil-makanan"] if kind == "warga" else HudData.CONTEXTS[kind][2].slice(0, 4)
-	if kind == "warga" and previews.get("janji-pangan", {}).get("ok", false):
-		all_ids[3] = "janji-pangan"
-	var ids: Array = all_ids.filter(func(id): return id != primary_id).slice(0, 3)
-	if ids.is_empty() and HudData.CONTEXTS[kind][2].size() <= all_ids.size():
-		interact.visible = false
-		shortcuts.visible = not modal and not dewa
-		_signature = ""
-		return
+	var primary_id: String = _hud._primary_action()
+	var brief: bool = kind == "warga" and (_hud.first_greeting or _hud.finding_wage or primary_id == "makan")
+	var ids: Array = []
+	if kind == "warga":
+		if not brief:
+			for id in ["janji-pangan", "beri-makanan", "bantu", "ambil-makanan"]:
+				if id != primary_id and previews.get(id, {}).get("ok", false):
+					ids.append(id)
+					break
+	else:
+		ids = HudData.CONTEXTS[kind][2].filter(func(id): return id != primary_id).slice(0, 3)
 	# Hanya bangun ulang jika susunan atau warna tombol berubah.
 	# Posisi warga, isi tas dan jeda berubah selama panel terbuka.
-	var sig := kind + str(ids)
+	var sig := kind + str(ids) + str(brief) + primary_id
 	_stock.visible = (kind == "pasar" and _hud.market_stock != "") \
 		or (kind == "warga" and _hud.person_note != "")
 	if _stock.visible:
@@ -189,7 +174,6 @@ func refresh_interact(kind: String, label_text: String, previews: Dictionary, mo
 			b.hide()
 			b.queue_free()
 		_buttons.clear()
-	var resized := rebuild
 	for i in ids.size():
 		var id: String = ids[i]
 		var info: Array = HudData.VERBS[id]
@@ -201,7 +185,12 @@ func refresh_interact(kind: String, label_text: String, previews: Dictionary, mo
 			text = _market_action(id, prev, ok, danger)
 		elif id == "janji-pangan":
 			text = "Janji Seporsi · 5 mnt\n" + String(prev.get("desc_short", "1 pangan dalam 6 jam · ingkar diingat"))
-		if danger:
+		if id in ["bantu", "tidur", "hancurkan", "ambil-makanan", "buru", "ritual", "pompa", "beri-makhluk", "sembah"]:
+			danger = false
+			text = "Lihat upah" if id == "bantu" else "Lihat " + String(info[0])
+			if ok and id == "bantu":
+				text += " · " + String(prev.get("wage_short", "")).trim_prefix("upah ")
+		elif danger:
 			text = "Tahan · " + text
 		if not ok and kind != "pasar":
 			var reason := String(prev.get("reason", "Belum siap"))
@@ -216,12 +205,12 @@ func refresh_interact(kind: String, label_text: String, previews: Dictionary, mo
 				existing.text = text
 				existing.disabled = not ok
 				existing.custom_minimum_size.y = height
-				resized = true
 			continue
 		var tone := "danger" if danger else "teal" if id == ids[0] else ""
 		if id == "jual-pangan" and prev.get("market_wood", 0) == 2:
 			tone = "orange"
 		var b: Button = _hud.wood_button(text, 0, height, tone)
+		b.size.x = maxf(1, interact.size.x - 18)
 		b.disabled = not ok
 		b.clip_text = false
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -234,11 +223,9 @@ func refresh_interact(kind: String, label_text: String, previews: Dictionary, mo
 		_hud.bind_action(b, _commit.bind(b), danger)
 		interact_box.add_child(b)
 		_buttons.append(b)
-	if resized:
-		interact.reset_size.call_deferred()
 	if not rebuild:
 		return
-	if HudData.CONTEXTS[kind][2].size() <= all_ids.size() and kind != "warga":
+	if brief or (kind != "warga" and primary_id in HudData.CONTEXTS[kind][2] and ids.size() + 1 == HudData.CONTEXTS[kind][2].size()):
 		return
 	var more: Button = _hud.wood_button("Lainnya", 0, 48)
 	more.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -273,5 +260,9 @@ func _commit(b: Button) -> void:
 	var prev: Dictionary = b.get_meta("preview")
 	if not bool(prev.get("ok", false)):
 		return
-	_hud.game_action.emit(String(b.get_meta("action")), int(prev.get("person_id", -1)),
+	var id: String = b.get_meta("action")
+	if id not in ["bicara", "makan", "beri-makanan", "janji-pangan", "beli-pangan", "jual-pangan"]:
+		_hud.open_target(id)
+		return
+	_hud.game_action.emit(id, int(prev.get("person_id", -1)),
 		int(prev.get("building_id", -1)), String(prev.get("village", "")))

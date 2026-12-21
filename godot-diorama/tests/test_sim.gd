@@ -410,14 +410,14 @@ func _init() -> void:
 		"saksi mengingat pemain membangun")
 	check(f1b.rumors.size() > 0, "perbuatan bersaksi melahirkan rumor")
 	me1b.pos = Geo.VILLAGE_A + Vector2(3.0, 15.0)
-	e1b.do_action("bangun-peti")
+	e1b.do_action("bangun-tembok")
 	me1b.pos = Geo.VILLAGE_A + Vector2(-3.0, 15.0)
 	e1b.do_action("bangun-pohon")
 	var kinds1b: Array = []
 	for rec_b in f1b.world.buildings:
 		kinds1b.append(rec_b.kind)
-	check(kinds1b.has("peti") and kinds1b.has("pohon-tanam"),
-		"bangun peti dan tanam pohon jadi record")
+	check(kinds1b.has("tembok") and kinds1b.has("pohon-tanam"),
+		"bangun tembok dan tanam pohon jadi record")
 	# Struktur dinamis awet lewat save dan restore.
 	var path1b = "user://test-fase1b-save.json"
 	SaveManager.save(f1b, path1b)
@@ -425,7 +425,7 @@ func _init() -> void:
 	var restored_kinds: Array = []
 	for rec_b in restored1b.world.buildings:
 		restored_kinds.append(rec_b.kind)
-	check(restored_kinds.has("pagar") and restored_kinds.has("peti"),
+	check(restored_kinds.has("pagar") and restored_kinds.has("tembok"),
 		"struktur sandbox awet di save")
 	check(restored1b.persons[1].memories.size() > 0,
 		"ingatan warga awet di save")
@@ -491,15 +491,15 @@ func _init() -> void:
 		kinds2.append(rec_b.kind)
 	check(kinds2.has("rumah-pemain") and kinds2.has("alat"),
 		"rumah dan alat jadi progresi record")
-	# Rumor bisa diluruskan.
+	# Rumor umum tidak punya tombol bantah.
 	var holder = f2.persons[1]
 	holder.pos = me2.pos + Vector2(1.0, 0)
 	f2.remember(holder, "rumor", me2.person_id, -4.0,
 		"Kata orang, pendatang membakar ladang.")
 	var rumor_before = absf(f2.memory_score(holder, me2.person_id))
 	e2.do_action("luruskan")
-	check(absf(f2.memory_score(holder, me2.person_id)) < rumor_before,
-		"rumor bisa diluruskan ke pemegangnya")
+	check(absf(f2.memory_score(holder, me2.person_id)) == rumor_before,
+		"aksi lama tidak mengubah ingatan")
 	# Reputasi hanya dari saksi: kuasa tanpa saksi tidak mengubah nama.
 	var lonely = SimState.create(occupied(), 20263)
 	var lonely_engine = SimEngine.new(lonely)
@@ -549,8 +549,8 @@ func _init() -> void:
 		f3.player().fatigue = 0.0
 		f3.action_cooldowns.clear()
 		e3.do_action("bantu")
-	check(not f3.tension_food and f3.tension_resolution == "bantu",
-		"ketegangan selesai cara bantu")
+	check(f3.tension_food and f3.field_by_village.A < 22,
+		"tiga bantuan tidak cukup untuk stok 10")
 	# Resolusi abaikan.
 	var f3b = SimState.create(occupied(), 20272)
 	var e3b = SimEngine.new(f3b)
@@ -558,8 +558,8 @@ func _init() -> void:
 	e3b._tension_daily()
 	f3b.day += 3
 	e3b._tension_daily()
-	check(f3b.tension_resolution == "abaikan",
-		"ketegangan selesai sendiri cara abaikan")
+	check(f3b.tension_food and f3b.trust_by_village.A == 47.0,
+		"tiga hari kekurangan menurunkan percaya tanpa pemulihan palsu")
 	# Resolusi manfaatkan.
 	var f3c = SimState.create(occupied(), 20273)
 	var e3c = SimEngine.new(f3c)
@@ -572,8 +572,8 @@ func _init() -> void:
 		f3c.action_cooldowns.clear()
 		victim.pos = f3c.player().pos + Vector2(1.0, 0)
 		e3c.do_action("ambil-makanan")
-	check(f3c.tension_resolution == "manfaatkan",
-		"ketegangan selesai cara manfaatkan")
+	check(f3c.tension_food and f3c.tension_exploit == 3,
+		"tiga pengambilan tidak menyelesaikan krisis")
 	# Ambisi merebut posisi saat lemah.
 	var f3d = SimState.create(occupied(), 20274)
 	var e3d = SimEngine.new(f3d)
@@ -752,8 +752,10 @@ func _init() -> void:
 	patient6.pos = me6a.pos + Vector2(1.0, 0)
 	e6a.do_action("sembuh")
 	check(patient6.health > 40.0, "sembuh memulihkan warga sakit")
-	var forecast6 = e6a.do_action("ramal")
-	check(forecast6.contains("Makhluk kuno"), "ramal memberi tahu jadwal makhluk")
+	var farmer = f6a.persons[1]
+	farmer.job = "petani"
+	farmer.pos = f6a.player().pos + Vector2.RIGHT
+	check(e6a.do_action("bicara", farmer.person_id).contains("09.00"), "petani memberi jadwal makhluk")
 	f6a.dependence = 80.0
 	f6a.last_ritual_day = f6a.day - 5
 	e6a._magic_daily()
@@ -891,7 +893,7 @@ func _init() -> void:
 	check(SimState.from_dict(SaveManager.load_dict(claim_path)
 		).claimed_old_person_ids.size() == 1,
 		"penanda klaim identitas awet di save")
-	# 2. Rumor menyebar alami dari saksi, lalu Luruskan berhasil.
+	# 2. Rumor menyebar alami dari saksi.
 	var rumor_state = SimState.create(occupied(), 21002)
 	var rumor_engine = SimEngine.new(rumor_state)
 	rumor_state.minute_of_day = 600.0
@@ -917,16 +919,7 @@ func _init() -> void:
 					and int(m.get("actor", -1)) == rumor_me.person_id:
 				rumor_holder = person
 	check(rumor_holder != null, "rumor menyebar ke warga yang belum tahu")
-	if rumor_holder != null:
-		var rumor_strength_before = absf(
-			rumor_state.memory_score(rumor_holder, rumor_me.person_id))
-		rumor_me.pos = rumor_holder.pos + Vector2(1.0, 0)
-		var clarify_msg = rumor_engine.do_action("luruskan")
-		check(clarify_msg.contains("meluruskan")
-			and absf(rumor_state.memory_score(rumor_holder,
-				rumor_me.person_id)) < rumor_strength_before,
-			"Luruskan berhasil ke pemegang rumor alami")
-	# 4. Sembah dan Ramal tidak bisa di-spam.
+	# 4. Sembah tidak bisa di-spam.
 	var spam2 = SimState.create(occupied(), 21003)
 	var spam2_engine = SimEngine.new(spam2)
 	spam2.minute_of_day = 540.0
@@ -939,14 +932,6 @@ func _init() -> void:
 	check(float(spam2.belief_by_village["A"])
 		+ float(spam2.belief_by_village["B"]) - belief_spam_before <= 5.1,
 		"spam Sembah mentok cooldown")
-	var temple_spam = spam2.world.find_kind("kuil", "A")
-	spam2.player().pos = temple_spam.pos + Vector2(temple_spam.radius + 1.0, 0)
-	var trust_spam_before = float(spam2.trust_by_village["A"])
-	for i in 10:
-		spam2.player().pos = temple_spam.pos + Vector2(temple_spam.radius + 1.0, 0)
-		spam2_engine.do_action("ramal")
-	check(float(spam2.trust_by_village["A"]) - trust_spam_before <= 1.1,
-		"spam Ramal mentok cooldown harian")
 	# 5. Bantu kerja desa B mengkreditkan desa B, bukan A.
 	var village_b = SimState.create(occupied(), 21004)
 	var village_b_engine = SimEngine.new(village_b)
@@ -1049,7 +1034,7 @@ func _init() -> void:
 	flood_engine.do_action("bangun-pagar")
 	flood.player().pos = Geo.VILLAGE_A + Vector2(3.0, 15.0)
 	flood_witness.pos = flood.player().pos + Vector2(2.0, 0)
-	flood_engine.do_action("bangun-peti")
+	flood_engine.do_action("bangun-tembok")
 	var build_memories = 0
 	for m in flood_witness.memories:
 		if String(m.get("kind", "")) == "bangun":
@@ -1099,7 +1084,7 @@ func _init() -> void:
 	check(SimState.from_dict(SaveManager.load_dict(farm_path)
 		).claimed_identity_by.size() == 1,
 		"penanda satu klaim per wajah awet di save")
-	# 3. Rumor mati: satu kejadian pukul menyebar, diluruskan, lalu
+	# 3. Rumor mati: satu kejadian pukul menyebar, lalu
 	# pemegangnya menyusut sampai hilang, tidak menyebar selamanya.
 	var rdecay = SimState.create(occupied(), 22002)
 	var rdecay_engine = SimEngine.new(rdecay)
@@ -1122,11 +1107,6 @@ func _init() -> void:
 				holders_peak += 1
 				clarify_target = person
 	check(holders_peak > 0, "rumor pukul menyebar sebelum decay")
-	if clarify_target != null:
-		rdecay_me.pos = clarify_target.pos + Vector2(1.0, 0)
-		var rdecay_msg = rdecay_engine.do_action("luruskan")
-		check(rdecay_msg.contains("meluruskan"),
-			"Luruskan tetap bekerja sebelum rumor mati")
 	for i in 14 * 1440:
 		rdecay_engine.tick()
 	var holders_late = 0
@@ -1269,7 +1249,7 @@ func _init() -> void:
 	irr_me.pos = irr_well.pos + Vector2(irr_well.radius + 1.0, 0)
 	var on_prev = irr_engine.resolver.resolve("pompa", -1,
 		irr_well.building_id, Vector2(0, 1), true)
-	check(String(on_prev["desc_short"]) == "A · pakai 0,1 bara\n≤0,25 pangan/jam"
+	check(String(on_prev["desc_short"]) == "A · pakai 0,1 bara/jam\n≤0,25 pangan/jam"
 		and String(on_prev["label"]).begins_with("Nyalakan")
 		and int(on_prev["person_id"]) == -1
 		and int(on_prev["building_id"]) == irr_well.building_id

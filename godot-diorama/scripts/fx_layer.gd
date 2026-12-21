@@ -176,12 +176,19 @@ static func shard_transform(i: int, t: float) -> Transform3D:
 ## Label melayang. Bila follow diisi, label mengikuti posisi
 ## node itu selama masih valid, misalnya di atas warga yang
 ## bergerak; node hilang mengakhiri labelnya.
+func hide_floats() -> void:
+	for effect in _effects:
+		if effect.kind == "float":
+			effect.node.hide()
+
+
 func spawn_float(pos: Vector2, text: String, color: Color,
 		follow: Node3D = null) -> void:
 	if text == "":
 		return
 	var label := Label3D.new()
 	label.text = text
+	label.no_depth_test = true
 	label.font_size = 64
 	label.pixel_size = 0.008
 	label.modulate = color

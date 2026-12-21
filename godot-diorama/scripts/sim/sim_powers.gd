@@ -121,16 +121,6 @@ func _magic_action(action: String, me, near, locked_temple = null) -> String:
 	if temple == null:
 		return "Dekati kuil untuk %s." % action
 	var v = temple.village
-	if action == "ramal":
-		if e._cooldown_blocked("ramal", v, 1440):
-			return "Sudah diramal hari ini di kuil desa %s, langit tidak berubah secepat itu." % v
-		var forecast = "Makhluk kuno lewat ladang jam 09.00"
-		if state.tension_food:
-			forecast += ", lumbung desa %s sedang genting" % state.tension_village
-		forecast += ", musim %s." % state.season()
-		state.trust_by_village[v] = clampf(
-			float(state.trust_by_village[v]) + 1.0, 0.0, 100.0)
-		return "Ramalan cuaca: " + forecast
 	# Ritual panen: sesaji dicek sebelum cooldown dipasang, tap
 	# dengan tas kosong tidak mengunci ritual seharian.
 	if me.food < 1:
@@ -212,7 +202,7 @@ func _creature_action(action: String, me) -> String:
 		return "Makhluk kuno sudah mati, bangkainya jadi cerita desa."
 	var pos = e.creature_pos()
 	if me.pos.distance_to(pos) > 16.0:
-		return "Makhluk terlalu jauh, dekati jalur lewatnya. Ramal memberi tahu jadwalnya."
+		return "Makhluk terlalu jauh, dekati jalur lewatnya."
 	if action == "beri-makhluk":
 		if me.food < 2:
 			return "Butuh 2 makanan untuk memberi makhluk kuno. Jeda tidak terpakai."

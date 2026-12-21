@@ -17,7 +17,7 @@ func _run() -> void:
 	await process_frame
 	check("eksplorasi status tampil", hud._modes.explore.visible)
 	check("eksplorasi jam tampil", hud._modes.clock_pill.visible)
-	check("shortcut mode tampil", hud._modes.shortcuts.visible)
+	check("tanpa kolom shortcut", not hud.has_node("ModeShortcuts"))
 	hud.set_clock("Hari 1, 08:00, Pagi, Semi")
 	check("jam terisi", hud._modes.clock_label.text.contains("Hari 1"))
 	hud.set_condition(40, 30, 90)
@@ -39,15 +39,15 @@ func _run() -> void:
 	await process_frame
 	check("interaksi overlay tampil", hud._modes.interact.visible)
 	check("interaksi judul sasaran", hud._modes.interact_title.text.contains("Danu"))
-	check("interaksi 3 aksi sekunder + lainnya", hud._modes._buttons.size() == 4)
-	check("ambil tahan merah", String(hud._modes._buttons[2].text).begins_with("Tahan"))
+	check("satu tawaran relevan dan lainnya", hud._modes._buttons.size() == 2)
+	check("bekal tersedia untuk diberikan", hud._modes._buttons[0].text.contains("Beri"))
 	check("primer selalu kanan bawah", hud._primary_btn.visible and hud._cluster.visible)
 	check("panel interaksi di dalam layar", hud._modes.interact.position.x + hud._modes.interact.size.x <= 1280)
 	for b in hud._modes._buttons:
 		check("tombol interaksi tidak mendorong panel", b.custom_minimum_size.x == 0)
 	hud.set_context_kind("lahan", "Lahan Kosong")
 	await process_frame
-	check("menjauh kembali eksplorasi", not hud._modes.interact.visible and hud._modes.shortcuts.visible)
+	check("menjauh kembali eksplorasi", not hud._modes.interact.visible and not hud.has_node("ModeShortcuts"))
 	hud._toggle_sheet("Bangun")
 	await process_frame
 	check("mode bangun katalog", hud._sheet_open == "Bangun" and hud._sheet.visible)

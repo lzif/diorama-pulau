@@ -167,40 +167,40 @@ func _test_crisis() -> void:
 	var e = _setup()
 	var s = e.state
 	s.player().food = 8
+	s.field_by_village.B = 16.0
 	e.economy._start_tension("B")
 	e.do_action(SELL, -1, 1)
 	check(e.last_result.ok and e.last_result.wood_delta == 1 and s.tension_help == 0
-		and s.field_by_village.B == 40.0 and s.wood_by_village.B == 18.0,
+		and s.field_by_village.B == 16.0 and s.wood_by_village.B == 18.0,
 		"krisis B tidak memengaruhi harga atau bantuan di A")
 	s.player().pos = Geo.VILLAGE_B
-	_reject(e, BUY, 3, "krisis lokal meski stok di atas 37")
+	_reject(e, BUY, 3, "krisis lokal")
 	check(SimMarket.pays_double(s, "B"), "krisis lokal mempertahankan harga ganda")
 	e.do_action("bantu", -1, 3)
 	check(e.last_result.ok and s.tension_help == 1, "kerja ikut hitungan bantuan")
 	e.do_action(SELL, -1, 3)
 	check(e.last_result.ok and s.tension_help == 2 and s.tension_food
-		and s.wood_by_village.B == 16.0 and e.last_result.text.contains("2/3"),
+		and s.wood_by_village.B == 16.0 and not e.last_result.text.contains("/3"),
 		"barter kedua meneruskan bantuan kerja")
 	var path := "user://test-market.json"
 	check(SaveManager.save(s, path) == OK, "simpan sesudah barter")
 	var loaded = SimState.restore(SaveManager.load_dict(path), FOOTPRINTS)
 	var restored = SimEngine.new(loaded)
 	var offer: Dictionary = SimPreview.all(restored, -1, 3, Vector2.DOWN)[SELL]
-	check(offer.ok and offer.market_help == 3 and offer.desc_short.contains("3/3")
+	check(offer.ok and offer.market_help == 3 and offer.desc_short.contains("krisis")
 		and loaded.field_by_village.B == s.field_by_village.B
 		and loaded.wood_by_village.B == s.wood_by_village.B
 		and loaded.player().food == s.player().food and loaded.player().wood == s.player().wood,
 		"muat ulang stok, tas, harga dan kemajuan bantuan")
 	restored.do_action(SELL, -1, 3)
-	check(restored.last_result.ok and not loaded.tension_food and loaded.tension_resolution == "bantu"
-		and loaded.field_by_village.B == s.field_by_village.B + 2 + 18
-		and loaded.wood_by_village.B == 14.0 and not SimMarket.pays_double(loaded, "B"),
-		"bantuan ketiga memberi bonus 18 sekali dan harga kembali normal")
+	check(restored.last_result.ok and not loaded.tension_food and loaded.tension_resolution == "pulih"
+		and loaded.field_by_village.B == s.field_by_village.B + 2
+		and loaded.wood_by_village.B == 14.0 and SimMarket.pays_double(loaded, "B"),
+		"stok 22,5 pulih tanpa bonus dan masih di bawah ambang harga 35")
 	restored.do_action(SELL, -1, 3)
-	check(restored.last_result.ok and restored.last_result.wood_delta == 1
-		and loaded.field_by_village.B == s.field_by_village.B + 22
-		and loaded.reputation["keluarga-kepala-desa:1"][1] == 6.0,
-		"jual sesudah krisis tidak mengulang bonus atau reputasi")
+	check(restored.last_result.ok and restored.last_result.wood_delta == 2
+		and loaded.field_by_village.B == s.field_by_village.B + 4,
+		"harga lokal mengikuti stok sesudah krisis")
 
 
 func _test_festival() -> void:

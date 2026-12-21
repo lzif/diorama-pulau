@@ -199,7 +199,4 @@ func choose(action: String, me, target_village: String = "") -> String:
 			village, fmt_stock(float(state.field_by_village[village])),
 			fmt_stock(float(FESTIVAL_THRESHOLD[village])),
 			stock_gap_text(village)]
-		"abaikan-pesta":
-			record.choice = "abaikan"
-			return "Kamu mengabaikan pesta desa %s. Warga memutuskan sendiri pukul 18.00." % village
 	return ""

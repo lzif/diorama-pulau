@@ -1,23 +1,25 @@
-# Diorama Pulau 0.12.0 · Kendali dari sasaran
+# Diorama Pulau 0.13.0 · Kendali dari sasaran
 
 ## Pilih sasaran dulu (noun-first)
 
 Ketuk warga, bangunan, pohon atau makhluk di dunia untuk membuka lembar
 miliknya. Cincin menandai sasaran. Kamera bergeser seperlunya agar
 sasaran tetap terlihat di kiri. Saat mendekati sasaran dalam mode
-Interaksi, panel kanan memuat nama dan sampai empat tindakan cepat.
-Warga juga punya tombol **Lainnya**. Saat tak ada sasaran, mode
-Eksplorasi menawarkan pintasan Bangun, Kuasa dan Kronik.
+Interaksi, panel kanan menampilkan nama warga. Saat sapaan pertama,
+**Bicara** menjadi satu-satunya ajakan. **Lihat upah** membuka kartu
+persetujuan sebelum Bantu Kerja. Sesudah bekerja, pemain bisa menyimpan
+upah atau memilih **Makan**. Jika ingin langsung menjelajah, **Abaikan**
+menyembunyikan panduan. Semua tindakan tetap dapat dijangkau lewat
+**Jeda → Semua fitur**, termasuk **Sasaran**.
 
 Di pasar, ketuk tenda atau panji gandum. Lembar dan panel cepat menampilkan
 stok desa serta isi tas. Panji muncul saat desa mampu membayar 2 kayu
 untuk 2 pangan. Lihat [aturan Pasar Dua Desa](godot-diorama/README.md).
-Tindakan barter terikat ID lapak. Harga, tahap bantuan dan risiko terhadap
+Tindakan barter terikat ID lapak. Harga, stok dan risiko terhadap
 pesta diperiksa ulang saat jari diangkat.
 
 Pada warga lapar tanpa bekal, tas pemain kosong memunculkan **Janji
-Seporsi** di tempat pilihan Ambil pada panel cepat. Tetap empat tindakan
-dan satu Lainnya. Kartu memuat tenggat serta risiko ingkar dan meminta
+Seporsi** sebagai tindakan kontekstual setelah perkenalan. Kartu memuat tenggat serta risiko ingkar dan meminta
 tahan. Janji aktif muncul ringkas di bawah jam; **Beri Pangan** pada
 penerima menepatinya. Tidak ada panel quest. Panel Interaksi dibatasi
 22% lebar termasuk pada pengaturan ukuran Besar.
@@ -30,41 +32,41 @@ kiri. Angka lengkap tersedia saat jeda.
 
 ## Jeda dan mode
 
-- **Jeda** di kanan atas menghentikan simulasi dan gerak. Dari sini pilih Diri, Bangun, Kuasa atau Kamera Dewa. Buka Kronik, Gelar dan Faksi seperti halaman buku catatan desa. Susun teksnya saat halaman dibuka. Pengaturan menyimpan ukuran UI, suara, sensitivitas kamera dan tampilan FPS antarsesi. Debug tetap menyediakan Pagi, Senja, Malam, loncat jam, ketegangan, mati, bangun, simpan dan angka uji.
-- **Bangun** memakai warna bengkel. Kamera mendekat ke arah hadap badan, termasuk bila masuk dari Dewa. Cek stok kayu di judul, lalu pilih rancangan atau perubahan tanah. Periksa bayangan di depan badan, biaya dan titiknya, lalu pasang atau batal. Tidak ada bayangan bangunan ketika menjelajah. Kerja fisik dimulai sesudah konfirmasi, gerak membatalkannya tanpa biaya.
-- **Kuasa** memakai warna kuil. Delapan pilihannya dibagi rata dalam dua halaman. Baca sasaran, akibat dan biaya sebelum melepaskan kuasa. Perintah untuk makhluk, kuil dan orang juga tersedia di tempat yang relevan.
+- **Jeda** di kanan atas menghentikan simulasi dan gerak. Pilih Diri atau buka Semua fitur untuk Bangun, Kuasa dan Kamera Dewa. Buka Kronik, Gelar dan Faksi seperti halaman buku catatan desa. Susun teksnya saat halaman dibuka. Pengaturan menyimpan ukuran UI, suara, sensitivitas kamera dan tampilan FPS antarsesi. Pintasan muncul setelah mendapat kayu, mendekati kuil atau melihat kebutuhan desa, dan mendapat catatan pertama.
+- **Bangun** memakai warna bengkel. Kamera mendekat ke arah hadap badan, termasuk bila masuk dari Dewa. Cek stok kayu di judul, lalu pilih rancangan atau perubahan tanah. Geser bayangan, periksa biaya dan titiknya, lalu pasang atau batal. Waktu berjalan di mode ini. Tidak ada bayangan bangunan ketika menjelajah. Kerja fisik dimulai sesudah konfirmasi, gerak membatalkannya tanpa biaya.
+- **Kuasa** memakai warna kuil. Tujuh pilihannya dibagi dalam dua halaman. Baca sasaran, akibat dan biaya sebelum melepaskan kuasa. Perintah untuk makhluk, kuil dan orang juga tersedia di tempat yang relevan.
 - **Kamera Dewa** menampilkan pulau dengan jalan pulang ke Karakter. Orbit, cubit dan ketuk sasaran tetap berlaku. Analog hilang selama melihat pulau. Kerja fisik mengembalikan kendali Karakter agar pemain bisa bergerak untuk membatalkan.
-- Lembar sasaran dan mode pilihan menghentikan simulasi selama dibaca. Tutup untuk kembali. Bangun dan Kuasa memakai deret kartu di bawah. Lembar sasaran memuat paling banyak enam pilihan dalam dua kolom tetap dengan nomor halaman dan tombol maju atau mundur. Bila tinggi area aman kurang dari 666 satuan layar, empat pilihan per halaman. Judul, Tutup dan navigasi tetap di posisi yang sama sampai halaman terakhir. Daftar tidak terpotong saat pesta, tuduhan, pengikut dan penyembuh hadir bersamaan. Pilihan dasar mendahului tambahan situasional.
+- Lembar sasaran, Diri dan Kuasa menghentikan simulasi selama dibaca. Tutup untuk kembali. Bangun dan Kuasa memakai deret kartu di bawah. Lembar sasaran memuat paling banyak empat pilihan dalam dua kolom tetap dengan nomor halaman dan tombol maju atau mundur. Judul, Tutup dan navigasi tetap di posisi yang sama sampai halaman terakhir. Daftar tidak terpotong saat pesta, tuduhan, pengikut dan penyembuh hadir bersamaan. Pilihan dasar mendahului tambahan situasional.
 
 ## Janji ketika menyentuh
 
 1. Saat jari turun, simpan identitas jari, aksi, ID orang, ID bangunan dan desa dari pratinjau. Bekukan nama, urutan dan isi tombol sampai lepas atau batal. Pemilihan dunia juga mengenali gerakan seret dan cubit. Saat lepas, cek kembali identitas pelaku, sasaran, tindakan, biaya dan jenis upah. Jika berubah, batalkan tanpa biaya. Contohnya pompa yang padam sendiri saat Matikan ditekan harus tetap padam.
 2. Ketuk lalu lepas di dalam tombol untuk tindakan ringan. Tombol yang belum siap benar-benar nonaktif. Alasannya terbaca langsung. Pratinjau kosong berarti belum siap.
-3. Tanda **Tahan** dan kemajuan isi menyertai tindakan berisiko. Tahan minimal 0,8 detik sampai penanda kartu berubah menjadi **Lepas**, lalu lepas di dalam untuk menyetujui sekali. Perintah mematikan pemain di Debug juga meminta tahan. Lepas cepat, geser keluar atau kehilangan fokus membatalkan. Peringatan irigasi putus permanen harus terlihat sebelum menghancurkan sumur atau ladang.
+3. Tanda **Tahan** dan kemajuan isi menyertai tindakan berisiko. Tahan minimal 0,8 detik sampai penanda kartu berubah menjadi **Lepas**, lalu lepas di dalam untuk menyetujui sekali. Lepas cepat, geser keluar atau kehilangan fokus membatalkan. Peringatan irigasi putus permanen harus terlihat sebelum menghancurkan sumur atau ladang.
 4. Pindah halaman hanya lewat navigasi yang disengaja. Perubahan biaya atau kesiapan memperbarui sel di tempat. Satu jari lain tidak dapat menukar sasaran, membalik halaman atau menyelesaikan tahan.
 
-## Peta 46 aksi
+## Peta 42 aksi
 
-Ketuk warga atau pilih Lainnya pada panelnya untuk tindakan sosial. Sumur yang terjangkau juga bisa dioperasikan dari lembar warga dekat sumur. Lahan menyediakan pintasan Bangun. Pilihan pesta ikut muncul di lembar sasaran dan Diri saat pesta aktif di sekitar pemain.
+Seusai perkenalan, ketuk warga atau pilih Lainnya pada panelnya untuk tindakan sosial. Sumur yang terjangkau juga bisa dioperasikan dari lembar warga dekat sumur. Bangun tersedia di Semua fitur. Pilihan pesta ikut muncul di lembar sasaran dan Diri saat pesta aktif di sekitar pemain.
 
 Kolom terakhir menyebut ID simulasi yang perlu ditahan. ID lain dalam baris yang sama memakai ketuk, kecuali penempatan yang meminta konfirmasi.
 
 | Sasaran atau jalur | Aksi yang tersedia | Tahan |
 | --- | --- | --- |
-| Warga | `bicara`, `bantu`, `beri-makanan`, `beri-kayu`, `ambil-makanan`, `ambil-kayu`, `luruskan`, `mengaku`, `pukul` | `ambil-makanan`, `ambil-kayu`, `mengaku`, `pukul` |
-| Warga yang butuh bekal ketika tas pemain kosong | `janji-pangan`; ditepati lewat `beri-makanan` | `janji-pangan` |
+| Warga | `bicara`, `bantu`, `beri-makanan`, `beri-kayu`, `ambil-makanan`, `ambil-kayu`, `mengaku`, `pukul` | `ambil-makanan`, `ambil-kayu`, `mengaku`, `pukul` |
+| Warga yang butuh bekal ketika tas pemain kosong | `janji-pangan`, ditepati lewat `beri-makanan` | `janji-pangan` |
 | Warga yang menuduh | `bohong`, `rayu`, `ancam` | `bohong`, `ancam` |
-| Warga sesuai keahlian dan ikatan | `minta-rawat`, `ajak-ikut`, `minta-bekal`, `titip-penerus` | — |
-| Pesta yang sedang berlangsung di sekitar pemain | `urunan-pesta`, `ambil-jatah`, `abaikan-pesta` | `ambil-jatah` |
-| Jeda → Diri, rumah atau kuil untuk tidur | `makan`, `tidur` | — |
+| Warga sesuai keahlian dan ikatan | `minta-rawat`, `ajak-ikut`, `minta-bekal` | — |
+| Pesta yang sedang berlangsung di sekitar pemain | `urunan-pesta`, `ambil-jatah` | `ambil-jatah` |
+| Jeda → Diri, rumah atau kuil untuk tidur | `makan`, `makan-lumbung`, `tidur` | — |
 | Kuil, bengkel, ladang, lapak atau sumur | `bantu`, juga `pompa` di sumur | — |
 | Lapak pasar | `beli-pangan`, `jual-pangan` | `beli-pangan` hanya saat menurunkan stok melewati ambang pesta yang sedang disiapkan |
 | Struktur, pohon atau lahan dengan struktur dalam jangkauan | `hancurkan` termasuk menebang | `hancurkan` |
 | Kuasa → langit | `kuasa` atau Ubah Cuaca | `kuasa` |
-| Kuasa atau kuil | `ritual`, `ramal` | — |
+| Kuasa atau kuil | `ritual` | — |
 | Kuasa atau warga | `sembuh`, `uap` | `uap` |
 | Makhluk kuno atau Kuasa | `beri-makhluk`, `sembah`, `buru` | `buru` |
-| Bangun → rancangan | `bangun-pagar`, `bangun-peti`, `bangun-pohon`, `bangun-rumah`, `bangun-alat`, `bangun-gudang`, `bangun-menara`, `bangun-tembok`, `bangun-mesin`, `bangun-tambang` | — |
+| Bangun → rancangan | `bangun-pagar`, `bangun-pohon`, `bangun-rumah`, `bangun-alat`, `bangun-gudang`, `bangun-menara`, `bangun-tembok`, `bangun-mesin`, `bangun-tambang` | — |
 | Bangun → tanah | `tanah-naik`, `tanah-turun` | — |
 
 ## Bentuk dan warna

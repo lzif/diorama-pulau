@@ -149,8 +149,9 @@ func _trade_between_villages() -> void:
 	var message := "Desa %s mengirim %d pangan ke %s, dibayar %d kayu." % [
 		seller, SHIPMENT_FOOD, buyer, SHIPMENT_WOOD]
 	state.emit("trade", message)
+	check_recovery()
 	if stock < THIN_STOCK and stock + SHIPMENT_FOOD >= THIN_STOCK:
-		_note_trade(message + " Stok %s kembali aman." % buyer)
+		_note_trade(message + " Stok %s melewati batas genting." % buyer)
 
 
 ## Cukup satu kabar yang sama selama tiga hari masa krisis.
@@ -175,52 +176,38 @@ func _start_tension(village: String) -> void:
 		"Kekurangan pangan mulai di desa %s." % village)
 
 
-func _resolve_tension(how: String) -> void:
+## Periksa setelah produksi, transaksi, kiriman, dan saat memuat save lama.
+## Jumlah bantuan adalah riwayat, tidak pernah mengubah persediaan.
+func check_recovery() -> void:
 	var v = state.tension_village
+	if not state.tension_food or float(state.field_by_village[v]) < THIN_STOCK:
+		return
 	state.tension_food = false
-	state.tension_resolution = how
-	if how == "bantu":
-		state.field_by_village[v] = clampf(
-			float(state.field_by_village[v]) + 18.0, 0.0, 120.0)
-		state.add_reputation("keluarga-kepala-desa",
-			state.player_person_id, 0, 6.0, 4.0, -3.0)
-		state.add_chronicle("ketegangan",
-			"Kekurangan pangan desa %s selesai dibantu pendatang." % v)
-		state.emit("tension", "Desa %s kenyang lagi berkat bantuanmu." % v)
-	elif how == "manfaatkan":
-		state.field_by_village[v] = maxf(0.0,
-			float(state.field_by_village[v]) - 6.0)
-		state.add_reputation("warga", state.player_person_id,
-			5.0, -4.0, -4.0, 4.0)
-		state.add_chronicle("ketegangan",
-			"Pendatang memanfaatkan kekurangan pangan desa %s." % v)
-		state.emit("tension",
-			"Desa %s ingat siapa yang mengambil untung saat lapar." % v)
-	else:
-		state.trust_by_village[v] = clampf(
-			float(state.trust_by_village[v]) - 8.0, 0.0, 100.0)
-		for person in state.persons:
-			if person.village == v and person.person_id != state.player_person_id:
-				person.hunger = clampf(person.hunger + 18.0, 0.0, 100.0)
-		state.add_chronicle("ketegangan",
-			"Desa %s menyelesaikan kekurangan pangan sendiri, pahit." % v)
-		state.emit("tension",
-			"Desa %s bertahan sendiri tanpa bantuanmu." % v)
+	state.tension_resolution = "pulih"
+	var message := "Krisis desa %s selesai. Stok mencapai %d pangan." % [v, THIN_STOCK]
+	state.add_chronicle("ketegangan", message)
+	state.emit("tension", message)
 
 
 func _tension_daily() -> void:
+	check_recovery()
 	if not state.tension_food:
 		for v in ["A", "B"]:
 			if float(state.field_by_village[v]) < THIN_STOCK:
 				_start_tension(v)
 				break
 		return
-	if state.tension_help >= 3:
-		_resolve_tension("bantu")
-	elif state.tension_exploit >= 3:
-		_resolve_tension("manfaatkan")
-	elif state.day - state.tension_started_day >= 3:
-		_resolve_tension("abaikan")
+	# Kekurangan berkepanjangan tetap punya akibat tiap tiga hari.
+	var days = state.day - state.tension_started_day
+	if days > 0 and days % 3 == 0:
+		var v = state.tension_village
+		state.trust_by_village[v] = maxf(0.0, state.trust_by_village[v] - 8.0)
+		for person in state.persons:
+			if person.village == v and person.person_id != state.player_person_id:
+				person.hunger = minf(100.0, person.hunger + 18.0)
+		var message := "Krisis desa %s berlanjut. Warga lapar, percaya turun 8." % v
+		state.add_chronicle("ketegangan", message)
+		state.emit("tension", message)
 
 
 ## Warga ambisius merebut posisi saat pemegangnya lemah.
@@ -318,7 +305,7 @@ func _memory_decay_daily() -> void:
 
 ## Rumor menyebar dari saksi ke warga desa yang sama yang belum tahu,
 ## sebagai ingatan jenis rumor dengan distorsi. Inilah yang membuat
-## Luruskan bisa dipakai alami, bukan hanya ingatan tanaman uji.
+## Tuduhan bisa dijawab, bukan hanya ingatan tanaman uji.
 func _rumor_daily() -> void:
 	# Rumor menua dan mati. Kekuatan sumber decay tiap hari dan entri
 	# dibuang sesudah seminggu atau saat sudah terlalu lemah, supaya

@@ -287,10 +287,8 @@ func _test_aid() -> void:
 	var rep_before = state.reputation.duplicate(true)
 	follower.pos = me.pos + Vector2(2.0, 0)
 	var msg = engine.do_action("minta-bekal")
-	# Badan pemain langsung memakan bekal itu selama biaya waktu,
-	# jadi buktinya tas pengikut berkurang dan lapar pemain turun.
 	check(msg.contains("memberimu") and follower.food == 2
-		and me.hunger < 50.0,
+		and me.food == 1 and me.hunger >= 85.0,
 		"pengikut memberi seporsi saat panutan lapar")
 	check(state.reputation == rep_before,
 		"bantuan bekal tidak menambah reputasi")
@@ -499,6 +497,7 @@ func _test_sim30_scenario() -> void:
 	check(leader.food == 1, "Sim30 skenario bantuan bekal nyata")
 	state.tension_food = true
 	state.tension_village = follower.village
+	state.field_by_village[follower.village] = 16.0
 	state.tension_started_day = state.day
 	leader.hunger = 85.0
 	leader.food = 0

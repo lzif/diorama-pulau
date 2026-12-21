@@ -117,9 +117,9 @@ func _test_app_path_resume() -> void:
 	me.wood = 20
 	me.fatigue = 0.0
 	me.pos = Geo.VILLAGE_A + Vector2(0.0, 16.0)
-	engine.do_action("bangun-peti")
-	check(state.world.find_kind("peti") != null,
-		"peti terbangun di sesi pertama")
+	engine.do_action("bangun-tembok")
+	check(state.world.find_kind("tembok") != null,
+		"tembok terbangun di sesi pertama")
 	var house = state.world.find_kind("rumah", "A")
 	var owner_before = house.owner_person_id
 	house.condition = 0.0
@@ -143,11 +143,11 @@ func _test_app_path_resume() -> void:
 	root.add_child(builder2)
 	var world2 = builder2.build()
 	var restored = SimState.restore(saved, world2["occupied"], world_data2)
-	var peti2 = restored.world.find_kind("peti")
-	check(peti2 != null, "peti dinamis tetap ada sesudah load jalur aplikasi")
-	if peti2 != null:
-		check(peti2.owner_person_id == me.person_id
-			and peti2.condition > 0.0, "pemilik dan kondisi peti utuh")
+	var tembok2 = restored.world.find_kind("tembok")
+	check(tembok2 != null, "tembok dinamis tetap ada sesudah load jalur aplikasi")
+	if tembok2 != null:
+		check(tembok2.owner_person_id == me.person_id
+			and tembok2.condition > 0.0, "pemilik dan kondisi tembok utuh")
 	var house2 = restored.world.find_kind("rumah", "A")
 	check(house2 != null and house2.owner_person_id == owner_before,
 		"pemilik rumah statis utuh sesudah load")

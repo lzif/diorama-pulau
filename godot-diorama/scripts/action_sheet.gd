@@ -151,6 +151,14 @@ func close() -> void:
 
 func actions() -> Array:
 	var context: String = _hud._context_kind
+	if _which == "Lainnya" and not _hud.full_target:
+		if _hud.focus_action != "":
+			return [_hud.focus_action]
+		if context == "warga":
+			if _hud.first_greeting:
+				return ["bicara"]
+			if _hud.finding_wage:
+				return ["bantu", "bicara"]
 	var ids := HudData.category_actions(_which, context)
 	if _which == "Lainnya" and context == "warga":
 		if _hud._dialogue_origin != "":
@@ -201,11 +209,14 @@ func refresh() -> void:
 	if _which == "Kuasa":
 		title.text = "Kuasa  ·  desa %s  ·  %.0f bara  ·  %.0f percaya" % [village, bara, percaya]
 	if _which == "Bangun":
-		title.text = "Bangun  ·  %d kayu" % wood
+		title.text = "Bangun  ·  %d kayu  ·  Waktu berjalan" % wood
 		if wood == 0:
-			title.text += "  ·  Tutup, ketuk pohon"
+			title.text += "  ·  Ketuk pohon untuk kayu"
 	title.add_theme_color_override("font_color", ORANGE if _which == "Bangun" else TEAL)
-	_land_btn.visible = _which == "Lainnya" and _hud._context_kind == "lahan"
+	_land_btn.visible = _which == "Lainnya" and _hud._context_kind == "lahan" and wood > 0
+	if _hud.focus_action != "" and _which == "Lainnya":
+		title.text = _hud._previews.get(_hud.focus_action, {}).get("label", title.text)
+		_market_stock.hide()
 
 	var ids := actions()
 	var pages := maxi(1, ceili(float(ids.size()) / _page_size))
@@ -257,6 +268,8 @@ func _update_card(action: String, card: Button) -> void:
 	if _which == "Kuasa" and action in ["beri-makhluk", "buru", "sembah"]:
 		label = String(prev.get("label", info[0]))
 	var desc := _description(action, prev) if ok else _reason(prev)
+	if action == "bantu" and _displayed.size() > 1:
+		label = String(prev.get("label", label))
 	if action.begins_with("bangun-"):
 		var cost_wood := int(prev.get("cost_resources", {}).get("kayu", 0))
 		if not ok and cost_wood > wood:
@@ -284,14 +297,14 @@ static func _reason(prev: Dictionary) -> String:
 
 func _description(action: String, prev: Dictionary) -> String:
 	var short := String(prev.get("desc_short", ""))
-	if short != "":
-		# Termasuk peringatan permanen sumur dan ladang sebelum ditekan.
+	if short != "" and action != "hancurkan":
+		# Hancurkan selalu memakai uraian lengkap, termasuk dampak pada irigasi.
 		return short
-	var text := String(prev.get("desc", HudData.VERBS[action][1]))
+	var text := String(prev.get("desc", short if short != "" else HudData.VERBS[action][1]))
 	if action in HudData.DialogueSheet.ACTIONS:
 		var hint := "Saksi langsung" if _hud._dialogue_origin == "langsung" else "Dengar kabar"
 		return hint + " · " + text
-	if action in ["ritual", "ramal"] and _which == "Kuasa":
+	if action in ["ritual"] and _which == "Kuasa":
 		return "Kuil %s · %s" % [prev.get("village", ""), text]
 	if action in HudData.FESTIVAL:
 		return "Desa %s · %s" % [prev.get("village", ""), text]
@@ -322,9 +335,10 @@ func _apply(card: Button) -> void:
 	var prev: Dictionary = card.get_meta("preview")
 	if not bool(prev.get("ok", false)):
 		return
-	_hud._close_sheet()
+	# Ambil titik yang disetujui sebelum penutupan mereset bayangan.
 	_hud.game_action.emit(action, int(prev.get("person_id", -1)),
 		int(prev.get("building_id", -1)), String(prev.get("village", "")))
+	_hud._close_sheet()
 
 
 func _refresh_confirmation() -> void:
@@ -356,8 +370,8 @@ func reset_confirmation() -> void:
 
 
 func _cards_per_page() -> int:
-	# Delapan kuasa terbagi rata dalam dua halaman pendek.
-	return 4 if _which == "Kuasa" or _vp.y - _safe.y - _safe.w < 666 else 6
+	# Ruang tetap untuk biaya, akibat dan petunjuk tahan.
+	return 4
 
 
 func resize(vp: Vector2, safe: Vector4) -> void:
@@ -379,24 +393,24 @@ func _layout() -> void:
 		# Katalog bawah seperti mockup: resource di judul atas panel,
 		# kartu horizontal satu baris, navigasi halaman di bawahnya.
 		var width := _vp.x - _safe.x - _safe.z - EDGE * 2
-		var height := 240.0 if confirming == "" else 200.0
+		var height := 278.0 if confirming == "" else 200.0
 		if confirming == "":
 			list.columns = maxi(1, _displayed.size())
 			for action in _displayed:
-				_cards[action].custom_minimum_size = Vector2(0, 112)
+				_cards[action].custom_minimum_size = Vector2(0, 150)
 		panel.offset_left = EDGE + _safe.x
 		panel.offset_right = _vp.x - EDGE - _safe.z
 		panel.offset_bottom = _vp.y - EDGE - _safe.w
 		panel.offset_top = panel.offset_bottom - height
 		return
-	var width := minf(660.0, _vp.x - _safe.x - _safe.z - EDGE * 2)
+	var width := minf(704.0, _vp.x - _safe.x - _safe.z - EDGE * 2)
 	var height := 256.0
 	if confirming != "":
 		width = minf(width, 426.0)
 	else:
 		var single := _displayed.size() == 1 and not _navigation.visible
 		if single:
-			width = minf(width, 472.0)
+			width = minf(width, 536.0)
 		list.columns = 1 if single else 2
 		var count := _page_size if _navigation.visible else _displayed.size()
 		var rows := maxi(1, ceili(float(count) / list.columns))

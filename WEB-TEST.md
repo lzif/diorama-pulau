@@ -39,6 +39,34 @@ Beda dan bukan tes inti:
 - Pinch/drag browser bisa rebutan gesture halaman. Mouse bukan jempol.
 - Single-thread, simulasi berat bisa lebih lambat.
 
+## Verifikasi 0.13.0 · 21 Desember 2026
+
+Chromium 160, WebGL2 Compatibility lewat Mesa llvmpipe, viewport
+800×450. Ekspor Web dijalankan dari server lokal. Klik dan seret lewat
+Playwright pada kanvas game. Satu sesi berlangsung 675 detik termasuk
+muat dan jeda. Jam simulasi berjalan lebih lambat di renderer perangkat
+lunak. Gambar dalam artefak `shots-0130` mencakup sesi itu dan pengujian
+ulang setelah perbaikan tampilan.
+
+- Saat muat, logo pulau dan judul Diorama Pulau tampil bersama bilah
+  kemajuan. Sesi baru menampilkan nama Danu dan satu tindakan Bicara.
+- Sesudah Bicara, Lihat upah membuka tawaran kerja di lapak A. Upah
+  1 pangan, 45 menit, lelah +9, lapar +5 dan ingatan Danu terlihat
+  sebelum Bantu Kerja ditekan. Di tengah kerja, gerak membatalkan.
+- Jeda pada pukul 08.57 menunjukkan 1 pangan. Masuk Semua fitur dan
+  ketuk Bangun saat kayu masih nol. Katalog Bangun terbuka. Tutup lalu
+  putar kamera. Pukul 09.52 bekal tetap 1 dan lapar 77. Sesudah memilih
+  Makan, pukul 10.08 tas berisi 0 pangan dan lapar 24.
+- Pengaturan, Abaikan, dan tawaran dari pintasan warga dapat diakses.
+  Uji ulang ekspor mengonfirmasi pilihan Makan dan kartu risiko Ambil
+  dengan saksi serta utang sebelum tahan.
+- Dalam sesi terpisah, Tidur berulang membawa pemain ke hari kedua
+  dengan lapar 97 dan tas kosong. Sesudah Bantu, Jeda pukul 06.53
+  menunjukkan lapar 100 dan 1 pangan di tas. Setelah memilih Makan,
+  pukul 07.05 lapar menjadi 46 dan tas kosong. Lihat gambar
+  `web-lapar-awal`, `web-lapar-tawaran`, `web-lapar-upah` dan
+  `web-lapar-sesudah`.
+
 ## Catatan tes pertama (0.12.0)
 
 - Game jalan, overlay Interaksi Danu muncul, primer Bicara kanan bawah.

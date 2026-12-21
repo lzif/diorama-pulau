@@ -14,18 +14,18 @@ const ICONS := {
 	"bicara": "talk", "beri-makanan": "give", "ambil-makanan": "take",
 	"beri-kayu": "give", "ambil-kayu": "take", "bantu": "work",
 	"beli-pangan": "buy", "jual-pangan": "sell",
-	"luruskan": "rumor", "mengaku": "identity", "pukul": "hit",
+	"mengaku": "identity", "pukul": "hit",
 	"bohong": "lie", "rayu": "charm", "ancam": "threat",
 	"urunan-pesta": "party", "ambil-jatah": "food",
-	"abaikan-pesta": "ignore", "minta-rawat": "heal",
+	"minta-rawat": "heal",
 	"ajak-ikut": "follow", "minta-bekal": "food",
-	"titip-penerus": "heir", "makan": "eat", "tidur": "sleep",
+	"makan": "eat", "makan-lumbung": "food", "tidur": "sleep",
 	"kuasa": "weather", "ritual": "ritual", "sembuh": "heal",
-	"ramal": "fortune", "uap": "steam", "sembah": "worship",
+	"uap": "steam", "sembah": "worship",
 	"beri-makhluk": "creature", "buru": "hunt", "pompa": "pump",
 	"hancurkan": "destroy", "tanah-naik": "earth_up",
 	"tanah-turun": "earth_down", "bangun-pagar": "fence",
-	"bangun-peti": "chest", "bangun-pohon": "tree",
+	"bangun-pohon": "tree",
 	"bangun-rumah": "house", "bangun-alat": "tool",
 	"bangun-gudang": "warehouse", "bangun-menara": "tower",
 	"bangun-tembok": "wall", "bangun-mesin": "machine",
@@ -36,16 +36,16 @@ const ICONS := {
 ## dan deskripsi, sel cukup kata kerjanya.
 const SHORT := {
 	"janji-pangan": "Janji Seporsi",
-	"bantu": "Bantu Kerja", "ritual": "Ritual", "ramal": "Ramal",
+	"bantu": "Bantu Kerja", "ritual": "Ritual",
 	"sembuh": "Rawat Sakit", "pompa": "Pompa", "tidur": "Tidur",
 	"beri-makanan": "Beri Pangan", "ambil-makanan": "Ambil Pangan",
 	"beri-kayu": "Beri Kayu", "ambil-kayu": "Ambil Kayu",
-	"luruskan": "Luruskan Rumor", "mengaku": "Mengaku",
+	"mengaku": "Mengaku",
 	"minta-rawat": "Minta Dirawat", "ajak-ikut": "Ajak Ikut",
-	"minta-bekal": "Minta Bekal", "titip-penerus": "Titip Penerus",
+	"minta-bekal": "Minta Bekal",
 	"beri-makhluk": "Beri Makan", "sembah": "Sembah",
 	"buru": "Buru", "uap": "Senjata Uap", "kuasa": "Ubah Cuaca",
-	"bangun-pagar": "Pagar", "bangun-peti": "Peti",
+	"bangun-pagar": "Pagar",
 	"bangun-pohon": "Tanam Pohon", "bangun-rumah": "Rumah",
 	"bangun-alat": "Alat", "bangun-gudang": "Gudang",
 	"bangun-menara": "Menara", "bangun-tembok": "Tembok",
@@ -53,7 +53,6 @@ const SHORT := {
 	"pukul": "Pukul", "bicara": "Bicara", "makan": "Makan",
 	"bohong": "Bohong", "rayu": "Rayu", "ancam": "Ancam",
 	"urunan-pesta": "Urunan Pesta", "ambil-jatah": "Ambil Jatah",
-	"abaikan-pesta": "Abaikan Pesta",
 	"tanah-naik": "Tanah Naik", "tanah-turun": "Tanah Turun",
 }
 
@@ -115,13 +114,6 @@ class IconBadge:
 					Vector2(32, 4) * s), wood.darkened(0.15))
 				draw_rect(Rect2(c + Vector2(-16, 5) * s,
 					Vector2(32, 4) * s), wood.darkened(0.15))
-			"chest":
-				draw_rect(Rect2(c + Vector2(-15, -6) * s,
-					Vector2(30, 18) * s), wood)
-				draw_rect(Rect2(c + Vector2(-16, -14) * s,
-					Vector2(32, 9) * s), wood.darkened(0.2))
-				draw_rect(Rect2(c + Vector2(-3, -5) * s,
-					Vector2(6, 9) * s), gold)
 			"wall":
 				for row in 3:
 					for col in 3:
@@ -168,7 +160,7 @@ class IconBadge:
 					c + Vector2(12, -5) * s]), green)
 				draw_line(c + Vector2(0, -7) * s,
 					c + Vector2(2, -14) * s, wood, 3.0 * s)
-			"talk", "rumor", "lie":
+			"talk", "lie":
 				draw_rect(Rect2(c + Vector2(-15, -13) * s,
 					Vector2(30, 20) * s), cream)
 				draw_colored_polygon(PackedVector2Array([
@@ -221,10 +213,6 @@ class IconBadge:
 						c + Vector2(x + 7, -12) * s,
 						c + Vector2(x + 3.5, 0) * s]), cols[i])
 				draw_circle(c + Vector2(0, 10) * s, 6 * s, gold)
-			"ignore":
-				draw_arc(c, 14 * s, 0, TAU, 36, cream, 4.0 * s)
-				draw_line(c + Vector2(-10, 10) * s,
-					c + Vector2(10, -10) * s, red, 4.0 * s)
 			"heal":
 				draw_rect(Rect2(c + Vector2(-5, -16) * s,
 					Vector2(10, 32) * s), a)
@@ -237,12 +225,6 @@ class IconBadge:
 					draw_circle(c + Vector2(10, -4) * s, 6 * s, gold)
 					draw_circle(c + Vector2(10, 11) * s, 8 * s,
 						gold.darkened(0.15))
-			"heir":
-				draw_colored_polygon(PackedVector2Array([
-					c + Vector2(-16, 10) * s, c + Vector2(-16, -8) * s,
-					c + Vector2(-6, 2) * s, c + Vector2(0, -14) * s,
-					c + Vector2(6, 2) * s, c + Vector2(16, -8) * s,
-					c + Vector2(16, 10) * s]), gold)
 			"sleep", "worship":
 				draw_circle(c, 14 * s, gold)
 				draw_circle(c + Vector2(7, -5) * s, 12 * s,
@@ -264,13 +246,6 @@ class IconBadge:
 					c + Vector2(6, 14) * s, c + Vector2(-6, 14) * s,
 					c + Vector2(-10, 2) * s]), Color(0.95, 0.55, 0.25))
 				draw_circle(c + Vector2(0, 7) * s, 5 * s, gold)
-			"fortune":
-				var pts := PackedVector2Array()
-				for i in 10:
-					var ang := -PI / 2.0 + float(i) * PI / 5.0
-					var rr := (16.0 if i % 2 == 0 else 7.0) * s
-					pts.append(c + Vector2(cos(ang), sin(ang)) * rr)
-				draw_colored_polygon(pts, gold)
 			"creature":
 				draw_colored_polygon(PackedVector2Array([
 					c + Vector2(-14, -8) * s, c + Vector2(-18, -18) * s,
@@ -306,7 +281,7 @@ static func accent_for(action: String, danger: bool, ok: bool) -> Color:
 		return Color(1.0, 0.67, 0.55)
 	if action.begins_with("bangun-") or action.begins_with("tanah-"):
 		return Color(1.0, 0.71, 0.38)
-	if action in ["kuasa", "ritual", "ramal", "sembah", "sembuh"]:
+	if action in ["kuasa", "ritual", "sembah", "sembuh"]:
 		return TEAL_LIGHT
 	return Color(0.65, 0.85, 0.62)
 

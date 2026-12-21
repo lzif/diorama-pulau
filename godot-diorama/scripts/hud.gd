@@ -77,6 +77,10 @@ var _follower_state := ""
 var _previews: Dictionary = {}
 var market_stock := ""
 var person_note := ""
+var first_greeting := false
+var finding_wage := false
+var focus_action := ""
+var full_target := false
 
 var _sheet: PanelContainer
 var _sheet_list: GridContainer
@@ -87,7 +91,6 @@ var _panel_body: Label
 var _panel_scroll: ScrollContainer
 var _tab_btns: Dictionary
 var _panel_texts := {"Kronik": "", "Gelar": "", "Faksi": ""}
-var _debug_btn: Button
 var _debug_panel: VBoxContainer
 var _clock_label: Label
 var _fps := ""
@@ -151,7 +154,6 @@ func _ready() -> void:
 	_panel_body = _menu.body
 	_panel_scroll = _menu.scroll
 	_tab_btns = _menu.tabs
-	_debug_btn = _tab_btns["Debug"]
 	_debug_panel = _menu.debug_panel
 	_clock_label = _menu.clock
 	_fps_label = _label("", 16, TEAL)
@@ -258,16 +260,16 @@ func set_condition(hunger: float, fatigue: float, health: float) -> void:
 		_modes.set_condition(hunger, fatigue, health)
 	var warnings: Array[String] = []
 	if hunger >= 80:
-		warnings.append("Lapar · makan")
+		warnings.append("Lapar %d/100" % roundi(hunger))
 	if fatigue >= 85:
-		warnings.append("Lelah · tidur")
+		warnings.append("Lelah %d/100" % roundi(fatigue))
 	if health < 60:
-		warnings.append("Terluka · cari perawat")
+		warnings.append("Badan %d/100" % roundi(health))
 	if _urgent.text == "\n".join(warnings):
 		return
 	_urgent.text = "\n".join(warnings)
 	_status_card.reset_size()
-	_status_card.visible = false
+	_status_card.visible = not _modal() and _urgent.text != ""
 
 
 func set_clock(text: String) -> void:
@@ -280,12 +282,13 @@ func set_guide(text: String) -> void:
 	if _guide_label.text == text:
 		return
 	_guide_label.text = text
-	_guide.visible = not _modal() and not _dewa and text != ""
+	_guide.visible = not _modal() and not _dewa and _sheet_open == "" and text != ""
 	_position_toast()
 
 
 func set_work_progress(label_text: String, frac: float) -> void:
 	_chrome.set_work(label_text, frac)
+	_primary_btn.visible = not _work_panel.visible
 
 
 func _build_messages() -> void:
@@ -355,7 +358,7 @@ func _on_viewport_resized() -> void:
 	_top_row.offset_right = -24 - _safe.z
 	_top_row.offset_left = _top_row.offset_right - _pause_btn.custom_minimum_size.x \
 		- (176 if _dewa else 0)
-	_status_card.position = Vector2(20 + _safe.x, 20 + _safe.y)
+	_status_card.position = Vector2(20 + _safe.x, 138 + _safe.y)
 	_modes.layout(vp, _safe)
 	_position_guide()
 	_work_panel.offset_right = minf(270, vp.x * 0.5 + _cluster.offset_left - 16)
@@ -371,20 +374,19 @@ func _modal() -> bool:
 
 
 func _set_chrome_visible(v: bool) -> void:
-	_cluster.visible = v and not _dewa
 	_joy_base.visible = v and not _dewa
 	_joy_knob.visible = v and not _dewa
 	_top_row.visible = v
 	_return_btn.visible = v and _dewa
-	_status_card.visible = false
+	_status_card.visible = v and _urgent.text != ""
 	_modes.set_visible_explore(v)
-	_modes.refresh_interact(_context_kind, _context_label, _previews, not v, _dewa)
+	_modes.refresh_interact(_context_kind, _context_label, _previews, not v or _sheet_open != "", _dewa)
 	# Aksi utama selalu kanan bawah jempol, panel sasaran kanan
 	# atas tidak pernah menggantikannya.
-	_cluster.visible = v and not _dewa
-	_primary_btn.visible = true
-	_near_pill.visible = not _modes.interact.visible
-	_guide.visible = v and not _dewa and _guide_label.text != ""
+	_cluster.visible = v and not _dewa and _sheet_open == ""
+	_primary_btn.visible = not _work_panel.visible
+	_near_pill.visible = false
+	_guide.visible = v and not _dewa and _sheet_open == "" and _guide_label.text != ""
 	if v and _toast.text == "":
 		_show_next_toast()
 	else:
@@ -475,8 +477,12 @@ func _choose_menu(which: String) -> void:
 			prefs.set_value("ui", "besar", _large)
 			if prefs.save(UI_PREFS) != OK:
 				set_message("Ukuran hanya berlaku sampai keluar.", 1)
+		"Sasaran":
+			full_target = true
+			open_target()
 		"Karakter", "Dewa":
 			_close_panel()
+			_close_sheet()
 			set_dewa(which == "Dewa")
 			camera_preset.emit(which.to_lower())
 		"Bangun", "Kuasa", "Diri":
@@ -486,13 +492,15 @@ func _choose_menu(which: String) -> void:
 
 
 func _open_panel(tab: String = "Jeda") -> void:
-	if action_held() or _sheet_open != "":
+	if action_held() or _sheet_open not in ["", "Bangun"]:
 		return
+	if _sheet_open == "Bangun":
+		_sheet.hide()
 	var opening := not _panel.visible
 	_panel_tab = tab
 	_chrome.reset_drag()
 	_menu.show_tab(tab)
-	if tab == "Jeda":
+	if tab in ["Jeda", "Semua fitur"]:
 		_menu.update_camera(_dewa)
 	_set_chrome_visible(false)
 	if opening:
@@ -507,6 +515,8 @@ func _close_panel() -> void:
 		return
 	_chrome.reset_drag()
 	_panel.hide()
+	if _sheet_open == "Bangun":
+		_sheet.show()
 	panel_changed.emit(false)
 	_set_chrome_visible(true)
 
@@ -531,7 +541,8 @@ func set_debug_text(text: String) -> void:
 	_menu.debug_text.text = text + "\n" + _fps
 
 
-func open_target() -> void:
+func open_target(action := "") -> void:
+	focus_action = action
 	_toggle_sheet("Lainnya")
 
 
@@ -539,7 +550,10 @@ func _toggle_sheet(which: String) -> void:
 	if action_held():
 		return
 	if _sheet_open == which:
-		_close_sheet()
+		if _panel.visible:
+			_close_panel()
+		else:
+			_close_sheet()
 		return
 	_close_panel()
 	if _sheet_open != "":
@@ -557,6 +571,8 @@ func _close_sheet() -> void:
 	if action_held() or _sheet_open == "":
 		return
 	_sheet_open = ""
+	full_target = false
+	focus_action = ""
 	_actions.close()
 	_set_chrome_visible(true)
 	_on_viewport_resized()
@@ -626,36 +642,33 @@ func _apply_context() -> void:
 	var action := _primary_action()
 	var prev: Dictionary = _previews.get(action, {})
 	var available := action == "" or bool(prev.get("ok", false))
-	var label := String(CONTEXTS[_context_kind][1])
+	var label := "Lihat pilihan lahan"
 	var detail := ""
-	var danger := false
 	if action != "":
 		label = String(prev.get("label", VERBS[action][0]))
 		detail = String(prev.get("cost", VERBS[action][2]))
-		danger = bool(prev.get("danger", false)) or HudData.requires_hold(action)
-		if action == "bantu" and String(prev.get("wage_short", "")) != "":
-			label = "Bantu Kerja · " + String(prev["wage_short"])
-			detail = "45 mnt"
-		elif action == "tidur" and String(prev.get("desc", "")) != "":
-			# Bayaran atau utang dan jam bangun terlihat sebelum ketuk.
-			detail = String(prev["desc"]).trim_prefix("Tidur siang di ").trim_prefix("Tidur malam di ")
-		elif action == "pompa" and String(prev.get("desc_short", "")) != "":
-			detail = String(prev["desc_short"]) + " · " + detail
 		if not available:
-			detail = String(prev.get("reason", ""))
+			detail = ActionSheet._reason(prev)
 			if detail.contains("terlalu jauh"):
 				detail = "Terlalu jauh, dekati lagi"
+		elif action == "bantu":
+			label = "Lihat upah"
+			detail = String(prev.get("wage_short", "")).trim_prefix("upah ") + "\n" + detail
+		elif action == "tidur":
+			label = "Lihat biaya tidur"
+			detail = String(prev.get("desc", "")).get_slice(". ", 1)
 			if detail == "":
-				detail = "Belum siap"
-		elif danger:
-			label = "Tahan · " + label
+				detail = String(prev.get("cost", ""))
+		elif action == "makan":
+			detail += "\nlapar −55"
+		elif action != "bicara":
+			label = "Lihat " + label
 	_primary_btn.disabled = not available
 	_primary_btn.set_meta("action", action)
 	_primary_btn.set_meta("preview", prev)
-	_primary_btn.set_meta("hud_danger", danger)
-	if detail.length() > 56:
-		detail = detail.left(53) + "..."
-	_primary_btn.clip_text = true
+	_primary_btn.set_meta("hud_danger", false)
+	_primary_btn.clip_text = false
+	_primary_btn.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	_primary_btn.text = label + ("\n" + detail if detail != "" else "")
 	var count := _primary_btn.text.length()
 	var font := 18 if count > 48 else 21 if count > 24 else 24
@@ -666,9 +679,9 @@ func _apply_context() -> void:
 	if _modes.interact != null:
 		_modes.refresh_interact(_context_kind, _context_label, _previews,
 			_modal() or _sheet_open in ["Bangun", "Kuasa"], _dewa)
-		_cluster.visible = not _modal() and not _dewa
-		_primary_btn.visible = true
-		_near_pill.visible = not _modes.interact.visible
+		_cluster.visible = not _modal() and not _dewa and _sheet_open == ""
+		_primary_btn.visible = not _work_panel.visible
+		_near_pill.visible = false
 
 
 func _commit_primary() -> void:
@@ -678,6 +691,9 @@ func _commit_primary() -> void:
 		return
 	var prev: Dictionary = _primary_btn.get_meta("preview")
 	if not bool(prev.get("ok", false)):
+		return
+	if action not in ["bicara", "makan"]:
+		open_target(action)
 		return
 	game_action.emit(action, int(prev.get("person_id", -1)),
 		int(prev.get("building_id", -1)), String(prev.get("village", "")))
@@ -830,15 +846,15 @@ func excluded_rects() -> Array:
 func _back() -> void:
 	if action_held():
 		_cancel_pointer()
-	elif _actions.confirming != "":
-		_actions.reset_confirmation()
-	elif _sheet_open != "":
-		_close_sheet()
 	elif _panel.visible:
 		if _panel_tab == "Jeda":
 			_close_panel()
 		else:
 			_open_panel()
+	elif _actions.confirming != "":
+		_actions.reset_confirmation()
+	elif _sheet_open != "":
+		_close_sheet()
 	else:
 		_open_panel()
 
@@ -892,7 +908,7 @@ func _pointer(id: int, pos: Vector2, down: bool, up: bool, canceled: bool = fals
 			and not _dewa and pos.distance_to(origin) <= 10.0 \
 			and Time.get_ticks_msec() - _stick_started < 300
 		end_joystick(id)
-		if tapped:
+		if tapped and _sheet_open != "Bangun":
 			stick_tapped.emit(origin)
 		return true
 	if action_held():
@@ -912,6 +928,8 @@ func _pointer(id: int, pos: Vector2, down: bool, up: bool, canceled: bool = fals
 	if button != null:
 		_press.begin(id, button)
 		return true
+	if _sheet_open == "Bangun" and not _panel.visible:
+		return begin_joystick(id, pos) if pos.distance_to(_joy_rest) <= JOY_BASE_SIZE * 0.5 else false
 	if not _dewa and not _modal() and is_joystick_zone(pos,
 			get_viewport().get_visible_rect().size, excluded_rects()):
 		return begin_joystick(id, pos)

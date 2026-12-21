@@ -1,6 +1,6 @@
 extends SceneTree
 ## Uji fase 12S: suksesi pengikut.
-## Lanjut pecah bubar, titipan, calon mati duluan, pemimpin NPC,
+## Lanjut pecah bubar, calon mati duluan, pemimpin NPC,
 ## pemain mati dua kali, klaim diterima ditolak, Sim30 reload.
 
 const SimState = preload("res://scripts/sim/sim_state.gd")
@@ -72,6 +72,7 @@ func make_group(seed_v: int, cross_memory: bool) -> Array:
 		engine.do_action("ajak-ikut")
 		group.append(follower)
 	if cross_memory:
+		group[0].ambition = 1.0
 		# Dua pengikut mengingat kebaikan calon pertama.
 		for follower in [group[1], group[2]]:
 			state.remember(follower, "sembuh", group[0].person_id, 3.5,
@@ -89,7 +90,7 @@ func succession_entries(state) -> int:
 
 func _init() -> void:
 	_test_continue_split_dissolve()
-	_test_designated_and_dead_heir()
+	_test_ambitious_and_dead_heir()
 	_test_npc_leader_and_double_death()
 	_test_claim_after_succession()
 	_test_migration()
@@ -99,7 +100,7 @@ func _init() -> void:
 
 
 func _test_continue_split_dissolve() -> void:
-	# Lanjut: dua pengikut memilih calon titipan.
+	# Lanjut: dua pengikut memilih calon terkuat.
 	var trio = make_group(121001, true)
 	var state = trio[0]
 	var engine = trio[1]
@@ -107,12 +108,9 @@ func _test_continue_split_dissolve() -> void:
 	var me = state.player()
 	group[0].pos = me.pos + Vector2(2.0, 0)
 	var tick_before = state.tick_count
-	var msg = engine.do_action("titip-penerus")
-	check(msg.contains("menitipkan penerus")
-		and me.preferred_heir_id == group[0].person_id,
-		"titip penerus ke pengikut tercatat")
-	check(state.tick_count - tick_before == 10,
-		"titip penerus 10 menit")
+	engine.do_action("titip-penerus")
+	check(not engine.last_result.ok and state.tick_count == tick_before,
+		"aksi titip lama ditolak tanpa biaya")
 	engine.debug_kill_player()
 	check(group[1].follows_id == group[0].person_id
 		and group[2].follows_id == group[0].person_id,
@@ -129,7 +127,6 @@ func _test_continue_split_dissolve() -> void:
 	group = trio[2]
 	me = state.player()
 	group[0].pos = me.pos + Vector2(2.0, 0)
-	engine.do_action("titip-penerus")
 	# Faksi berbeda supaya permusuhan hanya mengenai penolak.
 	group[1].faction = "kuil"
 	group[2].faction = "bengkel"
@@ -173,7 +170,7 @@ func _test_continue_split_dissolve() -> void:
 		"satu pengikut kelompok bubar diputus sekali")
 
 
-func _test_designated_and_dead_heir() -> void:
+func _test_ambitious_and_dead_heir() -> void:
 	# Tanpa titipan: paling ambisius jadi calon.
 	var trio = make_group(121011, false)
 	var state = trio[0]
@@ -190,17 +187,15 @@ func _test_designated_and_dead_heir() -> void:
 	check(group[0].follows_id == group[1].person_id
 		and group[2].follows_id == group[1].person_id,
 		"tanpa titipan pengikut paling ambisius memimpin")
-	# Calon titipan mati duluan: titipan gugur, ambisius dipilih.
+	# Calon pertama mati duluan, pengikut ambisius berikutnya dipilih.
 	trio = make_group(121012, true)
 	state = trio[0]
 	engine = trio[1]
 	group = trio[2]
 	var me = state.player()
 	group[0].pos = me.pos + Vector2(2.0, 0)
-	engine.do_action("titip-penerus")
 	engine.kill_npc(group[0], "uji")
-	check(me.preferred_heir_id < 0,
-		"calon titipan mati titipan terhapus")
+	check(not group[0].alive, "calon pertama mati sebelum pemimpin")
 	group[1].ambition = 0.95
 	group[2].ambition = 0.2
 	state.remember(group[2], "beri", group[1].person_id, 2.0,
@@ -208,17 +203,6 @@ func _test_designated_and_dead_heir() -> void:
 	engine.debug_kill_player()
 	check(group[2].follows_id == group[1].person_id,
 		"sesudah calon mati suksesi memilih yang tersisa")
-	# Titip ke bukan pengikut ditolak.
-	var pair = make_state(121013)
-	state = pair[0]
-	engine = pair[1]
-	me = state.player()
-	var stranger = state.persons[1]
-	stranger.pos = me.pos + Vector2(2.0, 0)
-	var msg = engine.do_action("titip-penerus")
-	check(msg.contains("bukan pengikutmu")
-		and me.preferred_heir_id < 0,
-		"titip penerus hanya ke pengikut")
 
 
 func _test_npc_leader_and_double_death() -> void:
@@ -231,7 +215,8 @@ func _test_npc_leader_and_double_death() -> void:
 	var other = state.persons[3]
 	heir.follows_id = leader.person_id
 	other.follows_id = leader.person_id
-	leader.preferred_heir_id = heir.person_id
+	heir.ambition = 1.0
+	other.ambition = 0.2
 	state.remember(other, "sembuh", heir.person_id, 3.5,
 		"%s menyembuhkanku." % heir.display_name)
 	engine.kill_npc(leader, "uji")
@@ -245,7 +230,6 @@ func _test_npc_leader_and_double_death() -> void:
 	var group: Array = trio[2]
 	var me = state.player()
 	group[0].pos = me.pos + Vector2(2.0, 0)
-	engine.do_action("titip-penerus")
 	engine.debug_kill_player()
 	engine.debug_kill_player()
 	check(succession_entries(state) == 1,
@@ -262,7 +246,6 @@ func _test_npc_leader_and_double_death() -> void:
 		"person_id": me.person_id, "day": 1})
 	state.add_reputation("warga", me.person_id, 0, 10, 10, 0)
 	group[0].pos = me.pos + Vector2(2.0, 0)
-	engine.do_action("titip-penerus")
 	engine.debug_kill_player()
 	check(not state.has_title("warga", "Tetangga Baik",
 			group[0].person_id),
@@ -282,7 +265,6 @@ func _test_claim_after_succession() -> void:
 	var me = state.player()
 	var old_id = me.person_id
 	group[0].pos = me.pos + Vector2(2.0, 0)
-	engine.do_action("titip-penerus")
 	engine.debug_kill_player()
 	var fresh = state.player()
 	var knower = group[1]
@@ -329,8 +311,8 @@ func _test_migration() -> void:
 		and int(r["dict"]["schema_version"]) == 10,
 		"save v8 termigrasi ke v10")
 	var restored = SimState.restore(r["dict"], occupied())
-	check(restored.persons[1].preferred_heir_id == -1,
-		"titipan lama default tidak ada")
+	check(not restored.to_dict(0).persons[1].has("preferred_heir_id"),
+		"preferensi penerus tidak lagi disimpan")
 
 
 func _test_sim30() -> void:
@@ -341,7 +323,6 @@ func _test_sim30() -> void:
 	var group: Array = trio[2]
 	var me = state.player()
 	group[0].pos = me.pos + Vector2(2.0, 0)
-	engine.do_action("titip-penerus")
 	engine.debug_kill_player()
 	var path_save = "user://test-succession-reload.json"
 	SaveManager.save(state, path_save)

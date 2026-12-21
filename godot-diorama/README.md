@@ -1,6 +1,26 @@
 # Diorama Pulau — Godot 4 Android
 
-## 0.12.0 · Janji Seporsi · code 35
+## 0.13.0 · Code 36
+
+Sapa warga bercincin lewat **Bicara**. Ketuk **Lihat upah** untuk
+membaca tawaran selama waktu berhenti. Periksa hasil, waktu dan
+tenaga sebelum menyetujui **Bantu Kerja**. Upah masuk tas dan
+tetap di sana sampai dipakai. **Makan** memakai 1 pangan dan 10 menit.
+Saat lapar di atas 82 dekat alun-alun, **Makan di Lumbung** memakai
+0,36 pangan desa jika persediaan di atas 1.
+
+Panduan menyorot gerak dan kamera, sapaan dan upah, barter dan berbagi,
+pembangunan dan kuasa, hubungan warga, lalu sejarah pulau. **Abaikan**
+menyembunyikannya di dunia itu. **Jeda → Semua fitur** tersedia sejak
+awal, termasuk **Sasaran** untuk membuka semua pilihan warga.
+Pintasan di Jeda mengikuti kayu pertama, kebutuhan desa atau kunjungan
+ke kuil, serta catatan pertama.
+
+Save skema 10 tetap terbaca. Peti yang sudah ada tetap bisa dibongkar.
+Pengikut memilih sendiri penerusnya. Pasar dua desa, pembagian ransum
+pukul 12.45, Janji Seporsi dan pesta panen tetap berjalan.
+
+### Janji Seporsi
 
 Ketika tasmu kosong, dekati warga yang lapar dan tidak membawa pangan.
 **Janji Seporsi** menawarkan satu bekal dalam enam jam game. Tahan 0,8
@@ -36,8 +56,8 @@ persediaan. Lapak jauh tetap bisa dilihat. Dekati lapak untuk barter.
   Desa menyimpan setidaknya 4 kayu. Panji gandum merah menandai lapak
   yang mampu membayar harga ganda. Ketuk panji atau tanya pedagang lewat
   **Bicara** untuk mencari peluang.
-- Barter memakan 10 menit. Saat krisis, satu penjualan menyumbang satu
-  dari tiga bantuan, bersama **Bantu Kerja**. Jika pembelianmu bisa
+- Barter memakan 10 menit. Krisis berakhir ketika persediaan nyata
+  mencapai 22 pangan lewat produksi, penjualan atau kiriman. Jika pembelianmu bisa
   menjatuhkan stok di bawah ambang pesta yang sedang disiapkan,
   kartu menampilkan peringatan dan meminta tahan. Stok terus berubah
   selama perjalanan. Pedagang menyebut harga saat ditanya.
@@ -51,7 +71,7 @@ persediaan. Lapak jauh tetap bisa dilihat. Dekati lapak untuk barter.
 
 ### Kendali
 
-Ketuk warga, pohon, bangunan atau makhluk untuk melihat semua pilihannya.
+Ketuk warga, pohon, bangunan atau makhluk untuk melihat pilihan yang sesuai.
 Panel kanan menampilkan aksi cepat saat mendekati sasaran. Alasan
 tertera pada tombol yang belum siap. Untuk tindakan bertanda **Tahan**,
 tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
@@ -59,11 +79,12 @@ tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
 - **Jeda → Diri** untuk makan dan tidur. Buka **Bangun** untuk memilih
   rancangan, memeriksa bayangan dan menyetujui lokasi. **Kuasa** memuat
   tindakan yang memengaruhi warga, kuil, cuaca atau makhluk.
-- **Jeda → Kamera Dewa** untuk melihat pulau. Ketuk **Ke Karakter** untuk kembali.
-- **Jeda** juga memuat status, Kronik, Gelar, Faksi, Pengaturan dan Debug.
+- **Jeda → Semua fitur → Kamera Dewa** untuk melihat pulau. Ketuk **Ke Karakter** untuk kembali.
+- **Jeda** memuat status, Diri, Pengaturan dan Semua fitur.
   Ukuran UI, suara, sensitivitas kamera dan tampilan FPS ada di Pengaturan.
-  Simulasi berhenti saat menu atau lembar terbuka.
-- Lihat [peta 46 aksi dan aturan sentuh](../DESAIN-UI-090.md)
+  Waktu berjalan saat memilih lokasi bangunan. Seret bayangan lalu ketuk
+  **Pasang** untuk membangun di titik itu. Jeda tetap tersedia.
+- Lihat [peta 42 aksi dan aturan sentuh](../DESAIN-UI-090.md)
   serta [status verifikasi](../PROGRESS.md).
 
 ## Riwayat kendali sebelum 0.9.0
@@ -163,9 +184,8 @@ dan kuasa dewa penuh, semuanya named limit keputusan pemilik.
 
 ## Build ulang APK
 
-Lane 0.12.0 hanya menyiapkan kode dan pengujian Linux. Build signed serta
-rilis APK dilakukan koordinator dengan kunci yang sama seperti instalasi
-lama; box lane ini tidak menyimpan signing keystore.
+Rilis 0.13.0 membutuhkan kunci permanen milik koordinator rilis.
+Kunci itu tidak tersedia di lingkungan uji Linux ini.
 
 Rilis 0.11.0 memakai Godot 4.8.stable.official (6b1d9928d) dan template
 Android rilis yang sama, OpenJDK 21, Android SDK platform 36 dan
@@ -179,9 +199,9 @@ memerlukan sertifikat yang sama.
 
 ```sh
 godot --headless --path . --import
-godot --headless --path . --export-release Android ../diorama-pulau-v0.12.0.apk
-apksigner verify --verbose ../diorama-pulau-v0.12.0.apk
-aapt2 dump badging ../diorama-pulau-v0.12.0.apk
+godot --headless --path . --export-release Android ../diorama-pulau-v0.13.0.apk
+apksigner verify --verbose ../diorama-pulau-v0.13.0.apk
+aapt2 dump badging ../diorama-pulau-v0.13.0.apk
 ```
 
 Paket `id.luki.dioramapulau` memakai arm64-v8a, Mobile Vulkan, orientasi

@@ -113,14 +113,14 @@ func _test_floating_origin() -> void:
 	var excluded = [Rect2(20, 420, 340, 280)]
 	_check("area panel dikecualikan dari zona joystick",
 		not HudScript.is_joystick_zone(Vector2(100, 520), size, excluded))
-	_check("Debug tidak tampil saat jelajah", not hud._debug_btn.is_visible_in_tree())
+	_check("Debug tidak tampil saat jelajah", not hud._tab_btns.has("Debug"))
 	Ui.tap(hud._pause_btn)
 	await process_frame
-	_check("Debug dapat dibuka dari Jeda", hud._panel.visible
-		and hud._debug_btn.is_visible_in_tree())
-	Ui.tap(hud._debug_btn)
+	_check("Semua fitur selalu tersedia", hud._tab_btns["Semua fitur"].is_visible_in_tree())
+	Ui.tap(hud._tab_btns["Semua fitur"])
 	await process_frame
-	_check("Debug aktif di dalam Jeda", hud._debug_panel.is_visible_in_tree())
+	_check("tanpa Debug di Semua fitur", not hud._debug_panel.is_visible_in_tree()
+		and hud._tab_btns["Sasaran"].is_visible_in_tree())
 	# Tombol waktu hanya di dalam debug panel, bukan build main.
 	var time_buttons := 0
 	var time_in_debug := 0
@@ -222,14 +222,14 @@ func _test_contextual_ui() -> void:
 	# Semua kata kerja lama terjangkau lewat konteks atau kategori.
 	var engine_verbs = ["bicara", "beri-makanan", "ambil-makanan",
 		"beri-kayu", "ambil-kayu", "bantu", "makan", "tidur", "pukul",
-		"kuasa", "bangun-pagar", "bangun-peti", "bangun-pohon",
+		"kuasa", "bangun-pagar", "bangun-pohon",
 		"bangun-rumah", "bangun-alat", "bangun-gudang", "bangun-menara",
 		"bangun-tembok", "bangun-mesin", "bangun-tambang", "hancurkan",
-		"pompa", "luruskan", "mengaku", "tanah-naik", "tanah-turun",
-		"ritual", "sembuh", "ramal", "uap", "buru", "sembah",
+		"pompa", "mengaku", "tanah-naik", "tanah-turun",
+		"ritual", "sembuh", "uap", "buru", "sembah",
 		"beri-makhluk", "bohong", "rayu", "ancam",
-		"urunan-pesta", "ambil-jatah", "abaikan-pesta", "minta-rawat",
-		"ajak-ikut", "minta-bekal", "titip-penerus"]
+		"urunan-pesta", "ambil-jatah", "minta-rawat",
+		"ajak-ikut", "minta-bekal", "makan-lumbung", "beli-pangan", "jual-pangan", "janji-pangan"]
 	var reachable = HudScript.all_reachable_actions()
 	var missing: Array = []
 	for v in engine_verbs:
@@ -316,9 +316,9 @@ func _test_contextual_ui() -> void:
 		not actions.has("bohong") and not actions.has("rayu") and not actions.has("ancam"))
 	hud.set_festival_active(true)
 	actions = hud._sheet_actions()
-	_check("pesta berlangsung membuka ketiga pilihan",
+	_check("pesta berlangsung membuka dua pilihan",
 		actions.has("urunan-pesta") and actions.has("ambil-jatah")
-		and actions.has("abaikan-pesta"))
+		and not actions.has("abaikan-pesta"))
 	hud.set_festival_active(false)
 	_check("pesta selesai pilihan hilang", not hud._sheet_actions().has("urunan-pesta"))
 	hud.set_healer_near(true)
@@ -330,8 +330,8 @@ func _test_contextual_ui() -> void:
 	_check("ajak ikut untuk warga bebas", hud._sheet_actions().has("ajak-ikut"))
 	hud.set_follower_state("pengikut")
 	actions = hud._sheet_actions()
-	_check("pengikut bisa dimintai bekal dan dititipi penerus",
-		actions.has("minta-bekal") and actions.has("titip-penerus")
+	_check("pengikut bisa dimintai bekal tanpa titip penerus",
+		actions.has("minta-bekal") and not actions.has("titip-penerus")
 		and not actions.has("ajak-ikut"))
 	hud.set_festival_active(true)
 	hud.set_healer_near(true)
@@ -347,7 +347,7 @@ func _test_contextual_ui() -> void:
 		and actions.has("pukul"), str(actions))
 	hud._close_sheet()
 	hud._toggle_sheet("Bangun")
-	_check("Bangun punya sepuluh rancangan dan dua aksi tanah",
-		hud._sheet.visible and hud._sheet_actions().size() == 12
+	_check("Bangun punya sembilan rancangan dan dua aksi tanah",
+		hud._sheet.visible and hud._sheet_actions().size() == 11
 		and hud._sheet_list.get_child_count() <= 6)
 	hud.queue_free()

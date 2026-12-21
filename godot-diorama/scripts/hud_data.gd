@@ -14,7 +14,6 @@ const VERBS := {
 	"bantu": ["Bantu Kerja", "Ikut kerja di tempat ini", "45 mnt", false],
 	"beli-pangan": ["Beli Pangan", "Dari lumbung desa", "10 mnt", false],
 	"jual-pangan": ["Jual Pangan", "Untuk lumbung desa", "10 mnt", false],
-	"luruskan": ["Luruskan Rumor", "Bantah cerita tentangmu", "10 mnt", false],
 	"mengaku": ["Mengaku Identitas", "Klaim wajah lamamu", "15 mnt", true],
 	"pukul": ["Pukul", "Saksi akan mengingat", "2 mnt", true],
 	"bohong": ["Bohong", "Sangkal tuduhan pengambilan", "5 mnt", true],
@@ -22,17 +21,15 @@ const VERBS := {
 	"ancam": ["Ancam", "Dia takut dan menjaga jarak", "5 mnt", true],
 	"urunan-pesta": ["Urunan Pesta", "Kasih 1 pangan ke lumbung pesta", "1 pangan", false],
 	"ambil-jatah": ["Ambil Jatah Dulu", "Ambil 1 pangan dari lumbung pesta", "5 mnt", true],
-	"abaikan-pesta": ["Abaikan Pesta", "Biarkan warga memutuskan", "gratis", false],
 	"minta-rawat": ["Minta Dirawat", "Dia sudah belajar Sembuh", "30 mnt", false],
 	"ajak-ikut": ["Ajak Ikut", "Minta dia jadi pengikutmu", "5 mnt", false],
 	"minta-bekal": ["Minta Bekal", "Seporsi dari pengikutmu", "5 mnt", false],
-	"titip-penerus": ["Titip Penerus", "Dia memimpin pengikutmu nanti", "10 mnt", false],
+	"makan-lumbung": ["Makan di Lumbung", "Makan di alun-alun", "10 mnt", false],
 	"makan": ["Makan", "Isi perut dari tas", "1 pangan", false],
 	"tidur": ["Tidur", "Lihat jam bangun dan bayaran", "lihat preview", false],
 	"kuasa": ["Ubah Cuaca", "Kuasa kecil, badan ikut kena", "15 mnt", true],
 	"ritual": ["Ritual", "Sesaji buat kuil, hasil tidak pasti", "1 pangan · 60 mnt", false],
 	"sembuh": ["Rawat Sakit", "Kamu penyembuh: badanmu -3, pasien pulih 25", "30 mnt", false],
-	"ramal": ["Ramal", "Tanya tanda musim", "20 mnt", false],
 	"uap": ["Senjata Uap", "Tembak uap bertekanan", "5 mnt", true],
 	"sembah": ["Sembah Makhluk", "Berlutut di hadapannya", "30 mnt", false],
 	"beri-makhluk": ["Beri Makan Makhluk", "Kasih pangan ke makhluk", "2 pangan · 15 mnt", false],
@@ -42,7 +39,6 @@ const VERBS := {
 	"tanah-naik": ["Tanah Naik", "Angkat tanah di kakimu", "45 mnt", false],
 	"tanah-turun": ["Tanah Turun", "Turunkan tanah di kakimu", "45 mnt", false],
 	"bangun-pagar": ["Bangun Pagar", "Pagar kayu sederhana", "2 kayu · 30 mnt", false],
-	"bangun-peti": ["Pasang Peti", "Peti penyimpanan", "2 kayu · 30 mnt", false],
 	"bangun-pohon": ["Tanam Pohon", "Bibit pohon baru", "1 kayu · 20 mnt", false],
 	"bangun-rumah": ["Bangun Rumah", "Rumahmu sendiri", "12 kayu · 120 mnt", false],
 	"bangun-alat": ["Buat Alat", "Alat kerja bengkel", "6 kayu · 60 mnt", false],
@@ -58,10 +54,10 @@ const VERBS := {
 const CONTEXTS := {
 	"warga": ["bicara", "Bicara",
 		["bicara", "bantu", "beri-makanan", "janji-pangan", "beri-kayu",
-		"ambil-makanan", "ambil-kayu", "luruskan", "mengaku",
+		"ambil-makanan", "ambil-kayu", "mengaku",
 		"pukul", "sembuh", "uap"]],
 	"kuil": ["ritual", "Ritual",
-		["ritual", "ramal", "bantu", "tidur", "hancurkan"]],
+		["ritual", "bantu", "tidur", "hancurkan"]],
 	"bengkel": ["bantu", "Kerja Uap", ["bantu", "hancurkan"]],
 	"makhluk": ["beri-makhluk", "Beri Makan",
 		["beri-makhluk", "sembah", "buru"]],
@@ -74,15 +70,15 @@ const CONTEXTS := {
 }
 
 const CATEGORIES := {
-	"Bangun": ["bangun-pagar", "bangun-peti", "bangun-pohon", "bangun-rumah",
+	"Bangun": ["bangun-pagar", "bangun-pohon", "bangun-rumah",
 		"bangun-alat", "bangun-gudang", "bangun-menara", "bangun-tembok",
 		"bangun-mesin", "bangun-tambang", "tanah-naik", "tanah-turun"],
-	"Kuasa": ["kuasa", "ritual", "ramal", "sembuh", "uap",
+	"Kuasa": ["kuasa", "ritual", "sembuh", "uap",
 		"beri-makhluk", "sembah", "buru"],
-	"Diri": ["makan", "tidur"],
+	"Diri": ["makan", "tidur", "makan-lumbung"],
 }
-const FESTIVAL := ["urunan-pesta", "ambil-jatah", "abaikan-pesta"]
-const FOLLOWER := ["minta-bekal", "titip-penerus"]
+const FESTIVAL := ["urunan-pesta", "ambil-jatah"]
+const FOLLOWER := ["minta-bekal"]
 
 
 static func all_reachable_actions() -> Array:

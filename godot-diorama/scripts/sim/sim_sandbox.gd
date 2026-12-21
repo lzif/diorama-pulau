@@ -22,9 +22,7 @@ func _init(engine: RefCounted) -> void:
 	state = engine.state
 
 
-## Irisan sandbox Fase 1b: bangun skala kecil yang menyentuh
-## kebutuhan warga. Pagar melindungi ladang, peti menyimpan makanan,
-## pohon tanam tumbuh dan menyumbang pangan.
+## Biaya pembangunan dari tas pemain.
 static func build_cost(kind: String) -> int:
 	return 1 if kind == "pohon" else 12 if kind == "rumah" \
 		else 14 if kind in ["mesin", "tambang"] \
@@ -48,10 +46,11 @@ static func build_spot(me, facing: Vector2) -> Vector2:
 ## selain itu depan badan. Pagar/tembok menempel slot sambungan
 ## segmen lama terdekat supaya bisa menyambung bersebelahan.
 func effective_spot(kind: String, me, facing: Vector2) -> Vector2:
-	var spot := build_spot(me, facing)
-	if has_spot_override and me.pos.distance_to(spot_override) <= 7.0:
-		spot = spot_override
-	return snap_spot(kind, spot)
+	if has_spot_override:
+		return snap_spot(kind, spot_override)
+	if kind.begins_with("tanah-"):
+		return me.pos + (facing.normalized() if facing.length() > 0.01 else Vector2.DOWN) * 3.0
+	return snap_spot(kind, build_spot(me, facing))
 
 
 func snap_spot(kind: String, spot: Vector2) -> Vector2:
@@ -75,7 +74,7 @@ func snap_spot(kind: String, spot: Vector2) -> Vector2:
 ## Alasan titik bangun tidak sah, kosong bila sah.
 func build_blocker(kind: String, spot: Vector2) -> String:
 	if state.world.height_at(spot.x, spot.y) < 0.35:
-		return "tanah di depanmu air atau pantai"
+		return "tanah di sini air atau pantai"
 	for b in state.world.buildings:
 		if b.condition <= 0.0:
 			continue
@@ -93,7 +92,7 @@ func build_blocker(kind: String, spot: Vector2) -> String:
 	return ""
 
 
-func _build_structure(action: String, me, facing: Vector2 = Vector2(0, 1)) -> String:
+func _build_structure(action: String, me, facing: Vector2 = Vector2.DOWN, spot := Vector2.INF) -> String:
 	var kind = action.trim_prefix("bangun-")
 	var record_kind = "pohon-tanam" if kind == "pohon" else \
 		"rumah-pemain" if kind == "rumah" else kind
@@ -102,7 +101,10 @@ func _build_structure(action: String, me, facing: Vector2 = Vector2(0, 1)) -> St
 		return "Butuh %d kayu untuk bangun %s." % [cost, kind]
 	if me.fatigue >= 92.0:
 		return "Terlalu lelah untuk membangun, tidur dulu."
-	var spot = effective_spot(kind, me, facing)
+	if spot == Vector2.INF:
+		spot = effective_spot(kind, me, facing)
+	if me.pos.distance_to(spot) > 7.0:
+		return "Titik terlalu jauh."
 	var blocker = build_blocker(kind, spot)
 	if blocker != "":
 		return "Terlalu dekat atau tanah tidak sah: %s. Cari tempat lapang." % blocker \
@@ -240,13 +242,9 @@ func _toggle_pump(me, locked_well = null) -> String:
 
 ## Ubah terrain skala kecil di depan pemain, fondasi heightfield
 ## sudah bersih dan delta-nya tersimpan di save.
-func _mutate_terrain(action: String, me,
-		facing: Vector2 = Vector2(0, 1)) -> String:
+func _mutate_terrain(action: String, me, spot: Vector2) -> String:
 	if me.fatigue >= 92.0:
 		return "Terlalu lelah menggali tanah, tidur dulu."
-	var dir = facing.normalized() if facing.length() > 0.01 \
-		else Vector2(0.0, 1.0)
-	var spot = me.pos + dir * 3.0
 	var amount = 0.55 if action == "tanah-naik" else -0.55
 	var changed = state.world.mutate_area(spot, 4.0, amount)
 	me.fatigue = clampf(me.fatigue + 10.0, 0.0, 100.0)
@@ -256,5 +254,5 @@ func _mutate_terrain(action: String, me,
 	state.emit("terrain", "Tanah %s." % (
 		"ditinggikan" if amount > 0 else "direndahkan"),
 		me.person_id, spot)
-	return "Kamu %s tanah di depanmu, %d sel berubah. Warga melihat." % [
+	return "Kamu %s tanah, %d sel berubah. Warga melihat." % [
 		"meninggikan" if amount > 0 else "merendahkan", changed]

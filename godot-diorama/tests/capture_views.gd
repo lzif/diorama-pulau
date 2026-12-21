@@ -35,6 +35,16 @@ func _run() -> void:
 	game._hud._toast_bg.hide()
 	game._hud._toast.hide()
 	var rig = game._camera_rig
+	if args.size() > 1 and args[1] == "risiko":
+		game._sim.day = 15
+		game._engine.festival._new_day()
+		game._sim.field_by_village.A = 86.0
+		game._sim.minute_of_day = 490.0
+		game._hud.set_festival_active(true)
+		await _risk_views(game, out, rig)
+		await Ui.release_scene(game)
+		quit()
+		return
 	if args.size() > 1 and args[1] == "matriks":
 		await _matrix_views(game, out, rig)
 		await Ui.release_scene(game)
@@ -75,9 +85,9 @@ func _run() -> void:
 	game._hud.open_target()
 	await _capture(out, "lembar-sasaran", rig._camera)
 	game._hud._close_sheet()
-	for tab in ["Jeda", "Pengaturan", "Kronik", "Debug"]:
+	for tab in ["Jeda", "Semua fitur", "Pengaturan", "Kronik", "Faksi", "Gelar"]:
 		game._hud._open_panel(tab)
-		await _capture(out, tab.to_lower(), rig._camera)
+		await _capture(out, tab.to_lower().replace(" ", "-"), rig._camera)
 	game._hud._close_panel()
 	for mode in ["Bangun", "Kuasa"]:
 		game._hud._toggle_sheet(mode)
@@ -107,6 +117,7 @@ func _run() -> void:
 		await _capture(out, pair[0], rig._camera)
 	await _matrix_views(game, out, rig)
 	await _market_views(game, out, rig._camera)
+	await _risk_views(game, out, rig)
 	await Ui.release_scene(game)
 	quit()
 
@@ -130,6 +141,7 @@ func _matrix_views(game, out: String, rig) -> void:
 	game._lock_label = "Lahan"
 	hud.set_context_kind("lahan", "Lahan")
 	game._refresh_lock_context(me)
+	game._update_marker_and_ghost()
 	await _capture(out, "matriks-eksplorasi", rig._camera)
 	# Interaksi warga terdekat.
 	var near = game._engine.nearest_person(me.pos, 30.0)
@@ -137,6 +149,7 @@ func _matrix_views(game, out: String, rig) -> void:
 		game._lock_person(near)
 		hud.set_context_kind(game._lock_kind, game._lock_label)
 		game._refresh_lock_context(me)
+		game._update_marker_and_ghost()
 		await _capture(out, "matriks-interaksi-warga", rig._camera)
 	# Benda jauh lalu dekat: pohon.
 	var tree = null
@@ -148,12 +161,15 @@ func _matrix_views(game, out: String, rig) -> void:
 		game._lock_building(tree)
 		hud.set_context_kind(game._lock_kind, game._lock_label)
 		game._refresh_lock_context(me)
+		game._update_marker_and_ghost()
 		await _capture(out, "matriks-benda-jauh", rig._camera)
-		me.pos = tree.pos + Vector2(1.6, 0)
+		rig.yaw = 0.22
+		me.pos = tree.pos + Vector2(2.1, 0)
 		game._player.global_position = Vector3(me.pos.x,
 			game._world_data.height_at(me.pos.x, me.pos.y) + 0.1, me.pos.y)
 		rig._process(1.0)
 		game._refresh_lock_context(me)
+		game._update_marker_and_ghost()
 		await _capture(out, "matriks-benda-dekat", rig._camera)
 		game._player.start_work("kapak", tree.pos)
 		game._player.work_phase_hold = true
@@ -179,12 +195,14 @@ func _matrix_views(game, out: String, rig) -> void:
 		game._world_data.height_at(me.pos.x, me.pos.y) + 0.1, me.pos.y)
 	rig._process(1.0)
 	hud._toggle_sheet("Bangun")
-	game._ghost_build_kind = "pagar"
+
 	game._engine.sandbox.spot_override = me.pos + Vector2(-2.4, 0)
 	game._engine.sandbox.has_spot_override = true
 	game._update_marker_and_ghost()
 	game._refresh_lock_context(me)
 	hud._refresh_open_sheet()
+	Ui.cell(hud, "bangun-pagar").pressed.emit()
+	game._update_marker_and_ghost()
 	await _capture(out, "matriks-bangun-valid", rig._camera)
 	game._engine.sandbox.spot_override = tree.pos if tree != null else me.pos
 	game._update_marker_and_ghost()
@@ -204,12 +222,17 @@ func _matrix_views(game, out: String, rig) -> void:
 	hud._close_sheet()
 	game._engine.sandbox.has_spot_override = false
 	game._update_marker_and_ghost()
+	game._update_hud_context(me)
+	game._refresh_lock_context(me)
+	game._update_onboarding(me)
+	game._update_status(me)
+	game._update_marker_and_ghost()
 	hud._toggle_sheet("Kuasa")
 	await _capture(out, "matriks-kuasa", rig._camera)
 	hud._close_sheet()
 	for tab in ["Jeda", "Pengaturan", "Kronik"]:
 		hud._open_panel(tab)
-		await _capture(out, "matriks-" + tab.to_lower(), rig._camera)
+		await _capture(out, "matriks-" + tab.to_lower().replace(" ", "-"), rig._camera)
 	hud._close_panel()
 	game._set_time_preset("malam")
 	game._time_current = game._time_target.duplicate()
@@ -253,6 +276,12 @@ func _market_views(game, out: String, cam: Camera3D) -> void:
 	me.wood = 2
 	sim.field_by_village[place.village] = 24.0
 	WorldSync.sync_stalls(game._world, sim)
+	# Pisahkan kabar pagar dari hasil barter.
+	sim.events.clear()
+	hud._toast.text = ""
+	hud._toast_queue.clear()
+	hud._toast.hide()
+	hud._toast_bg.hide()
 	game._lock_building(place)
 	game._update_marker_and_ghost()
 	game._hud_acc = 1.0
@@ -295,3 +324,61 @@ func _capture(out: String, key: String, camera: Camera3D) -> void:
 	if err != OK:
 		push_error(error_string(err))
 		quit(1)
+
+
+func _risk_views(game, out: String, rig) -> void:
+	var hud = game._hud
+	var sim = game._sim
+	var me = sim.player()
+	hud.ui_scale_idx = 2
+	hud._apply_settings(false)
+	hud._toast.text = ""
+	hud._toast_queue.clear()
+	hud._toast.hide()
+	hud._toast_bg.hide()
+	rig.set_preset("karakter")
+	for kind in ["rumah", "sumur", "warga"]:
+		rig.yaw = 0.3 if kind == "rumah" else -0.75
+		if kind == "warga":
+			var near = sim.person_by_id(sim.greeter_person_id)
+			near.food = 2
+			me.pos = near.pos + Vector2(2, 0)
+			game._lock_person(near)
+		else:
+			var place = sim.world.find_kind(kind, "A")
+			me.pos = place.pos + Vector2(place.radius + 0.4, 0)
+			game._lock_building(place)
+		game._player.global_position = Vector3(me.pos.x, game._world_data.height_at(me.pos.x, me.pos.y), me.pos.y)
+		rig._process(1.0)
+		hud.set_context_kind(game._lock_kind, game._lock_label)
+		game._update_marker_and_ghost()
+		game._refresh_lock_context(me)
+		if kind == "rumah":
+			for amount in [0, 1]:
+				me.food = amount
+				game._refresh_lock_context(me)
+				await _capture(out, "tidur-primer-%d" % amount, rig._camera)
+				hud._commit_primary()
+				await _capture(out, "tidur-biaya-%d" % amount, rig._camera)
+				hud._close_sheet()
+		else:
+			hud.open_target("hancurkan" if kind == "sumur" else "ambil-makanan")
+			await _capture(out, "risiko-" + kind, rig._camera)
+			hud._close_sheet()
+	me.hunger = 95
+	me.food = 1
+	game._refresh_lock_context(me)
+	game._update_onboarding(me)
+	game._update_status(me)
+	await _capture(out, "lapar-bekal", rig._camera)
+	hud._toggle_sheet("Diri")
+	await _capture(out, "diri", rig._camera)
+	hud._actions.change_page(1)
+	await _capture(out, "diri-pesta", rig._camera)
+	hud._close_sheet()
+	me.food = 0
+	game._refresh_lock_context(me)
+	game._update_onboarding(me)
+	hud._commit_primary()
+	await _capture(out, "lapar-lumbung", rig._camera)
+	hud._close_sheet()

@@ -34,8 +34,8 @@ func _run() -> void:
 	var promise = Fixture.button(hud, "janji-pangan")
 	check(promise != null and not promise.disabled and promise.text.contains("Tahan"),
 		"tas kosong dan warga butuh memunculkan janji pada panel cepat")
-	check(Fixture.button(hud, "ambil-makanan") == null and hud._modes._buttons.size() == 4,
-		"janji mengganti satu pilihan cepat, primer Bicara plus tiga sekunder dan Lainnya")
+	check(Fixture.button(hud, "ambil-makanan") == null and hud._modes._buttons.size() == 2,
+		"janji mengganti satu pilihan cepat, primer Bicara plus satu sekunder dan Lainnya")
 	check(hud._modes._stock.text == "Lapar · bekal kosong", "kebutuhan warga terbaca sebelum Bicara")
 	var before = sim.tick_count
 	Ui.tap(promise)

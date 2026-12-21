@@ -34,6 +34,6 @@ func _run() -> void:
 	await process_frame
 	check("halaman pengaturan tampil", hud._menu.settings_panel.visible)
 	check("tombol pengaturan lengkap", hud._menu.setting_btns.size() == 4)
-	check("debug tetap ada", hud._tab_btns.has("Debug"))
+	check("debug tersembunyi", not hud._tab_btns.has("Debug"))
 	print("SETTINGS %d PASS %d FAIL" % [passed, failed])
 	quit(1 if failed else 0)

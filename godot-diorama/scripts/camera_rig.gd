@@ -124,7 +124,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_zoom_goal = clampf(_zoom_goal - 0.09, 0.0, 1.0)
 		elif mb.button_index == MOUSE_BUTTON_LEFT or mb.button_index == MOUSE_BUTTON_RIGHT:
 			_dragging = mb.pressed
-	elif event is InputEventMouseMotion and _dragging:
+	elif event is InputEventMouseMotion and _dragging and not ghost_drag:
 		var mm := event as InputEventMouseMotion
 		yaw -= mm.relative.x * 0.0052 * sensitivity
 		pitch_extra = clampf(pitch_extra + mm.relative.y * 0.0035 * sensitivity, -0.42, 0.42)

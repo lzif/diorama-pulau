@@ -41,7 +41,7 @@ static func quote(state, village: String, buying: bool) -> Dictionary:
 	else:
 		reason = _sale_reason(food, wood, price)
 	return {"ok": reason == "", "reason": reason, "market_wood": price,
-		"market_help": mini(3, state.tension_help + 1) if crisis and not buying else 0,
+		"market_help": state.tension_help + 1 if crisis and not buying else 0,
 		"food_delta": FOOD_LOT if buying else -FOOD_LOT,
 		"wood_delta": -price if buying else price}
 

@@ -42,18 +42,18 @@ func _test_categories() -> void:
 	var build: Array = HudData.category_actions("Bangun", "lahan")
 	var powers: Array = HudData.category_actions("Kuasa", "warga")
 	var citizen: Array = HudData.category_actions("Lainnya", "warga")
-	_check("Bangun sepuluh rancangan dan dua perubahan tanah",
-		build.size() == 12 and build.has("tanah-naik") and build.has("tanah-turun")
+	_check("Bangun sembilan rancangan dan dua perubahan tanah",
+		build.size() == 11 and build.has("tanah-naik") and build.has("tanah-turun")
 		and not build.has("pompa") and not build.has("hancurkan"))
 	_check("Kuasa menjangkau langit, warga, kuil dan makhluk",
 		powers.has("kuasa") and powers.has("sembuh") and powers.has("uap")
 		and powers.has("ritual") and powers.has("buru"))
 	_check("lembar warga mempertahankan seluruh aksi sosial",
-		citizen.has("luruskan") and citizen.has("mengaku")
+		not citizen.has("luruskan") and citizen.has("mengaku")
 		and citizen.has("beri-kayu") and citizen.has("bicara"))
 	_check("Diri selalu bisa dibuka dari semua sasaran",
-		HudData.category_actions("Diri", "lahan") == ["makan", "tidur"]
-		and HudData.category_actions("Diri", "warga") == ["makan", "tidur"])
+		HudData.category_actions("Diri", "lahan") == ["makan", "tidur", "makan-lumbung"]
+		and HudData.category_actions("Diri", "warga") == ["makan", "tidur", "makan-lumbung"])
 
 
 func _sheet_has_scroll(hud) -> bool:
@@ -82,7 +82,7 @@ func _test_grid_layout() -> void:
 		var expected: Array = hud._sheet_actions()
 		var visited: Array = []
 		var fits := true
-		for page in ceili(expected.size() / 6.0):
+		for page in ceili(float(expected.size()) / hud._actions._page_size):
 			await process_frame
 			await process_frame
 			var bounds: Rect2 = hud._sheet.get_global_rect()
@@ -167,6 +167,9 @@ func _test_kronik_drag() -> void:
 		hud._panel_body.mouse_filter == Control.MOUSE_FILTER_IGNORE)
 	# Kembali ke Jeda dan buka buku lain melalui tombol yang terlihat.
 	Ui.tap(hud._tab_btns["Jeda"])
+	await process_frame
+	await process_frame
+	Ui.tap(hud._tab_btns["Semua fitur"])
 	await process_frame
 	await process_frame
 	Ui.tap(hud._tab_btns["Gelar"])
@@ -452,8 +455,8 @@ func _test_exact_person_and_ghost() -> void:
 	main._advance_onboarding("bicara")
 	main._advance_onboarding("bantu")
 	main._advance_onboarding("makan")
-	_check("semua milestone selesai panduan tutup",
-		sim.onboarding_stage == 99)
+	_check("milestone dasar selesai lanjut ke pasar atau dunia",
+		sim.onboarding_stage in [2, 3])
 	# Upah pasti hilang tengah animasi: batal nol biaya.
 	var pasar = sim.world.find_kind("pasar", "A")
 	sim.field_by_village["A"] = 68.0

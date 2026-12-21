@@ -57,6 +57,7 @@ func _init(state_v: RefCounted) -> void:
 	followers = SimFollowers.new(self)
 	resolver = SimResolve.new(self)
 	promises = SimPromises.new(self)
+	economy.check_recovery()
 	# Save lama bisa membawa kombinasi sumur atau ladang roboh
 	# tapi pompa hidup. Normalkan saat mesin dibuat, hasil lama
 	# tidak ditagih balik.
@@ -118,6 +119,7 @@ func tick() -> void:
 	promises.tick_check()
 	economy.lunch_check()
 	_hourly_rules()
+	economy.check_recovery()
 	festival.tick_check()
 	apprentice.tick_check()
 	followers.gather_check()
@@ -359,18 +361,7 @@ func _player_needs() -> void:
 	var p = state.player()
 	if p == null or not p.alive or state.catchup_mode:
 		return
-	# Badan menjaga diri saat ditinggal: makan dari bekal atau
-	# lumbung desa terdekat, istirahat saat lelah berat. Pemain
-	# tanpa pengawasan tidak mati beruntun tanpa sebab jelas.
-	if not state.player_sleeping and p.hunger > 82.0:
-		if p.food > 0:
-			p.food -= 1
-			p.hunger = clampf(p.hunger - 52.0, 0.0, 100.0)
-			p.activity = "makan"
-		else:
-			var v = "A" if p.pos.distance_to(Geo.VILLAGE_A) \
-				<= p.pos.distance_to(Geo.VILLAGE_B) else "B"
-			economy.eat_from_granary(p, v)
+	# Pemain memilih sendiri kapan memakai bekal atau makan di alun-alun.
 	if not state.player_sleeping and p.fatigue > 88.0:
 		p.activity = "istirahat"
 		p.fatigue = clampf(p.fatigue - 0.35, 0.0, 100.0)
@@ -387,7 +378,12 @@ func _player_needs() -> void:
 	if p.health < 100.0 and p.hunger < 75.0 and p.fatigue < 85.0:
 		p.health = clampf(p.health + 0.02, 0.0, 100.0)
 	if p.hunger > 96.0 or p.fatigue > 98.0:
-		p.health = clampf(p.health - 0.05, 0.0, 100.0)
+		# Lapar melemahkan badan. Selama ada pilihan makan, pemain
+		# yang diam tetap bisa memutuskan nasib porsi terakhirnya.
+		var can_eat = p.food > 0 or (p.pos.distance_to(Geo.VILLAGE_A) <= 10.0 and state.field_by_village.A > 1.0) \
+			or (p.pos.distance_to(Geo.VILLAGE_B) <= 10.0 and state.field_by_village.B > 1.0)
+		if not can_eat or p.health > 1.0:
+			p.health = maxf(p.health - 0.05, 0.0)
 	# Bahaya dasar: air dalam menenggelamkan badan lemah.
 	if state.world.height_at(p.pos.x, p.pos.y) < -0.6:
 		p.health = clampf(p.health - 0.35, 0.0, 100.0)
@@ -412,16 +408,16 @@ func nearest_person(pos: Vector2, max_dist: float) -> RefCounted:
 ## jadi spam klik tidak gratis dan dunia ikut bergerak.
 const ACTION_MINUTES = {
 	"janji-pangan": 5, "bicara": 5, "beri-makanan": 3, "ambil-makanan": 3,
-	"beri-kayu": 3, "ambil-kayu": 3, "bantu": 45, "makan": 10,
-	"pukul": 2, "kuasa": 15, "bangun-pagar": 30, "bangun-peti": 30,
+	"beri-kayu": 3, "ambil-kayu": 3, "bantu": 45, "makan": 10, "makan-lumbung": 10,
+	"pukul": 2, "kuasa": 15, "bangun-pagar": 30,
 	"bangun-pohon": 20, "hancurkan": 15, "pompa": 5,
-	"bangun-rumah": 120, "bangun-alat": 60, "luruskan": 10, "mengaku": 15, "tanah-naik": 45, "tanah-turun": 45,
+	"bangun-rumah": 120, "bangun-alat": 60, "mengaku": 15, "tanah-naik": 45, "tanah-turun": 45,
 	"bohong": 5, "rayu": 5, "ancam": 5,
-	"urunan-pesta": 5, "ambil-jatah": 5, "abaikan-pesta": 0,
+	"urunan-pesta": 5, "ambil-jatah": 5,
 	"minta-rawat": 30, "ajak-ikut": 5, "minta-bekal": 5,
-	"titip-penerus": 10, "beli-pangan": 10, "jual-pangan": 10,
+	"beli-pangan": 10, "jual-pangan": 10,
 	"bangun-gudang": 90, "ritual": 60, "bangun-mesin": 120, "bangun-tambang": 120,
-	"uap": 5, "buru": 45, "sembah": 30, "beri-makhluk": 15, "sembuh": 30, "ramal": 20, "bangun-menara": 90, "bangun-tembok": 45,
+	"uap": 5, "buru": 45, "sembah": 30, "beri-makhluk": 15, "sembuh": 30, "bangun-menara": 90, "bangun-tembok": 45,
 }
 
 
@@ -539,7 +535,7 @@ func _finish(resolved: Dictionary, me, ok: bool, msg: String,
 func do_action(action: String, target_person_id: int = -1,
 		target_building_id: int = -1,
 		facing: Vector2 = Vector2(0, 1),
-		target_key: String = "") -> String:
+		target_key: String = "", approved_spot := Vector2.INF) -> String:
 	var me = state.player()
 	if me == null:
 		last_result = {"ok": false, "text": "", "action": action,
@@ -551,7 +547,7 @@ func do_action(action: String, target_person_id: int = -1,
 			"person_id": -1, "building_id": -1, "village": ""}
 		return ""
 	var resolved = resolver.resolve(action, target_person_id,
-		target_building_id, facing, true, target_key)
+		target_building_id, facing, true, target_key, approved_spot)
 	var near = resolved.get("person", null)
 	var building = resolved.get("building", null)
 	var before = _snapshot(me, near)
@@ -567,6 +563,8 @@ func do_action(action: String, target_person_id: int = -1,
 			var promise_text = promises.person_text(near)
 			if promise_text != "":
 				extra += " " + promise_text
+			if near.job == "petani" and near.village == "A" and state.creature_alive:
+				extra += " Makhluk kuno lewat ladang jam 09.00."
 			var lunch = dialogue.lunch_text(near)
 			if lunch != "":
 				extra += " " + lunch
@@ -586,8 +584,6 @@ func do_action(action: String, target_person_id: int = -1,
 			extra += festival.invite_text(near.village)
 			if near.follows_id == me.person_id:
 				extra += " Dia pengikutmu. Ketuk namanya untuk minta bekal."
-				if me.preferred_heir_id == near.person_id:
-					extra += " Dia penerus titipanmu."
 			elif near.follows_id >= 0:
 				var leader = state.person_by_id(near.follows_id)
 				if leader != null:
@@ -608,7 +604,7 @@ func do_action(action: String, target_person_id: int = -1,
 			msg = promises.make(me, near)
 		"bohong", "rayu", "ancam":
 			msg = dialogue.answer(action, me, near)
-		"urunan-pesta", "ambil-jatah", "abaikan-pesta":
+		"urunan-pesta", "ambil-jatah":
 			msg = festival.choose(action, me, String(resolved["village"]))
 		"minta-rawat":
 			msg = apprentice.request_heal(me, near)
@@ -616,14 +612,15 @@ func do_action(action: String, target_person_id: int = -1,
 			msg = followers.invite(me, near)
 		"minta-bekal":
 			msg = followers.request_aid(me, near)
-		"titip-penerus":
-			msg = followers.designate_heir(me, near)
 		"beri-makanan", "ambil-makanan", "beri-kayu", "ambil-kayu":
 			msg = actions._give_take(action, me, near)
 		"beli-pangan", "jual-pangan":
 			msg = actions._barter(me, resolved.village, resolved.plan)
 		"bantu":
 			msg = actions._help_work(me, near, building)
+		"makan-lumbung":
+			economy.eat_from_granary(me, resolved.village)
+			msg = "Kamu makan di desa %s. Lapar −42, tas tetap utuh." % resolved.village
 		"makan":
 			me.food -= 1
 			me.hunger = clampf(me.hunger - 55.0, 0.0, 100.0)
@@ -643,22 +640,20 @@ func do_action(action: String, target_person_id: int = -1,
 			state.emit("hit", "Kamu memukul %s di depan warga." % near.display_name,
 				near.person_id, before["near_pos"])
 			msg = "Kamu memukul %s. Warga yang melihat mengingat wajahmu." % near.display_name
-		"bangun-pagar", "bangun-peti", "bangun-pohon", "bangun-rumah", "bangun-alat", "bangun-gudang", "bangun-menara", "bangun-tembok", "bangun-mesin", "bangun-tambang":
-			msg = sandbox._build_structure(action, me, facing)
+		"bangun-pagar", "bangun-pohon", "bangun-rumah", "bangun-alat", "bangun-gudang", "bangun-menara", "bangun-tembok", "bangun-mesin", "bangun-tambang":
+			msg = sandbox._build_structure(action, me, facing, resolved.spot)
 		"hancurkan":
 			msg = sandbox._destroy_structure(me, building)
 		"buru", "sembah", "beri-makhluk":
 			msg = powers._creature_action(action, me)
 		"uap":
 			msg = powers._steam_weapon(me, near)
-		"ritual", "sembuh", "ramal":
+		"ritual", "sembuh":
 			msg = powers._magic_action(action, me, near, building)
 		"tanah-naik", "tanah-turun":
-			msg = sandbox._mutate_terrain(action, me, facing)
+			msg = sandbox._mutate_terrain(action, me, resolved.spot)
 		"mengaku":
 			msg = actions._claim_identity(me, near)
-		"luruskan":
-			msg = actions._clarify_rumor(me, near)
 		"pompa":
 			msg = sandbox._toggle_pump(me, building)
 		"kuasa":
@@ -667,6 +662,7 @@ func do_action(action: String, target_person_id: int = -1,
 	# Angka penerima diambil sebelum waktu maju, supaya tick
 	# kebutuhan dan gerak warga tidak mengotori hasil aksi.
 	# Tidur sudah memajukan waktu di dalam _sleep.
+	economy.check_recovery()
 	var after = _snapshot(me, near)
 	if action != "tidur":
 		_advance(int(resolved["cost_minutes"]))
@@ -739,10 +735,6 @@ func _tension_daily() -> void:
 
 func _ambition_daily() -> void:
 	economy._ambition_daily()
-
-
-func _resolve_tension(how: String) -> void:
-	economy._resolve_tension(how)
 
 
 func _magic_daily() -> void:

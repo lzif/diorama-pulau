@@ -192,6 +192,9 @@ func _test_placement(hud) -> void:
 	Ui.tap(hud._pause_btn)
 	await process_frame
 	await process_frame
+	Ui.tap(hud._tab_btns["Semua fitur"])
+	await process_frame
+	await process_frame
 	Ui.tap(hud._tab_btns["Bangun"])
 	await process_frame
 	await process_frame
@@ -242,6 +245,9 @@ func _test_pause() -> void:
 	_check("jeda menghentikan waktu dan gerak",
 		game._sim.tick_count == tick and not game._player.is_physics_processing()
 		and not game._camera_rig.is_processing_unhandled_input())
+	Ui.tap(hud._tab_btns["Semua fitur"])
+	await process_frame
+	await process_frame
 	Ui.tap(hud._tab_btns["Kronik"])
 	await process_frame
 	game._tick_sim(1.5)
@@ -264,6 +270,9 @@ func _test_pause() -> void:
 	Ui.tap(hud._menu.setting_btns["suara"])
 	Ui.tap(hud._tab_btns["Jeda"])
 	await process_frame
+	Ui.tap(hud._tab_btns["Semua fitur"])
+	await process_frame
+	await process_frame
 	Ui.tap(hud._tab_btns["Dewa"])
 	await process_frame
 	await process_frame
@@ -281,9 +290,15 @@ func _test_pause() -> void:
 	_check("hasil debug tidak ikut ke jelajah", not hud._toast.text.contains("Debug: ")
 		and not str(hud._toast_queue).contains("Debug: "))
 	hud._open_panel()
+	Ui.tap(hud._tab_btns["Semua fitur"])
+	await process_frame
+	await process_frame
 	Ui.tap(hud._tab_btns["Dewa"])
 	game._camera_rig._process(1.0)
 	hud._open_panel()
+	Ui.tap(hud._tab_btns["Semua fitur"])
+	await process_frame
+	await process_frame
 	Ui.tap(hud._tab_btns["Bangun"])
 	_check("Bangun dari Dewa memakai pandangan dekat", not hud.dewa_active()
 		and hud._sheet_open == "Bangun" and game._camera_rig.zoom_t == 1.0)

@@ -1,4 +1,39 @@
-# Diorama Pulau · 0.11.0 (code 32)
+# Diorama Pulau · 0.13.0 (code 36)
+
+## Audit 21 Desember 2026
+
+[Tiket T1–T11](TIKET-AUDIT-2026-12-21.md) dan [peta 42 tindakan](DESAIN-UI-090.md).
+
+- Sapaan awal hanya Bicara. Panduan enam tahap mengikuti tindakan yang
+  sudah dilakukan. Abaikan tersimpan. Semua fitur tersedia dari Jeda
+  sejak awal, tanpa Debug di menu pemain.
+- Pratinjau upah, biaya, saksi, utang dan kerusakan permanen tersedia
+  sebelum menyetujui tindakan. Makan dari tas dan lumbung memerlukan
+  pilihan pemain. Lapar tetap melemahkan badan. Selama ada makanan yang
+  bisa dipakai, lapar saja tidak membunuh pemain yang diam.
+- Krisis berakhir saat stok desa mencapai 22 pangan. Pasar, ransum,
+  Janji Seporsi dan pesta memakai persediaan nyata. Peti dari save
+  lama tetap bisa dibongkar. Skema simpanan tetap 10.
+- Titik bangun mengikuti seretan sampai Pasang, termasuk sambungan
+  pagar dan jeda. Boot memakai ilustrasi dan nama Diorama Pulau.
+
+## Pemeriksaan 0.13.0
+
+Godot 4.8 stabil di Linux, 30 suite dan 1.376 pemeriksaan lulus,
+termasuk 58 di `test_audit_0130.gd`. Log diperiksa juga untuk kesalahan
+skrip. [Uji browser](WEB-TEST.md) dilengkapi matriks Vulkan Mobile
+1280×720 di Linux. Semua 85 gambar diperiksa satu per satu.
+Sebanyak 62 gambar Vulkan, 23 gambar browser dan rekap suite ada dalam artefak
+`shots-0130.zip`. Skrip `tests/capture_views.gd` dan
+`tests/capture_promises.gd` menghasilkan ulang bagian Vulkan.
+
+Kunci permanen rilis tidak tersedia di box ini. APK bertanda tangan,
+pemeriksaan sertifikat dan pembaruan di perangkat Android belum diuji.
+Preset disiapkan untuk 0.13.0 dengan versionCode 36.
+
+---
+
+# Arsip 0.11.0 (code 32)
 
 ## Pasar Dua Desa
 

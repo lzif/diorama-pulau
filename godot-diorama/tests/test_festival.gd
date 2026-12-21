@@ -143,6 +143,8 @@ func _test_threshold_choices() -> void:
 	state = pair[0]
 	engine = pair[1]
 	engine.do_action("abaikan-pesta")
+	check(not engine.last_result.ok and engine.festival.record_for("A").choice == "",
+		"tidak memilih tetap membiarkan keputusan terbuka")
 	for i in 2:
 		engine.tick()
 	check(engine.festival.record_for("A").status == "berhasil"
@@ -163,7 +165,7 @@ func _test_threshold_choices() -> void:
 
 func _test_tension_and_limits() -> void:
 	# Krisis di B saat A berpesta.
-	var pair = make_state(91005, 90.0, 90.0)
+	var pair = make_state(91005, 90.0, 15.0)
 	var state = pair[0]
 	var engine = pair[1]
 	state.tension_food = true
@@ -176,7 +178,7 @@ func _test_tension_and_limits() -> void:
 	check(engine.festival.record_for("B").status == "batal"
 		and chronicle_has(state, "lumbung sedang genting"),
 		"desa B krisis batal dengan alasan genting")
-	check(absf(float(state.field_by_village["B"]) - 90.0) < 0.01,
+	check(absf(float(state.field_by_village["B"]) - 15.0) < 0.01,
 		"stok desa krisis tidak dipotong pesta")
 	# Batas stok penuh kosong dan tas kosong dijelaskan, pilihan
 	# tidak terkunci oleh penolakan.
@@ -199,7 +201,7 @@ func _test_tension_and_limits() -> void:
 		"tas kosong urunan ditolak")
 	# Di luar alun-alun tidak bisa memilih.
 	state.player().pos = Vector2(0, -45)
-	msg = engine.do_action("abaikan-pesta")
+	msg = engine.do_action("ambil-jatah")
 	check(msg.contains("Tidak ada pesta"),
 		"di luar alun-alun pilihan pesta ditolak")
 
@@ -324,8 +326,17 @@ func _test_sim30() -> void:
 		var state = SimState.create(occupied(), seed_v)
 		var engine = SimEngine.new(state)
 		var stock_at_close = {}
-		for i in 30 * 1440:
-			engine.tick()
+		# Skenario konsumsi sama dengan uji keseimbangan rilis sebelumnya.
+		# Kini pemain memilih satu mangkuk saat lapar.
+		while state.day <= 30:
+			# Jaga agar langkah makan 10 menit tidak melompati sampel 17.59.
+			var sampling = state.day == 15 and state.minute_of_day >= 1069 and state.minute_of_day <= 1079
+			if state.player().hunger > 82 and not sampling:
+				engine.do_action("makan-lumbung")
+				if not engine.last_result.ok:
+					engine.tick()
+			else:
+				engine.tick()
 			if state.day == 15 and int(state.minute_of_day) == 1079:
 				stock_at_close["A"] = float(state.field_by_village["A"])
 				stock_at_close["B"] = float(state.field_by_village["B"])

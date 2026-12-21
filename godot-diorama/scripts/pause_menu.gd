@@ -15,6 +15,7 @@ var body: Label
 var _hud
 var _home: VBoxContainer
 var _stats: Label
+var _promoted: Array = []
 var _paper: PanelContainer
 var _back: Button
 var settings_panel: VBoxContainer
@@ -71,15 +72,15 @@ func _build_home(box: VBoxContainer) -> void:
 	_stats = _hud._label("", 20)
 	_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_home.add_child(_stats)
-	for keys in [["Diri", "Bangun", "Kuasa"], ["Dewa", "Karakter"],
-			["Kronik", "Gelar", "Faksi"], ["Pengaturan", "Debug"]]:
+	for keys in [["Diri", "Pengaturan"], ["Semua fitur"], ["Sasaran", "Bangun", "Kuasa"],
+			["Kronik", "Gelar", "Faksi"], ["Dewa", "Karakter"]]:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		_home.add_child(row)
 		for key in keys:
 			var accent := "orange" if key == "Bangun" else "teal" if key == "Kuasa" else ""
 			var b: Button = _hud.wood_button("Kamera " + key if key in ["Dewa", "Karakter"] else key,
-				0, 64, accent)
+				0, 56, accent)
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.pressed.connect(_hud._choose_menu.bind(key))
 			tabs[key] = b
@@ -89,9 +90,9 @@ func _build_home(box: VBoxContainer) -> void:
 func set_player(name_text: String, title_text: String, hunger: float,
 		fatigue: float, health: float, wood: int, food: int,
 		coal: float, trust: float, village: String, stock: float) -> void:
-	_stats.text = "%s\nLapar %.0f    Lelah %.0f    Badan %.0f\nTas    %d kayu · %d pangan\nDesa %s    %.0f pangan · %.0f bara · %.0f percaya" % [
+	_stats.text = "%s\nBadan %.0f    Lapar %.0f    Lelah %.0f\nTas    %d kayu · %d pangan\nDesa %s    %.0f pangan · %.0f bara · %.0f percaya" % [
 		name_text + (" · " + title_text.get_slice(", ", 0) if title_text != "" else ""),
-		hunger, fatigue, health, wood, food, village, stock, coal, trust]
+		health, hunger, fatigue, wood, food, village, stock, coal, trust]
 
 
 func update_camera(dewa: bool) -> void:
@@ -175,10 +176,25 @@ func _build_settings(box: VBoxContainer) -> void:
 	settings_panel.add_child(note)
 
 
+func promote(keys: Array) -> void:
+	_promoted = keys
+
+
 func show_tab(tab: String) -> void:
 	title.text = "Kronik Pulau" if tab == "Kronik" else tab
 	_back.visible = tab != "Jeda"
-	_home.visible = tab == "Jeda"
+	_home.visible = tab in ["Jeda", "Semua fitur"]
+	if _home.visible:
+		var full := tab == "Semua fitur"
+		for key in tabs:
+			if key != "Jeda":
+				tabs[key].visible = (key != "Semua fitur") if full else (
+					key in ["Semua fitur", "Diri", "Pengaturan"] or key in _promoted)
+		for row in _home.get_children():
+			if row is HBoxContainer:
+				row.visible = row.get_children().any(func(b): return b.visible)
+		clock.visible = not full
+		_stats.visible = not full
 	_paper.visible = tab in ["Kronik", "Gelar", "Faksi"]
 	settings_panel.visible = tab == "Pengaturan"
 	debug_panel.visible = tab == "Debug"

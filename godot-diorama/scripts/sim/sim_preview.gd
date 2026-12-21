@@ -7,15 +7,15 @@ extends RefCounted
 const SimResolve = preload("res://scripts/sim/sim_resolve.gd")
 
 const ACTIONS = ["janji-pangan", "bicara", "beri-makanan", "ambil-makanan",
-	"beri-kayu", "ambil-kayu", "bantu", "makan", "tidur", "pukul",
-	"luruskan", "mengaku", "bohong", "rayu", "ancam", "ajak-ikut",
-	"minta-bekal", "titip-penerus", "sembuh", "minta-rawat",
-	"ritual", "ramal", "kuasa", "uap", "beri-makhluk", "sembah",
+	"beri-kayu", "ambil-kayu", "bantu", "makan", "makan-lumbung", "tidur", "pukul",
+	"mengaku", "bohong", "rayu", "ancam", "ajak-ikut",
+	"minta-bekal", "sembuh", "minta-rawat",
+	"ritual", "kuasa", "uap", "beri-makhluk", "sembah",
 	"buru", "pompa", "hancurkan", "tanah-naik", "tanah-turun",
-	"bangun-pagar", "bangun-peti", "bangun-pohon", "bangun-rumah",
+	"bangun-pagar", "bangun-pohon", "bangun-rumah",
 	"bangun-alat", "bangun-gudang", "bangun-menara", "bangun-tembok",
 	"bangun-mesin", "bangun-tambang", "urunan-pesta", "ambil-jatah",
-	"abaikan-pesta", "beli-pangan", "jual-pangan"]
+	"beli-pangan", "jual-pangan"]
 
 
 static func kind_name(kind: String) -> String:
