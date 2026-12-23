@@ -164,8 +164,8 @@ func rebuild(keep_scroll := false) -> void:
 	clear(column)
 	sliders.clear()
 	var head := row(column)
-	var character: String = current if not current.is_empty() else actor.data.get("model","Naia")
-	var heading := label(head,character+("   /   Plaza" if plaza else "   /   Studio"),25)
+	var character: String = actor.data.get("model","Naia")
+	var heading := label(head,character+("   /   Plaza" if plaza else "   /   Studio"),25 if actor.using_kirana else 27)
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	if portrait:
 		var fold := button(head,"Buka" if folded else "Lipat",fold_panel)
@@ -482,6 +482,10 @@ func frame() -> void:
 	var model = plaza.actor if plaza else actor
 	model.set_closeup(focus!=2 or zoom>1.3)
 	var eye: float = actor.eye_height()
+	# Keep a fixed ruler while editing proportions. Otherwise automatic framing
+	# cancels the entire height slider in the empty studio.
+	if page=="body" and focus==2 and actor.using_kirana:
+		eye = 1.59
 	var height: float = [.62,1.10,eye*(1.342 if hidden_ui else 1.402)][focus]/zoom
 	var target: float = [eye-.075,eye-.286,eye*(.555 if hidden_ui else .505)][focus]
 	var distance := height/(2.*tan(deg_to_rad(camera.fov*.5)))

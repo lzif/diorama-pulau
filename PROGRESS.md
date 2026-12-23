@@ -1,5 +1,15 @@
 # Diorama Pulau · 0.13.0 (code 36)
 
+## Kirana · Karakter kedua · 23 Desember 2026
+
+[Fase 4](FASE-4-KARAKTER2.md) menambahkan Kirana ke [pemilih karakter](shots-karakter2/creator.png)
+di samping Naia, Laras dan Suri. Model, rig, rambut dan busana Kirana terpisah.
+[Depan](shots-karakter2/body-front.png), [profil kepala](shots-karakter2/head-left.png)
+dan [belakang](shots-karakter2/body-back.png) direkam dari Godot.
+Uji perpindahan preset, 15 slider, modul, warna, ekspresi, pose, album
+dan restart lulus di Linux. Penilaian visual dan peringatan saat keluar
+dari dunia ada di laporan. Android belum terverifikasi tanpa HP fisik.
+
 ## Naia · Profil wajah · 23 Desember 2026
 
 [Fase 3](FASE-3-PROFIL.md) membandingkan [profil awal](shots-naia-3/before-detail.png)

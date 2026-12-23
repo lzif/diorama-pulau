@@ -18,6 +18,8 @@ func run() -> void:
 	var dress: Dictionary=Design.PRESETS.Laras.duplicate()
 	dress.merge(Design.SUNSET,true)
 	dress.back="Bob"
+	if args.has("kirana"):
+		dress=Design.PRESETS.Kirana
 	var ok: bool=scene.avatar.data==Design.clean(dress)
 	for i in 6:
 		await RenderingServer.frame_post_draw

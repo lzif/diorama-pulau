@@ -45,7 +45,7 @@ void fragment() {
 	vec3 col = paint;
 	if (region==1) {
 		vec2 p = vec2(abs(UV.x),UV.y);
-		col *= mix(vec3(.967,.871,.824),vec3(1.),smoothstep(-.32,.17,d));
+		col *= mix(vec3(.974,.889,.859),vec3(1.),smoothstep(-.32,.17,d));
 		col = mix(col,vec3(.96,.514,.448),.37*soft((p-vec2(49.,966.))/vec2(29.,16.)));
 		col = mix(col,vec3(.91,.482,.37),.42*soft((p-vec2(0.,989.))/vec2(9.,7.)));
 		col += .078*soft((p-vec2(2.,978.))/vec2(2.,6.));
@@ -88,8 +88,7 @@ void fragment() {
 	} else if (region==10) {
 		col *= mix(vec3(.758,.457,.35),vec3(1.),smoothstep(.29,.82,UV.y));
 	} else if (region==11 || region==18) {
-		vec3 p = point / .0023494;
-		p.y = 732. - p.y;
+		vec3 p = vec3(UV,point.z/.0023494);
 		col *= mix(vec3(.831,.674,.65),vec3(1.),smoothstep(-.33,.37,d));
 		col += vec3(.07,.083,.091)*pow(pearl,18.);
 		col += .096*pow(pearl,128.);
@@ -100,7 +99,8 @@ void fragment() {
 		shade += (1.-smoothstep(376.,401.,p.y))*smoothstep(341.,368.,p.y)*(1.-smoothstep(68.,78.,abs(p.x)));
 		shade += (1.-smoothstep(104.,124.,p.y));
 		col *= mix(vec3(1.),vec3(.88,.721,.657),shade);
-		col += vec3(.122,.146,.154)*(1.-smoothstep(0.,.31,rim));
+		col += vec3(.105,.113,.139)*(1.-smoothstep(0.,.31,rim));
+		col *= mix(vec3(.66,.49,.44),vec3(1.),smoothstep(.0,.25,rim));
 	} else if (region>=12 && region<=16) {
 		vec3 shade = region==12 ? vec3(.49,.43,.55) : vec3(.721,.654,.65);
 		col *= mix(shade,vec3(1.),.32*smoothstep(-.18,-.04,d)+.68*smoothstep(-.46,.74,d));
@@ -118,7 +118,6 @@ void fragment() {
 		col *= mix(.73,1.,smoothstep(.02,.17,rim));
 	} else if (region==17) {
 		col *= .63+.37*smoothstep(-.55,.16,sin(3.5*UV.y));
-
 	}
 	ALBEDO = pow(clamp((col+.055)/1.055,vec3(0.),vec3(1.)),vec3(2.4));
 }

@@ -4,7 +4,7 @@ Branch `lane/e-iki-overhaul`, basis potret `191360e`. Jalankan dari root repo de
 
 ## Menjalankan editor
 
-Gambar dan pengukuran di sini merekam fase 2. Perubahan profil, jumlah segitiga baru dan uji slider setelah sculpt ada di [fase 3](FASE-3-PROFIL.md).
+Gambar dan pengukuran di sini merekam fase 2. Perubahan profil, jumlah segitiga baru dan uji slider setelah sculpt ada di [fase 3](FASE-3-PROFIL.md). [Fase 4](FASE-4-KARAKTER2.md) menambah pilihan Kirana dengan rig dan katalog busana sendiri.
 
 [Video editor 26 detik](shots-naia-2/06/studio.mp4) · [Editor lanskap](shots-naia-2/06/studio.png) · [Potret](shots-naia-2/06/phone.png) · [Karakter di game](shots-naia-2/06/world.png) · [Hasil pengukuran](art/naia/proof-2.txt)
 

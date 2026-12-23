@@ -64,6 +64,9 @@ func index_rig() -> void:
 				targets.get_or_add(MORPHS[key],[]).append([part,i])
 		for i in part.mesh.get_surface_count():
 			var mat: Material=part.get_active_material(i)
+			# Retain fine silhouettes against the pale studio floor at full height.
+			if using_kirana and part.name in [&"Arms",&"Legs",&"Fingers",&"Midriff"]:
+				continue
 			if mat.next_pass and part.name!=&"Face":
 				outline_passes[mat]=mat.next_pass
 
@@ -80,7 +83,7 @@ func apply_design(input: Dictionary) -> void:
 	var previous := data
 	data = Design.clean(input)
 	if using_kirana != Design.is_kirana(data):
-		select_model(not using_kirana)
+		select_model(Design.is_kirana(data))
 		previous = {}
 	var palette_changed := previous.is_empty()
 	for id in data:
@@ -113,9 +116,13 @@ func apply_design(input: Dictionary) -> void:
 		var offset := rig.get_bone_rest(shoulder).origin
 		offset.x *= 1.0+.078*data.shoulders
 		rig.set_bone_pose_position(shoulder,offset)
+		var length := .82
+		if using_kirana:
+			var thigh := rig.get_bone_global_rest(rig.find_bone(side+"UpperLeg")).origin
+			var foot := rig.get_bone_global_rest(rig.find_bone(side+"Foot")).origin
+			length = thigh.y-foot.y
 		for bone in ["LowerLeg","Foot"]:
 			var index := rig.find_bone(side+bone)
-			var length := .75886 if using_kirana else .82
 			rig.set_bone_pose_position(index,rig.get_bone_rest(index).origin*(1.0+leg_delta/length))
 	animate(elapsed)
 
@@ -161,7 +168,7 @@ func animate(t: float) -> void:
 	if using_kirana:
 		shift *= .48
 	var root_bone := rig.find_bone("Hips")
-	var hips := rig.get_bone_rest(root_bone).origin
+	var hips := rig.get_bone_rest(root_bone).origin if using_kirana else Vector3(0,.88,0)
 	rig.set_bone_pose_position(root_bone,hips+Vector3(shift,leg_delta+bounce,0))
 	rig.set_bone_pose_rotation(rig.find_bone("Spine"),Quaternion(Vector3.BACK,shift*1.26))
 	var turn := sin(t * 1.21) * 0.094 + sin(t * 2.31) * 0.025
@@ -184,8 +191,8 @@ func animate(t: float) -> void:
 	shape("Eyes","EyeSize",data.eyes*(1.-blink))
 	shape("Features","EyeSize",data.eyes*(1.-blink))
 	var chest := rig.find_bone("Chest")
-	var rise := Vector3.UP * (torso_delta + .004*breath)
-	rig.set_bone_pose_position(chest,rig.get_bone_rest(chest).origin+rise)
+	var rest_height := rig.get_bone_rest(chest).origin.y if using_kirana else .18
+	rig.set_bone_pose_position(chest,Vector3.UP*(rest_height + torso_delta + .004*breath))
 	rig.set_bone_pose_rotation(rig.find_bone("Chest"), Quaternion(Vector3.FORWARD, .018*sin(t*1.2)))
 	rig.set_bone_pose_rotation(rig.find_bone("Head"), Quaternion.from_euler(Vector3(.024*breath,turn,-.036+.03*sin(t*1.4))))
 	for side in ["Left", "Right"]:

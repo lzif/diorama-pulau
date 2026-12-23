@@ -11,6 +11,7 @@ func run() -> void:
 	actor.running=false
 	camera=studio.get_node("Camera")
 	var failure := false
+	var kirana := OS.get_cmdline_user_args().has("kirana")
 	for id in ["min","base","max","cross","inverse"]:
 		var input := {}
 		var sign_x := 1.
@@ -20,10 +21,17 @@ func run() -> void:
 					continue
 				input[key]={"min":-1.,"max":1.,"base":0.,"cross":sign_x,"inverse":-sign_x}[id]
 				sign_x*=-1
-		if id in ["min","inverse"]:
+		if kirana:
+			input.model="Kirana"
+			if id in ["min","inverse"]:
+				input.merge(Design.KIRANA_SUNSET,true)
+			if id in ["cross","inverse"]:
+				input.bangs="Split"
+				input.back="Short"
+		elif id in ["min","inverse"]:
 			input.merge(Design.SUNSET,true)
 			input.back="Bob"
-		if id=="cross":
+		elif id=="cross":
 			input.bottom="Flare"
 			input.back="Knot"
 		actor.apply_design(input)

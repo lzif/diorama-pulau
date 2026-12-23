@@ -52,7 +52,9 @@ def loft(part, mat, rows, bind, s=1, n=28, steps=3, morph=None, form=None):
     p = vec(s*(x+rx*np.sin(a)), y, z+rz*np.cos(a))
     if form:
         p = form(p, a)
-    surface(part, mat, p, bind, morph(p) if morph else None, flip=s < 0, ring=True)
+    # Skin shading follows the pattern through changes to torso and leg length.
+    uv = p[..., :2] if mat in ("Body", "Abdomen") else None
+    surface(part, mat, p, bind, morph(p) if morph else None, uv=uv, flip=s < 0, ring=True)
 
 
 def trunk():

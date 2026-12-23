@@ -41,7 +41,7 @@ def features(pos):
     nose = bell(x/12)*bell((y-979)/11)*smooth(49, 80, z)
     lip = bell((x/30)**3)*bell((y-1013)/11)*smooth(49, 76, z)
     grin = smooth(2, 18, a)*bell((a-18)/14)*lip
-    return dict(Cheeks=vec(.054*x*bell((y-981)/26)*smooth(23, 50, a), 0, 0),
+    return dict(Cheeks=vec(.042*x*bell((y-983)/28)*smooth(26, 56, a), 0, 0),
                 Nose=vec(.18*x*nose, 2*nose, 4.2*nose),
                 Mouth=vec(.21*x*lip, .28*(y-1013)*lip, 0),
                 Relax=vec(-2.8*np.sign(x)*grin, 4.9*grin, 1.2*grin))
@@ -58,8 +58,8 @@ def face():
     y -= .245*run*bell((y-1047)/31)/(1+(run/148)**2)
     p = vec(x, y, z)
     shapes = features(p)
-    shapes.update(JawWidth=vec(.096*x*bell((y-1019)/28)*smooth(74, 43, z), 0, 0),
-                  Chin=vec(.074*x*bell((y-1043)/12), 8*smooth(1020, 1052, y), 0))
+    shapes.update(JawWidth=vec(.079*x*bell((y-1015)/31)*smooth(80, 26, z), 0, 0),
+                  Chin=vec(.084*x*bell((y-1044)/22), 7.1*smooth(1019, 1052, y), 0))
     # Model the relaxed mouth first. A zero Relax weight gives a smile.
     surface("Face", "Skin", p-shapes["Relax"], shapes=shapes, uv=vec(x, y), head=True, ring=True)
     for s in [-1, 1]:
