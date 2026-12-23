@@ -1,5 +1,15 @@
 # Diorama Pulau · 0.13.0 (code 36)
 
+## Naia · Profil wajah · 23 Desember 2026
+
+[Fase 3](FASE-3-PROFIL.md) membandingkan [profil awal](shots-naia-3/before-detail.png)
+dan [profil baru](shots-naia-3/detail.png) pada kamera 90° yang sama.
+Hidung lebih kecil, garis bibir lebih panjang, pipi lebih tirus dan
+dagu maju dengan rahang menyapu ke leher. Kesembilan slider wajah
+lulus uji minimum, default, maksimum dan reset di Godot. [Naia, Laras
+dan Suri](shots-naia-3/presets.png) tetap memakai preset semula.
+Android belum terverifikasi tanpa HP fisik.
+
 ## Playtest Web · 23 Desember 2026
 
 [Hasil dan matriks 94 gambar](PLAYTEST-WEB-2026-12-23.md) dari

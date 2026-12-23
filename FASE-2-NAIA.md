@@ -2,7 +2,9 @@
 
 Branch `lane/e-iki-overhaul`, basis potret `191360e`. Jalankan dari root repo dengan Godot 4.8, Vulkan Mobile. Sumber orisinal Blender 4.3.2 di [art/naia](art/naia), termasuk generator `build.py` dan `wardrobe.py`. Build ulang dengan `blender -b --factory-startup --python-exit-code 1 -P art/naia/build.py`. VRM, plugin, alat dan lisensi mengikuti [fase 1](FASE-1-NAIA.md). Tidak ada aset referensi atau dependensi runtime baru.
 
-## Menjalankan versi terbaru
+## Menjalankan editor
+
+Gambar dan pengukuran di sini merekam fase 2. Perubahan profil, jumlah segitiga baru dan uji slider setelah sculpt ada di [fase 3](FASE-3-PROFIL.md).
 
 [Video editor 26 detik](shots-naia-2/06/studio.mp4) · [Editor lanskap](shots-naia-2/06/studio.png) · [Potret](shots-naia-2/06/phone.png) · [Karakter di game](shots-naia-2/06/world.png) · [Hasil pengukuran](art/naia/proof-2.txt)
 
