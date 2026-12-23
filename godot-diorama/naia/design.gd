@@ -26,12 +26,13 @@ const KIRANA_COLORS := {"iris":"ffc260","base":"34334c","highlight":"398f96",
 	"cloth":"f4ebe6","fabric":"f5ebe4","leather":"eee5dc","accent":"30a9b1"}
 const KIRANA_SUNSET := {"model":"Kirana","top":"Sail","bottom":"Mini","shoes":"Ankle",
 	"accessory":"Stud","cloth":"ae4556","fabric":"f4c589","leather":"623447","accent":"65c9c7"}
+const CLOTHING := {"full":"Lengkap", "underwear":"Pakaian dalam", "bare":"Telanjang"}
 const PRESETS := {
 	"Naia": {},
-	"Laras": {"jaw":.95, "chin":.66, "cheek":.53, "eyes":-.64, "tilt":.63, "gap":.46,
+	"Laras": {"preset":"Laras", "jaw":.95, "chin":.66, "cheek":.53, "eyes":-.64, "tilt":.63, "gap":.46,
 		"nose":.89, "brow":-.47, "mouth":.75, "height":.52, "shoulders":.63,
 		"waist":.4, "legs":.36, "bangs":"Sweep","back":"Bob"},
-	"Suri": {"jaw":-.52,"chin":-.73,"cheek":.85,"eyes":.72,"gap":-.57,"tilt":-.87,
+	"Suri": {"preset":"Suri", "jaw":-.52,"chin":-.73,"cheek":.85,"eyes":.72,"gap":-.57,"tilt":-.87,
 		"nose":-.53,"mouth":-.45,"brow":.79,"height":-.45,"hips":.55,"torso":-.37,
 		"shoulders":-.52,"back":"Knot"},
 	"Kirana": {"model":"Kirana"}
@@ -42,6 +43,16 @@ const PRESETS := {
 # preset name. A modified Kirana keeps her rig through history and JSON v1.
 static func is_kirana(input: Dictionary) -> bool:
 	return input.get("model") == "Kirana"
+
+
+static func character(input: Dictionary) -> String:
+	if is_kirana(input):
+		return "Kirana"
+	return input.preset if input.get("preset") in ["Laras", "Suri"] else "Naia"
+
+
+static func has_body(input: Dictionary) -> bool:
+	return character(input) in ["Naia", "Kirana"]
 
 
 static func choices_for(input: Dictionary) -> Dictionary:
@@ -60,6 +71,10 @@ static func defaults(input: Dictionary, sunset := false) -> Dictionary:
 
 static func clean(input: Dictionary) -> Dictionary:
 	var result := PRESETS.Kirana.duplicate() if is_kirana(input) else {}
+	if not has_body(input):
+		result.preset = character(input)
+	var state = input.get("clothing")
+	result.clothing = state if has_body(input) and state in CLOTHING else "full"
 	var choices := choices_for(input)
 	var colors := colors_for(input)
 	for group in GROUPS.values():

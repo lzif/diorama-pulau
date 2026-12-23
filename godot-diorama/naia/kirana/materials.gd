@@ -23,9 +23,11 @@ static func color(value: String) -> Vector3:
 
 
 static func prepare(rig: Skeleton3D) -> void:
-	for mesh: MeshInstance3D in rig.get_children():
+	for mesh in rig.get_children():
+		if not mesh is MeshInstance3D:
+			continue
 		for i in mesh.mesh.get_surface_count():
-			var id := mesh.mesh.surface_get_material(i).resource_name
+			var id: String = mesh.mesh.surface_get_material(i).resource_name
 			var spec: Array = FINISH[id]
 			var mat := ShaderMaterial.new()
 			mat.shader = preload("res://naia/kirana/silk.gdshader")
@@ -52,7 +54,9 @@ static func prepare(rig: Skeleton3D) -> void:
 
 
 static func dye(rig: Skeleton3D, data: Dictionary) -> void:
-	for mesh: MeshInstance3D in rig.get_children():
+	for mesh in rig.get_children():
+		if not mesh is MeshInstance3D:
+			continue
 		for i in mesh.mesh.get_surface_count():
 			var mat: ShaderMaterial = mesh.get_active_material(i)
 			var key: String = FINISH[mat.resource_name][1]

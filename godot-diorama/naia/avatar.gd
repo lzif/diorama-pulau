@@ -1,5 +1,6 @@
 extends "res://naia/portrait.gd"
 
+const Figure = preload("res://naia/figure.gd")
 const Design = preload("res://naia/design.gd")
 const KiranaMaterials = preload("res://naia/kirana/materials.gd")
 const MORPHS := {"JawWidth":"jaw","Chin":"chin","Cheeks":"cheek","EyeSize":"eyes",
@@ -24,6 +25,7 @@ var using_kirana := false
 func _ready() -> void:
 	super()
 	motion.stop()
+	Figure.attach(rig,false)
 	index_rig()
 	apply_design({})
 
@@ -35,6 +37,7 @@ func select_model(use_kirana: bool) -> void:
 		kirana = load("res://naia/kirana/kirana.glb").instantiate()
 		add_child(kirana)
 		KiranaMaterials.prepare(kirana.get_node("Skeleton3D"))
+		Figure.attach(kirana.get_node("Skeleton3D"),true)
 	var close := detail_near
 	set_closeup(true)
 	model.hide()
@@ -52,7 +55,7 @@ func index_rig() -> void:
 	parts.clear()
 	targets.clear()
 	outline_passes.clear()
-	for part in rig.get_children():
+	for part in rig.get_children()+rig.get_node("Figure").get_children():
 		if not part is MeshInstance3D:
 			continue
 		parts[part.name]=part
@@ -64,9 +67,6 @@ func index_rig() -> void:
 				targets.get_or_add(MORPHS[key],[]).append([part,i])
 		for i in part.mesh.get_surface_count():
 			var mat: Material=part.get_active_material(i)
-			# Retain fine silhouettes against the pale studio floor at full height.
-			if using_kirana and part.name in [&"Arms",&"Legs",&"Fingers",&"Midriff"]:
-				continue
 			if mat.next_pass and part.name!=&"Face":
 				outline_passes[mat]=mat.next_pass
 
@@ -89,20 +89,22 @@ func apply_design(input: Dictionary) -> void:
 	for id in data:
 		if data[id]==previous.get(id):
 			continue
-		if id in Design.CHOICES or id in Design.COLORS:
+		if id in Design.CHOICES or id in Design.COLORS or id=="clothing":
 			palette_changed=true
 		for binding in targets.get(id,[]):
 			binding[0].set_blend_shape_value(binding[1],data[id])
 	var choices := Design.choices_for(data)
+	var full: bool = data.clothing=="full"
 	for id in choices:
 		for name_id in choices[id]:
-			parts[name_id].visible = name_id == data[id]
+			parts[name_id].visible = name_id == data[id] and (full or id in ["bangs","back"] or (using_kirana and id=="accessory"))
+	Figure.dress(rig,parts,data)
 	if using_kirana:
 		if palette_changed:
 			KiranaMaterials.dye(rig,data)
 	else:
 		parts.Bob.visible = data.back in ["Bob","Knot"]
-		parts.Ribbon.visible = data.top == "Blouse"
+		parts.Ribbon.visible = full and data.top == "Blouse"
 		if palette_changed:
 			dye_clothes()
 		var tint := Color(data.iris)
@@ -179,7 +181,8 @@ func animate(t: float) -> void:
 	var relax := .43+.4*sin(t*1.44)
 	if expression!="Auto":
 		relax=0. if expression=="Senyum" else 1.
-	shape(data.bottom,"Stride",absf(step))
+	var wrap: bool = data.bottom=="Wrap" and data.clothing=="full" and Design.has_body(data)
+	shape(data.bottom,"Stride",absf(step)*(1.36 if wrap else 1.))
 	if using_kirana:
 		shape("Trim","Stride",absf(step))
 		parts.Trim.set_instance_shader_parameter("drift",.73*sin(t*1.72-.58)+step*.48)
@@ -229,7 +232,7 @@ func animate(t: float) -> void:
 		if walking:
 			var swing := maxf(0.,sign_x*cos(phase))
 			flexion=.41*swing*swing
-			stance= -sign_x*step*.237-flexion*.44
+			stance= -sign_x*step*(.185 if wrap else .237)-flexion*.44
 		var thigh := rig.get_bone_global_rest(leg).basis
 		var bend_knee := Basis(Vector3.RIGHT,flexion)
 		rig.set_bone_pose_rotation(knee,(thigh.inverse()*bend_knee*thigh*rig.get_bone_rest(knee).basis).get_rotation_quaternion())

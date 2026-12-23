@@ -2,11 +2,11 @@
 from face import face
 from hair import hair
 from mesh import export
-from body import body
+from body import layers
 from outfit import outfit
 
 face()
 hair()
-body()
+layers()
 outfit()
 export()

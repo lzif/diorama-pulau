@@ -130,7 +130,7 @@ def tube(part, mat, path, bind="Head", radius=1, n=8, steps=3, head=False, shape
     surface(part, mat, p, bind, shapes(p) if shapes else None, ring=True, head=head)
 
 
-def export():
+def export(filename="kirana.glb"):
     """Group by material, preserving per-part names and target order."""
     data = bytearray()
     doc = dict(asset={"version": "2.0"}, scene=0, scenes=[{"nodes": [0]}],
@@ -194,7 +194,7 @@ def export():
     doc["buffers"] = [{"byteLength": len(data)}]
     header = json.dumps(doc, separators=(",", ":")).encode()
     header += b" "*(-len(header) % 4)
-    path = Path(__file__).resolve().parents[2]/"godot-diorama/naia/kirana/kirana.glb"
+    path = Path(__file__).resolve().parents[2]/"godot-diorama/naia/kirana"/filename
     with path.open("wb") as f:
         f.write(struct.pack("<4sIII4s", b"glTF", 2, 28+len(header)+len(data), len(header), b"JSON"))
         f.write(header)
