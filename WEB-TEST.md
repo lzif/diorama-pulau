@@ -39,6 +39,26 @@ Beda dan bukan tes inti:
 - Pinch/drag browser bisa rebutan gesture halaman. Mouse bukan jempol.
 - Single-thread, simulasi berat bisa lebih lambat.
 
+## Klik Jeda · 23 Desember 2026 · 0.13.0
+
+**Hasil 9/9.** Perlakukan temuan 0.12.0 sebagai artefak penargetan
+sintetis untuk versi ini. Di Chromium 156, tiga klik per pintu selalu
+membuka katalog Bangun, katalog Kuasa atau panel Pengaturan yang dituju.
+Tidak satu pun membuka Diri. Koordinat sesi lama tidak tercatat di sini
+sehingga penyebab historisnya tidak bisa dipastikan.
+
+Untuk mengulang, gunakan UI Sedang dan kanvas 800×450 di (0,0), DPR 1.
+Buka Jeda setiap kali. Klik Pengaturan langsung di (680,200).
+Untuk dua katalog, buka Semua fitur di (582,243) dahulu, lalu klik
+Bangun di (582,133) atau Kuasa di (712,133). Tutup katalog atau tekan
+Lanjut sebelum mengulang. Ukur ulang bila ukuran atau susunan berubah.
+Godot menggambar tombol di dalam satu kanvas. Kotak DOM kanvas saja
+tidak menunjukkan posisi tombol.
+
+Lihat [pengukuran dan hasil tiap klik](PLAYTEST-WEB-2026-12-23.md#klik-jeda)
+serta gambar [Jeda](shots-web-playtest/06-jeda.png) dan
+[Semua fitur](shots-web-playtest/07-semua.png).
+
 ## Verifikasi 0.13.0 · 21 Desember 2026
 
 Chromium 160, WebGL2 Compatibility lewat Mesa llvmpipe, viewport
@@ -73,8 +93,4 @@ ulang setelah perbaikan tampilan.
 - Di box tanpa GPU, Chromium SwiftShader sangat lambat dan screenshot
   Playwright bisa timeout puluhan detik. Itu batas box, bukan game.
   Pakai viewport kecil (800x450) dan timeout screenshot panjang.
-- Klik mouse/tap sintetis Playwright ke tombol Bangun di Jeda membuka lembar
-  Diri, bukan katalog Bangun. Belum jelas click-through atau koordinat
-  sintetis. Verifikasi manual di browser box sebelum percaya tes klik
-  otomatis buat mode Bangun/Kuasa/Pengaturan.
 - AudioContext warning sebelum gesture pertama, sesuai dugaan.
