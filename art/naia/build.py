@@ -130,18 +130,25 @@ def bell(t):
 
 # Jaw to crown: height, half-width, front and back depth, nose relief.
 sections = [
-    (-1.09, 0.012, 0.635, 0.61, 0),
-    (-1.045, 0.147, 0.702, 0.375, 0),
-    (-0.95, 0.29, 0.721, 0.145, 0),
-    (-0.83, 0.45, 0.75, -0.13, 0),
-    (-0.70, 0.578, 0.782, -0.425, 0),
-    (-0.57, 0.666, 0.79, -0.63, 0),
-    (-0.44, 0.732, 0.787, -0.776, 0.03),
-    (-0.37, 0.759, 0.798, -0.84, 0.103),
-    (-0.32, 0.775, 0.80, -0.88, 0.139),
-    (-0.24, 0.793, 0.806, -0.91, 0.112),
-    (-0.11, 0.81, 0.801, -0.951, 0.061),
-    (0.02, 0.814, 0.814, -0.97, 0.021),
+    (-1.087, 0.012, 0.663, 0.652, 0),
+    (-1.056, 0.131, 0.752, 0.467, 0),
+    (-1.006, 0.222, 0.784, 0.30, 0),
+    (-0.949, 0.312, 0.802, 0.12, 0),
+    (-0.875, 0.413, 0.797, -0.045, 0),
+    (-0.797, 0.491, 0.788, -0.23, 0),
+    (-0.729, 0.556, 0.792, -0.381, 0),
+    (-0.687, 0.596, 0.80, -0.445, 0),
+    (-0.654, 0.617, 0.805, -0.508, 0),
+    (-0.617, 0.638, 0.815, -0.576, 0),
+    (-0.565, 0.671, 0.815, -0.645, 0),
+    (-0.487, 0.711, 0.798, -0.734, 0.010),
+    (-0.431, 0.735, 0.795, -0.786, 0.06),
+    (-0.391, 0.751, 0.797, -0.821, 0.126),
+    (-0.347, 0.767, 0.799, -0.859, 0.156),
+    (-0.300, 0.779, 0.803, -0.89, 0.155),
+    (-0.229, 0.795, 0.806, -0.911, 0.13),
+    (-0.11, 0.81, 0.801, -0.951, 0.059),
+    (0.02, 0.814, 0.814, -0.97, 0.017),
     (0.18, 0.821, 0.865, -0.99, 0),
     (0.4, 0.822, 0.888, -1, 0),
     (0.65, 0.793, 0.83, -0.977, 0),
@@ -153,15 +160,39 @@ sections = [
 ]
 
 
+def smile(x):
+    return -0.654 + 0.056 * (abs(x) / 0.23) ** 2.15 + 0.005 * (x / 0.23) ** 3
+
+
+def lip_relief(x, y):
+    if abs(x) > 0.27 or y < -0.785 or y > -0.515:
+        return 0
+    # Project the lip rolls separately, with a recessed closure line.
+    d = y - smile(x)
+    width = bell(x / 0.163)
+    cupid = 0.005 * bell((abs(x) - 0.057) / 0.043)
+    return width * (
+        0.033 * bell((d - 0.024 - cupid) / 0.036)
+        + 0.043 * bell((d + 0.04) / 0.039)
+        - 0.004 * bell(d / 0.014)
+    )
+
+
 def depth(x, y, w, front, back, nose):
     r = min(abs(x) / w, 1)
-    z = (front + back) / 2 + (front - back) / 2 * sqrt(1 - r**2.65)
-    z += nose * bell(x / (0.071 + 0.035 * bell((y + 0.29) / 0.12)))
+    z = (front + back) / 2 + (front - back) / 2 * sqrt(1 - r ** (2.65 + 1.15 * bell(y / 0.229)))
+    z += nose * bell(x / (0.084 + 0.044 * bell((y + 0.35) / 0.10)))
     z += 0.021 * bell((abs(x) - 0.41) / 0.23) * bell((y + 0.267) / 0.13)
     z -= 0.021 * bell((abs(x) - 0.34) / 0.21) * bell(y / 0.104)
-    z += 0.031 * bell(x / 0.175) * bell((y + 0.704) / 0.039) + 0.019 * bell(x / 0.175) * bell(
-        (y + 0.635) / 0.028
-    )
+    z += lip_relief(x, y)
+    # The lip corners turn back into the face, leaving a visible smile in profile.
+    z -= 0.036 * bell((abs(x) - 0.217) / 0.115) * bell((y + 0.623) / 0.087)
+    z += 0.013 * bell(x / 0.151) * bell((y + 0.586) / 0.099)
+
+    z -= 0.009 * bell((abs(x) - 0.49) / 0.108) * bell(y / 0.137)
+
+    # Narrower temples transition to a less curved orbital plane.
+    z += 0.014 * bell((abs(x) - 0.538) / 0.135) * bell(y / 0.16)
     return z
 
 
@@ -177,11 +208,17 @@ def skull(u, v, jaw=0):
     a = (u - 0.5) * 2 * pi
     x = w * sin(a)
     z = depth(x, y, w, front, back, nose) if cos(a) >= 0 else (front + back + (front - back) * cos(a)) / 2
-    return (x * (1 + jaw * 0.135 * bell((y + 0.76) / 0.242)), y, z)
+    # Lift the mandibular plane towards the ear without pulling open
+    # the nearly coincident poles at the tip of the chin.
+    y += 0.165 * bell((y + 0.984) / 0.331) * max(0, 0.67 - z) ** 1.24
+    # Preserve the attachment area of the separate lip and smile surfaces.
+    side = min(1.0, max(0.0, (abs(x) - 0.26) / 0.21))
+    jaw_weight = side * side * (3 - 2 * side) * bell((y + 0.76) / 0.242)
+    return (x * (1 + jaw * 0.135 * jaw_weight), y, z)
 
 
 face = Part("Face", "JawWidth")
-face.grid(skin, 120, 76, skull, lambda u, v: skull(u, v, 1), lambda u, v: (skull(u, v)[0], skull(u, v)[1]))
+face.grid(skin, 144, 119, skull, lambda u, v: skull(u, v, 1), lambda u, v: (skull(u, v)[0], skull(u, v)[1]))
 face.finish()
 
 sclera = material("Glass", "fff3f1")
@@ -191,6 +228,8 @@ petal = material("Petal", "f89a9e")
 glint = material("Light", "fffafb")
 eyes = Part("Eyes", "Blink")
 detail = Part("Features")
+material_upper = material("Rouge", "e99496")
+material_lower = material("Coral", "ffb1b2")
 
 
 def stroke(part, mat, s, path, lift=0.014, count=28):
@@ -213,8 +252,9 @@ for s in (-1, 1):
     def opening(u, v, closed=False):
         x, top, low, shut = lid(u)
         y = shut if closed else low + (top - low) * v
-        bulge = 0.037 * sin(pi * u) * sin(pi * v) if not closed else 0
-        return s * x, y, cheek(x, y) + 0.009 + bulge
+        # Flatten the outer arc and put the corneal apex over the iris.
+        bulge = (0.028 * sin(pi * u) + 0.027 * bell((u - 0.426) / 0.188)) * sin(pi * v) if not closed else 0
+        return s * x, y, cheek(x, y) + 0.009 + bulge + 0.011 * sin(pi * u)
 
     eyes.grid(
         sclera,
@@ -222,7 +262,7 @@ for s in (-1, 1):
         12,
         opening,
         lambda u, v: opening(u, v, True),
-        lambda u, v: (s * (lid(u)[0] - 0.37) / 0.107, opening(u, v)[1] / 0.118),
+        lambda u, v: (s * (lid(u)[0] - 0.37) / 0.111, opening(u, v)[1] / 0.118),
         flip=s < 0,
     )
 
@@ -233,7 +273,7 @@ for s in (-1, 1):
             y = shut + (v - 0.46) * width
         else:
             y = (low if lower else top) + (v - 0.4) * width
-        return s * x, y, cheek(x, y) + 0.024
+        return s * x, y, cheek(x, y) + 0.024 + 0.011 * sin(pi * u)
 
     for lower in (True, False):
         eyes.grid(
@@ -258,7 +298,7 @@ for s in (-1, 1):
             x += reach * u
             y = shut if closed else (top if rise > 0 else low)
             y += rise * u**1.45 + (v - 0.27) * w * (1 - u)
-            return s * x, y, cheek(x, y) + 0.023
+            return s * x, y, cheek(x, y) + 0.023 + 0.011 * sin(pi * t)
 
         eyes.grid(ink, 9, 1, lash, lambda u, v: lash(u, v, True), flip=s < 0)
     stroke(
@@ -277,28 +317,25 @@ for s in (-1, 1):
         detail, brow, s, [(0.163, 0.026, 0), (0.277, 0.128, 0.009), (0.489, 0.183, 0.009), (0.62, 0.169, 0)]
     )
     stroke(detail, petal, s, [(0.225, -0.13, 0), (0.37, -0.135, 0.008), (0.531, -0.1, 0)])
-    stroke(detail, wine, s, [(0.022, -0.395, 0), (0.049, -0.389, 0.008), (0.068, -0.382, 0)], 0.006)
-    stroke(
-        detail,
-        petal,
-        s,
-        [(0, -0.657, 0.045), (0.098, -0.655, 0.037), (0.19, -0.631, 0.017), (0.249, -0.592, 0)],
-        0.004,
-    )
-    stroke(
-        detail,
-        ink,
-        s,
-        [
-            (0, -0.653, 0.014),
-            (0.094, -0.651, 0.013),
-            (0.19, -0.622 + s * 0.004, 0.017),
-            (0.227, -0.599 + s * 0.006, 0.007),
-        ],
-        0.009,
-    )
-    stroke(detail, petal, s, [(0, -0.729, 0.011), (0.067, -0.726, 0.015), (0.12, -0.711, 0)], 0.005)
-stroke(detail, glint, 1, [(-0.043, -0.692, 0), (0.004, -0.693, 0.011), (0.071, -0.69, 0)], 0.008)
+    stroke(detail, wine, s, [(0.04, -0.41, 0), (0.069, -0.404, 0.009), (0.089, -0.393, 0)], 0.005)
+
+    # Rose vermilion follows the actual lip relief to the corners.
+    def mouth(u, v, layer):
+        x = s * u * 0.233
+        taper = 1 - u**1.8
+        if layer == 0:
+            height = (0.026 + 0.013 * bell((u - 0.28) / 0.20)) * taper * v
+        elif layer == 1:
+            height = -0.053 * taper * v
+        else:
+            height = (v - 0.5) * (0.015 + 0.004 * u) * min(1.0, (1 - u) * 10)
+        y = smile(x) + height
+        return x, y, cheek(x, y) + (0.008 if layer == 2 else 0.003) + 0.008 * bell((x - 0.10 * s) / 0.07)
+
+    for layer, mat in enumerate([material_upper, material_lower, ink]):
+        detail.grid(mat, 32, 8, lambda u, v: mouth(u, v, layer), flip=(s < 0) != (layer == 1))
+    stroke(detail, petal, s, [(0, -0.735, 0.009), (0.068, -0.729, 0.011), (0.113, -0.712, 0)], 0.005)
+stroke(detail, glint, 1, [(-0.054, -0.695, 0), (-0.006, -0.696, 0.009), (0.045, -0.691, 0)], 0.006)
 stroke(detail, ink, -1, [(0.498, -0.215, 0), (0.51, -0.215, 0.024), (0.522, -0.215, 0)])
 eyes.finish()
 detail.finish()
@@ -318,8 +355,8 @@ loft(
     body,
     skin,
     [
-        (-3.92, 1.14, 0.68, 0, 0),
-        (-2.6, 1.42, 0.68, 0, 0),
+        (-3.92, 1.063, 0.63, 0, 0),
+        (-2.6, 1.31, 0.584, 0, 0),
         (-2, 1.38, 0.537, 0, 0),
         (-1.82, 1.225, 0.496, 0, 0),
         (-1.704, 0.829, 0.367, 0, 0),
@@ -334,6 +371,7 @@ for s in (-1, 1):
         body,
         skin,
         [
+            (-5.96, 0.263, 0.29, 0, s * 1.948),
             (-4, 0.29, 0.31, 0, s * 1.825),
             (-3, 0.322, 0.362, 0.01, s * 1.768),
             (-2.4, 0.368, 0.41, 0, s * 1.685),
@@ -345,23 +383,130 @@ for s in (-1, 1):
 body.finish()
 shirt = Part("Blouse", parent="chest")
 tie = material("Velvet", "312839")
+material_shadow = material("Satin", "554255")
 fold = material("Seam", "ac96a7")
 collar_mat = material("Collar", "fffdfa")
 gold = material("Brass", "deac66")
-loft(
-    shirt,
-    white,
-    [
-        (-4, 1.14, 0.76, 0.05, 0),
-        (-3.3, 1.37, 0.897, 0.172, 0),
-        (-2.92, 1.451, 0.86, 0.138, 0),
-        (-2.32, 1.431, 0.68, 0.023, 0),
-        (-1.88, 1.462, 0.66, 0, 0),
-        (-1.731, 1.45, 0.566, 0, 0),
-        (-1.62, 0.81, 0.422, 0, 0),
-        (-1.527, 0.448, 0.381, 0, 0),
-    ],
-)
+# Fitted panels. Each fold is cut into the cloth, with a matching
+# ridge on its lit side. Trims sample the same displaced surface.
+fabric = [
+    (-5.99, 1.117, 0.701, 0, 0),
+    (-5.68, 1.129, 0.715, 0, 0),
+    (-5.27, 1.041, 0.684, 0, 0),
+    (-4.817, 1.034, 0.684, 0.018, 0),
+    (-4.315, 1.122, 0.738, 0.044, 0),
+    (-3.836, 1.246, 0.81, 0.103, 0),
+    (-3.3, 1.37, 0.897, 0.172, 0),
+    (-2.92, 1.451, 0.86, 0.138, 0),
+    (-2.32, 1.431, 0.68, 0.023, 0),
+    (-1.88, 1.462, 0.66, 0, 0),
+    (-1.731, 1.45, 0.566, 0, 0),
+    (-1.62, 0.81, 0.422, 0, 0),
+    (-1.527, 0.448, 0.381, 0, 0),
+]
+pleat = material("Pleat", "b6afbf")
+thread = material("Thread", "84718b")
+pearl = material("Porcelain", "fff9ee")
+folds = [
+    # centre x, centre y, slope, horizontal reach, width, depth
+    (0.321, -2.231, 0.58, 0.241, 0.074, 0.052),
+    (0.441, -2.365, 0.58, 0.249, 0.049, 0.029),
+    (0.906, -1.896, -0.401, 0.218, 0.052, 0.043),
+    (1.103, -1.929, -0.722, 0.204, 0.047, 0.035),
+    (0.994, -2.764, 0.95, 0.243, 0.082, 0.053),
+    (0.587, -3.771, 0.431, 0.377, 0.087, 0.054),
+    (0.33, -4.39, 0.48, 0.231, 0.04, 0.04),
+    (0.831, -4.86, 0.57, 0.246, 0.067, 0.062),
+    (0.706, -5.157, -0.363, 0.206, 0.078, 0.046),
+    (0.384, -5.315, -0.336, 0.306, 0.069, 0.047),
+]
+
+
+def panel(x, y):
+    delta = 0
+    for cx, cy, slope, span, w, h in folds:
+        u = (abs(x) - cx) / span
+        if abs(u) > 2.3:
+            continue
+        t = (y - cy - slope * (abs(x) - cx) + 0.12 * u * u * span - 0.022 * x) / w
+        delta += bell(u) * h * (0.56 * bell(t + 1.21) - bell(t))
+    return delta
+
+
+def garment(u, v):
+    y, rx, rz, z, _ = curve(fabric, v)
+    a = (u - 0.5) * 2 * pi
+    x = rx * sin(a)
+    return x, y, z + rz * cos(a) + (panel(x, y) if cos(a) > 0 else 0)
+
+
+def cloth_depth(x, y):
+    for i, p in enumerate(fabric[1:]):
+        if p[0] >= y:
+            # Bisect locally because Catmull-Rom is not uniform in y.
+            lo, hi = i, i + 1
+            for _ in range(8):
+                row = curve(fabric, (lo + hi) * 0.5 / (len(fabric) - 1))
+                if row[0] < y:
+                    lo = (lo + hi) * 0.5
+                else:
+                    hi = (lo + hi) * 0.5
+            _, rx, rz, z, _ = row
+            return z + rz * sqrt(max(0, 1 - (x / rx) ** 2)) + panel(x, y)
+
+
+shirt.grid(white, 144, 128, garment)
+
+
+def piping(path, mat, width=0.009, offset=0.012):
+    def seam(u, v):
+        x, y = curve(path, u)
+        x += (v - 0.5) * width
+        return x, y, cloth_depth(x, y) + offset
+
+    shirt.grid(mat, 40, 1, seam)
+
+
+def button(x, y, r, z):
+    # Bevel and two recessed thread holes on a flat-faced button.
+    def disc(cx, cz, mat, size, depth):
+        def point(u, v):
+            a = 2 * pi * u
+            return cx + size * v * sin(a), y + size * v * cos(a), cz + depth * (1 - v**5)
+
+        shirt.grid(mat, 16, 4, point)
+
+    disc(x, z, thread, r, 0.016)
+    disc(x, z + 0.012, pearl, r * 0.81, 0.018)
+    for side in (-1, 1):
+        disc(x + side * r * 0.253, z + 0.031, thread, r * 0.137, 0.003)
+
+
+for s in (-1, 1):
+    piping([(s * 0.122, -5.97), (s * 0.122, -4.59), (s * 0.122, -3.15), (s * 0.11, -2.155)], fold, 0.015)
+    piping([(s * 0.10, -5.97), (s * 0.10, -4.59), (s * 0.10, -3.15), (s * 0.088, -2.12)], pleat, 0.007)
+    piping(
+        [(s * 0.902, -5.946), (s * 0.871, -4.617), (s * 1.165, -3.401), (s * 1.298, -2.216)], pleat, 0.012
+    )
+    # Tapered contact shadows beside folds.
+    for cx, cy, slope, span, w, h in folds:
+
+        def crease(u, v):
+            t = 1.84 * u - 0.92
+            x = s * (cx + t * span)
+            y = (
+                cy
+                + slope * (abs(x) - cx)
+                - 0.12 * t * t * span
+                + 0.022 * x
+                + (v - 0.45) * w * 0.54 * sin(pi * u)
+            )
+            return x, y, cloth_depth(x, y) + 0.026
+
+        shirt.grid(pleat, 24, 1, crease, flip=s < 0)
+for y in (-2.43, -3.174, -3.926, -4.691, -5.475):
+    button(0, y, 0.062, cloth_depth(0, y) + 0.011)
+
 for s in (-1, 1):
 
     def collar(u, v):
@@ -389,7 +534,18 @@ for s in (-1, 1):
         )
         return s * (a + (x - a) * v), b + (y - b) * v, c + (z - c) * v + 0.062 * sin(pi * v)
 
-    shirt.grid(collar_mat, 30, 8, collar, flip=s < 0)
+    shirt.grid(collar_mat, 30, 12, collar, flip=s < 0)
+    # Topstitching runs along both visible collar edges.
+    for k in range(14):
+
+        def stitch(u, v):
+            a, b, c = collar(0.036 + 0.012 * v, (k + 0.61 + 0.61 * u) / 15)
+            return a, b, c + 0.006
+
+        shirt.grid(fold, 2, 1, stitch)
+    x, y, z = collar(0.09, 0.186)
+    button(x, y, 0.048, z + 0.009)
+
     shirt.grid(
         fold,
         30,
@@ -412,6 +568,16 @@ for s in (-1, 1):
         lambda u, v: tuple(a + b for a, b in zip(collar(u, 1), (0.004 * s, 0.009 * v, 0.003))),
         flip=s > 0,
     )
+
+    # Tapered fold running from the lower edge of the knot.
+    def necktie_fold(u, v):
+        x, y, z = curve(
+            [(0.045, -2.045, 0.768), (0.067, -2.178, 0.80), (0.085, -2.321, 0.831), (0.116, -2.493, 0.901)],
+            u,
+        )
+        return s * (x + (v - 0.5) * 0.021 * sin(pi * u)) + 0.034 * u * u, y, z
+
+    shirt.grid(material_shadow, 16, 1, necktie_fold, flip=s > 0)
     # Inset tie band, from the knot under the collar.
     shirt.grid(
         tie,
@@ -428,10 +594,15 @@ loft(
     shirt,
     tie,
     [
-        (-4, 0.184, 0.044, 0.87, 0),
-        (-3.31, 0.168, 0.068, 1.12, 0),
-        (-2.8, 0.142, 0.061, 1.01, 0),
-        (-2.31, 0.094, 0.048, 0.792, 0),
+        (-5.88, 0.012, 0.012, 0.836, 0.371),
+        (-5.59, 0.183, 0.053, 0.842, 0.381),
+        (-5.111, 0.168, 0.052, 0.828, 0.383),
+        (-4.622, 0.161, 0.056, 0.871, 0.361),
+        (-4.154, 0.157, 0.059, 0.951, 0.313),
+        (-3.792, 0.151, 0.062, 1.022, 0.274),
+        (-3.31, 0.151, 0.068, 1.139, 0.254),
+        (-2.8, 0.132, 0.061, 1.02, 0.123),
+        (-2.31, 0.099, 0.046, 0.79, 0.016),
         (-1.938, 0.078, 0.044, 0.685, 0),
     ],
     16,
@@ -452,7 +623,7 @@ loft(
 loft(shirt, gold, [(-2.065, 0.096, 0.058, 0.718, 0), (-2.025, 0.096, 0.059, 0.717, 0)], 12, 1)
 
 hair = Part("Waves")
-honey = material("Honey", "f1bc94")
+honey = material("Honey", "df996b")
 
 
 def lock(s, rows, mat=ivory, twist=0, thickness=0.43, n=16, steps=6):
@@ -492,23 +663,41 @@ for s in (-1, 1):
         lock(
             s,
             [
-                (0.23 * cx, 1.43, 0.25 * cz, 0.154),
-                (0.763 * cx, 1.07, 0.832 * cz, 0.224),
-                (0.913 * cx, 0.44, 1.008 * cz, 0.235),
-                (cx * 0.915, -0.32, cz - 0.074, 0.252),
-                (cx * 1.07, -1.05, cz - 0.184, 0.27),
-                (cx * 1.33, -1.77, cz - 0.51, 0.295),
-                (cx * 1.79, -2.48, cz - 0.704, 0.316),
-                (cx * 1.7, -3.26, cz - 0.743, 0.304),
+                (0.17 * cx, 1.363, 0.211 * cz, 0.098),
+                (0.627 * cx, 0.945, 0.705 * cz, 0.157),
+                (0.856 * cx, 0.47, 0.945 * cz, 0.189),
+                (cx * 0.83, -0.32, cz - 0.019, 0.229),
+                (cx * 0.948, -1.05, cz - 0.148, 0.251),
+                (cx * 1.182, -1.77, cz - 0.455, 0.295),
+                (cx * 1.531, -2.48, cz - 0.581, 0.316),
+                (cx * 1.614, -3.26, cz - 0.71, 0.304),
                 (cx * 2.16, -4.15, cz - 0.637, 0.298),
                 (cx * 2.25, -4.57, cz - 0.872, 0.21),
                 (cx * 1.87, -4.91, cz - 0.986, 0),
             ],
-            honey if i < 4 else ivory,
+            honey,
             pi - a,
             0.76,
             14,
             4,
+        )
+    # An airy wave following the temple and breaking into two curls.
+    for k in (-1, 1):
+        lock(
+            s,
+            [
+                (0.43, 1.242, -0.26, 0.063),
+                (0.891, 0.894, -0.322, 0.146),
+                (1.087, 0.419, -0.451 + 0.067 * k, 0.093),
+                (1.145, -0.17, -0.472 + 0.139 * k, 0.101),
+                (1.316, -0.599, -0.354 + 0.132 * k, 0.075),
+                (1.511, -0.771, -0.539 + 0.185 * k, 0.038),
+                (1.437, -0.884, -0.77 + 0.13 * k, 0.012),
+                (1.334, -0.904, -0.86, 0),
+            ],
+            twist=1.958,
+            thickness=0.62,
+            n=12,
         )
     # Outward waves visible beyond the shoulders.
     lock(
@@ -516,8 +705,8 @@ for s in (-1, 1):
         [
             (0.13, 1.38, 0.014, 0.146),
             (0.74, 1.065, 0.192, 0.232),
-            (0.992, 0.33, 0.208, 0.214),
-            (0.981, -0.51, 0.122, 0.188),
+            (1.015, 0.33, 0.208, 0.176),
+            (0.918, -0.51, 0.122, 0.132),
             (1.26, -1.152, 0.106, 0.16),
             (1.675, -1.464, -0.17, 0.18),
             (1.855, -1.912, -0.44, 0.175),
@@ -725,62 +914,72 @@ for s in (-1, 1):
         ],
         n=8,
     )
-    lock(
-        s,
-        [
-            (0.358, 1.298, -0.438, 0.054),
-            (0.76, 0.918, -0.732, 0.196),
-            (0.865, 0.141, -0.758, 0.182),
-            (0.928, -0.604, -0.83, 0.15),
-            (1.462, -1.477, -0.769, 0.128),
-            (1.789, -1.957, -0.956, 0.103),
-            (1.675, -2.526, -1.169, 0.075),
-            (1.504, -2.826, -1.284, 0),
-        ],
-        twist=2.358,
-        n=14,
-    )
-    lock(
-        s,
-        [
-            (0.154, 1.347, -0.224, 0.069),
-            (0.476, 0.869, -0.92, 0.148),
-            (0.589, 0.096, -1.046, 0.144),
-            (0.738, -0.681, -1.083, 0.12),
-            (0.926, -1.349, -1.33, 0.099),
-            (1.12, -1.931, -1.384, 0.084),
-            (0.953, -2.498, -1.563, 0),
-        ],
-        twist=2.65,
-        n=12,
-    )
-    # Two finer waves on the back are easiest to see on the turn.
-    lock(
-        s,
-        [
-            (0.17, 1.268, -0.622, 0.033),
-            (0.29, 0.815, -1.011, 0.102),
-            (0.357, 0.17, -1.165, 0.114),
-            (0.47, -0.861, -1.23, 0.099),
-            (0.724, -1.48, -1.431, 0.064),
-            (0.902, -1.832, -1.523, 0.041),
-            (0.833, -2.339, -1.75, 0),
-        ],
-        twist=2.8,
-        n=12,
-    )
-    lock(
-        s,
-        [
-            (0.262, 1.251, -0.681, 0.02),
-            (0.552, 0.694, -1.028, 0.018),
-            (0.69, 0.232, -1.042, 0.02),
-            (0.752, -0.429, -1.132, 0.022),
-            (0.931, -0.999, -1.207, 0),
-        ],
-        twist=2.56,
-        n=8,
-    )
+    # The underlayer supports the crown. Stagger the upper and lower
+    # crests on each side, distributing them around the rear hemisphere.
+    for i in range(6):
+        a = 0.136 + 0.266 * i
+        phase = 0.96 * i + 0.73 * s
+        radius = 0.178 + 0.026 * cos(phase)
+        rows = []
+        for j, (y, rx, rz, dz, sw, width) in enumerate(
+            [
+                (1.451, 0.11, 0.121, -0.071, 0.015, 0.19),
+                (1.32, 0.51, 0.556, -0.08, 0.052, 0.67),
+                (1.01, 0.801, 0.844, -0.084, 0.084, 0.94),
+                (0.53, 0.993, 1.075, -0.06, 0.103, 1),
+                (0.077, 1.052, 1.16, -0.058, 0.123, 0.97),
+                (-0.373, 1.09, 1.179, -0.128, 0.149, 0.96),
+                (-0.793, 1.166, 1.282, -0.157, 0.202, 0.95),
+                (-1.183, 1.253, 1.455, -0.235, 0.267, 0.96),
+                (-1.61, 1.515, 1.589, -0.459, 0.254, 0.995),
+                (-2.095, 1.717, 1.699, -0.621, 0.285, 1.177),
+                (-2.536, 1.95, 1.802, -0.683, 0.284, 1.28),
+                (-3.04, 1.856, 1.704, -0.786, 0.327, 0.92),
+                (-3.53, 1.937, 1.834, -0.77, 0.39, 0.89),
+                (-3.962, 2.184, 1.899, -0.8, 0.368, 0.68),
+                (-4.436, 2.315, 1.909, -0.845, 0.362, 0.49),
+                (-4.921, 2.175, 1.827, -1.032, 0.386, 0),
+            ]
+        ):
+            lateral = sw * sin(phase * 0.65 + j * 1.24)
+            offset = sw * 0.53 * cos(phase * 1.5 + j * 1.06)
+            x = (rx + offset) * sin(a) + lateral * cos(a)
+            z = dz - (rz + offset) * cos(a) + lateral * sin(a)
+            rows.append((x, y + 0.47 * sw * sin(phase), z, radius * width))
+        lock(s, rows, ivory, pi - a, 0.61, 12, 4)
+        # Companion locks separate from the larger curl at each crest.
+        for k in (-1, 1):
+            strand = []
+            for j, (x, y, z, r) in enumerate(rows[: 12 + i % 3]):
+                offset = k * r * (0.74 + 0.43 * sin(j * 1.54 + phase))
+                lift = r * (0.32 + 0.27 * sin(phase + j * 1.17 + k))
+                strand.append(
+                    (
+                        x + offset * cos(a) + lift * sin(a),
+                        y + 0.055 * sin(phase + j),
+                        z + offset * sin(a) - lift * cos(a),
+                        r * (0.226 if k > 0 else 0.09),
+                    )
+                )
+            strand[-1] = (*strand[-1][:3], 0)
+            lock(s, strand, ivory, pi - a, 0.62, 8, 4)
+    # Unbound S-shaped wisps, with tips lifted away from the nape.
+    for k in range(3):
+        a = 0.44 + k * 0.50
+        rows = []
+        for r, y, w, l in [
+            (0.836, 0.944, 0.018, 0.014),
+            (1.124, 0.476, 0.05, 0.072),
+            (1.21, 0.026, 0.069, -0.041),
+            (1.435, -0.382, 0.072, -0.136),
+            (1.472, -0.574, 0.039, 0.004),
+            (1.503, -0.598, 0.025, 0.122),
+            (1.557, -0.477, 0, 0.206),
+        ]:
+            rows.append(
+                (sin(a) * r + cos(a) * l, y - 0.27 * (2 - k) - 0.09 * s, -cos(a) * r + sin(a) * l - 0.16, w)
+            )
+        lock(s, rows, ivory, pi - a, 0.45, 10, 5)
 hair.finish()
 
 # Faceted enamel brooch with a gold bezel, mounted on the tie knot.

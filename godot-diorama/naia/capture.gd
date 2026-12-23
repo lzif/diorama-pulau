@@ -1,6 +1,6 @@
 extends SceneTree
 ## Run with -- /absolute/output [movie] in a real rendering context.
-const ANGLES := {"front": 0, "quarter": 45, "profile": 90}
+const ANGLES := {"front": 0, "quarter": 45, "profile": 90, "back": 180}
 const FPS := 24
 var out: String
 var failed := false
@@ -55,6 +55,11 @@ func run() -> void:
 			actor.rotation_degrees.y = ANGLES[label]
 			await capture(label)
 		actor.rotation.y = 0
+		var camera: Camera3D = studio.get_node("Camera")
+		var neutral := camera.position
+		camera.position = Vector3(0, 1.214, 1.115)
+		await capture("blouse")
+		camera.position = neutral
 		face.set_blend_shape_value(jaw, 1)
 		await capture("jaw")
 		face.set_blend_shape_value(jaw, 0)

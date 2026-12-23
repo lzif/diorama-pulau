@@ -32,7 +32,7 @@ cp "$scratch/before/"*.log "$out/before/"
 mv .godot/imported/naia.vrm-*.scn "$scratch/first.scn"
 probe "$out/after"
 diff -u "$out/before/test.log" "$out/after/test.log"
-for shot in front quarter profile blink half jaw glance; do
+for shot in front quarter profile back blouse blink half jaw glance; do
     cmp "$scratch/before/$shot.png" "$out/after/$shot.png"
     echo "$shot identical"
 done

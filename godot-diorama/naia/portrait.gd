@@ -17,9 +17,18 @@ func _ready() -> void:
 		var cloth: ShaderMaterial = shirt.get_active_material(i).duplicate()
 		var tone: Color = cloth.get_shader_parameter("_Color")
 		if cloth.resource_name == "Cotton":
-			tone = Color("dfdfed").srgb_to_linear()
+			tone = Color("d9d9e6").srgb_to_linear()
+			cloth.set_shader_parameter("_ShadeShift", 0.58)
+			cloth.set_shader_parameter("_ShadeToony", 0.67)
+		if cloth.resource_name == "Collar":
+			tone = Color("f4f3fb").srgb_to_linear()
+			cloth.set_shader_parameter("_ShadeShift", 0.44)
+			cloth.set_shader_parameter("_ShadeToony", 0.78)
+		if cloth.resource_name in ["Cotton", "Collar"]:
+			cloth.set_shader_parameter("_LightColorAttenuation", 0.34)
+			cloth.set_shader_parameter("_ReceiveShadowRate", 0.25)
 		cloth.set_shader_parameter("_Color", tone.linear_to_srgb())
-		cloth.set_shader_parameter("_ShadeColor", (tone * Color(0.76, 0.66, 0.68)).linear_to_srgb())
+		cloth.set_shader_parameter("_ShadeColor", (tone * Color(0.71, 0.666, 0.738)).linear_to_srgb())
 		shirt.set_surface_override_material(i, cloth)
 	for obj in rig.get_children():
 		if not obj is MeshInstance3D or obj.name == &"Blouse":

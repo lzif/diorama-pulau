@@ -50,15 +50,19 @@ void fragment() {
 		// Same closed-lid curve as build.py, in iris radii.
 		float x = UV.x;
 		float sign_x = local.x < 0.0 ? -1.0 : 1.0;
-		float u = clamp((x * sign_x * .107 + .37 - .143) / .509,0.,1.);
+		float u = clamp((x * sign_x * .111 + .37 - .143) / .509,0.,1.);
 		float closed = (-.058 + .107*u - .055*pow(max(0.,sin(PI*u)),.76))/.118;
 		col = iris(vec2(x,mix(1.-UV.y,closed,blink)));
 	} else if (region == 4) {
 		float across = abs(UV.x-.5);
 		vec3 tint = mix(vec3(.565,.272,.131), vec3(.96,.717,.526),smoothstep(.11,.14,d));
 		tint = mix(tint,vec3(1.),smoothstep(.52,.56,d));
+		// Shading across the curved sections of each lock.
+		float ridge = .57 + .09*sin(11.*UV.y);
+		tint *= mix(vec3(1.),vec3(.89,.703,.525),1.-smoothstep(.32,.54,d));
+		tint *= mix(vec3(1.),vec3(.90,.814,.714),smoothstep(ridge,ridge+.018,UV.x));
 		float arc = local.y + .003*cos(27.*UV.x) + .11*abs(local.x);
-		float gleam = 1.-smoothstep(.007,.011,abs(arc-1.641));
+		float gleam = 1.-smoothstep(.005,.009,abs(arc-1.641));
 		gleam *= smoothstep(.18,.8,d) * (1.-smoothstep(.15,.211,across));
 		float side = smoothstep(.10,.187,across);
 		col *= mix(tint,tint*vec3(.925,.82,.775),side*.62);
@@ -76,6 +80,9 @@ void light() {
 		float k = smoothstep(-.26,.08,dot(NORMAL, LIGHT));
 		vec3 warm = mix(vec3(.87,.66,.60),vec3(1.),k);
 		vec3 light_color = mix(vec3(1.),LIGHT_COLOR / PI,.51);
-		DIFFUSE_LIGHT += warm * light_color * mix(.71,1.,ATTENUATION) * .72;
+		// Keep cream highlights and blush distinct in warm, bright sunlight.
+		float warmth = smoothstep(.04,.40,(LIGHT_COLOR.r-LIGHT_COLOR.b)/PI);
+		float gain = region == 4 ? .61 : .816;
+		DIFFUSE_LIGHT += warm * light_color * mix(.71,1.,ATTENUATION) * .72 * mix(1.,gain,warmth);
 	}
 }
