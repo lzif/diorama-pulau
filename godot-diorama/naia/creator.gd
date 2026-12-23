@@ -44,6 +44,7 @@ var press_at := Vector2.ZERO
 var moved := false
 var mouse_drag := false
 var current := "Naia"
+var drafts := {}
 
 
 func box(color: Color, radius := 14, margin := 9) -> StyleBoxFlat:
@@ -90,7 +91,7 @@ func _ready() -> void:
 	get_window().size_changed.connect(layout)
 	preview.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	studio_env=$Preview/View/Studio/WorldEnvironment.environment
-	var stored := book.read_slot()
+	var stored := book.resume()
 	if not stored.is_empty():
 		apply_preview(stored)
 	layout()
@@ -164,7 +165,7 @@ func rebuild(keep_scroll := false) -> void:
 	clear(column)
 	sliders.clear()
 	var head := row(column)
-	var character: String = actor.data.get("model","Naia")
+	var character := Design.character(actor.data)
 	var heading := label(head,character+("   /   Plaza" if plaza else "   /   Studio"),25 if actor.using_kirana else 27)
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	if portrait:
@@ -222,6 +223,16 @@ func rebuild(keep_scroll := false) -> void:
 		for group in Design.GROUPS:
 			button(locks,TABS[group],lock_group.bind(group),book.locked.get(group,false))
 	else:
+		if page=="outfit" and Design.has_body(actor.data):
+			label(items,"Pakaian",21)
+			var states := row(items)
+			for state in Design.CLOTHING:
+				var active: bool = actor.data.clothing==state
+				var choice := button(states,Design.CLOTHING[state],pick.bind("clothing",state),active)
+				choice.toggle_mode=true
+				choice.set_pressed_no_signal(active)
+			if actor.data.clothing!="full":
+				return
 		var options := row(items)
 		button(options,"Reset "+TABS[page],reset_group)
 		var locked: bool = book.locked.get(page,false)
@@ -307,7 +318,12 @@ func slider(id: String, title: String) -> void:
 
 func pick(id: String, option: String) -> void:
 	if id=="preset":
-		change(Design.PRESETS[option])
+		if option==current:
+			var reset: Dictionary = Design.PRESETS[option].duplicate()
+			reset.clothing = actor.data.clothing
+			change(reset)
+		else:
+			change(drafts[option] if drafts.has(option) else book.preset(option))
 	else:
 		var next: Dictionary = actor.data.duplicate()
 		next[id]=option
@@ -317,6 +333,7 @@ func pick(id: String, option: String) -> void:
 func outfit(sunset: bool) -> void:
 	var next: Dictionary = actor.data.duplicate()
 	var look := Design.defaults(actor.data,sunset)
+	next.clothing="full"
 	for id in Design.GROUPS.outfit:
 		next[id]=look[id]
 	change(next)
@@ -367,10 +384,8 @@ func apply_preview(next: Dictionary) -> void:
 	actor.apply_design(next)
 	if plaza:
 		plaza.actor.apply_design(actor.data)
-	current=""
-	for id in Design.PRESETS:
-		if Design.clean(Design.PRESETS[id])==actor.data:
-			current=id
+	current=Design.character(actor.data)
+	drafts[current]=actor.data.duplicate()
 	notice=""
 	frame()
 
@@ -407,6 +422,8 @@ func step_slot(increment: int) -> void:
 func save_design(copy: bool) -> void:
 	var err := book.save(actor.data,copy)
 	notice=("Tersalin" if copy else "Tersimpan") if err==OK else "Gagal disimpan"
+	if err==OK and book.select(actor.data)!=OK:
+		notice="Slot tak diingat"
 	status()
 
 
@@ -416,7 +433,7 @@ func load_design() -> void:
 		notice="Tidak tersedia"
 	else:
 		change(stored)
-		notice="Dimuat"
+		notice="Dimuat" if book.select(stored)==OK else "Slot tak diingat"
 	status()
 
 
@@ -484,7 +501,7 @@ func frame() -> void:
 	var eye: float = actor.eye_height()
 	# Keep a fixed ruler while editing proportions. Otherwise automatic framing
 	# cancels the entire height slider in the empty studio.
-	if page=="body" and focus==2 and actor.using_kirana:
+	if page=="body" and focus==2 and Design.has_body(actor.data):
 		eye = 1.59
 	var height: float = [.62,1.10,eye*(1.342 if hidden_ui else 1.402)][focus]/zoom
 	var target: float = [eye-.075,eye-.286,eye*(.555 if hidden_ui else .505)][focus]

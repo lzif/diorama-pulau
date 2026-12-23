@@ -3,6 +3,8 @@ extends RefCounted
 const Design = preload("res://naia/design.gd")
 const VERSION := 1
 const FILE := "user://naia-%03d.json"
+const SELECTION := "user://naia-selection.cfg"
+var selection := ConfigFile.new()
 var undo_stack: Array[Dictionary] = []
 var redo_stack: Array[Dictionary] = []
 var locked := {}
@@ -73,14 +75,53 @@ func last_slot() -> int:
 	return last
 
 
-func read_slot() -> Dictionary:
-	var path := FILE%slot
+# Only explicit loads and saves in the creator select a startup slot.
+# A preview, a failed read or browsing the arrows must not select a file.
+func resume() -> Dictionary:
+	if FileAccess.file_exists(SELECTION) and selection.load(SELECTION)==OK:
+		slot=selected_slot("active")
+	var values := read_slot()
+	if values.is_empty() and slot!=1:
+		slot=1
+		return read_slot()
+	return values
+
+
+func selected_slot(id: String) -> int:
+	var value = selection.get_value("slots",id,1)
+	return value if value is int and value>=1 and value<=999 else 1
+
+
+func select(values: Dictionary) -> Error:
+	selection.set_value("slots","active",slot)
+	selection.set_value("slots",Design.character(values),slot)
+	return selection.save(SELECTION)
+
+
+func preset(id: String) -> Dictionary:
+	if selection.has_section_key("slots",id):
+		var saved := read_slot(selected_slot(id))
+		if not saved.is_empty() and Design.character(saved)==id:
+			return saved
+	return Design.PRESETS[id]
+
+
+func read_slot(index := slot) -> Dictionary:
+	var path := FILE%index
 	if not FileAccess.file_exists(path):
 		return {}
 	var doc = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not doc is Dictionary or doc.get("version")!=VERSION or not doc.get("values") is Dictionary:
 		return {}
-	return Design.clean(doc.values)
+	var values := Design.clean(doc.values)
+	# Old v1 files only distinguished rigs. Recover unchanged VRM presets.
+	if not doc.values.has("preset") and not Design.is_kirana(values):
+		for id in ["Laras","Suri"]:
+			var original := Design.clean(Design.PRESETS[id])
+			original.erase("preset")
+			if original==values:
+				return Design.clean(Design.PRESETS[id])
+	return values
 
 
 func save(data: Dictionary, copy := false) -> Error:
