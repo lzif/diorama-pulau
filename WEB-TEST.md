@@ -41,10 +41,12 @@ Beda dan bukan tes inti:
 
 ## Klik Jeda · 23 Desember 2026 · 0.13.0
 
-**Hasil 9/9.** Perlakukan temuan 0.12.0 sebagai artefak penargetan
+**Hasil 18/18.** Perlakukan temuan 0.12.0 sebagai artefak penargetan
 sintetis untuk versi ini. Di Chromium 156, tiga klik per pintu selalu
 membuka katalog Bangun, katalog Kuasa atau panel Pengaturan yang dituju.
-Tidak satu pun membuka Diri. Koordinat sesi lama tidak tercatat di sini
+Ulangi setelah pintasan muncul. Bangun sendiri (582,285), lalu
+Bangun kiri (485,285) dan Kuasa kanan (680,285) masing-masing lulus
+tiga kali lagi. Tidak satu pun membuka Diri. Koordinat sesi lama tidak tercatat di sini
 sehingga penyebab historisnya tidak bisa dipastikan.
 
 Untuk mengulang, gunakan UI Sedang dan kanvas 800×450 di (0,0), DPR 1.

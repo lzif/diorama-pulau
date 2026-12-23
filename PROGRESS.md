@@ -1,5 +1,16 @@
 # Diorama Pulau · 0.13.0 (code 36)
 
+## Playtest Web · 23 Desember 2026
+
+[Hasil dan matriks 94 gambar](PLAYTEST-WEB-2026-12-23.md) dari
+621 detik bermain aktif di Chromium. Semua 18 klik Jeda tepat sasaran
+pada susunan awal dan setelah pintasan berubah. Pertahankan input dan
+HUD. Sepuluh suite terkait lulus dengan 361 pemeriksaan. Barter dua
+arah, lapar 100, makan dari tas dan dari lumbung teruji. Krisis stok
+desa tidak terlihat. **Blocker visual terbuka** di alun-alun Desa B.
+[Kamera terlalu dekat](PLAYTEST-WEB-2026-12-23.md#blocker-visual-terbuka)
+sampai karakter bergerak. Lihat gambar 83–86 untuk reproduksi.
+
 ## Audit 21 Desember 2026
 
 [Tiket T1–T11](TIKET-AUDIT-2026-12-21.md) dan [peta 42 tindakan](DESAIN-UI-090.md).
