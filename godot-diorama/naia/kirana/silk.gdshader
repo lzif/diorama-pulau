@@ -65,21 +65,28 @@ void fragment() {
 		float v = UV.y;
 		float base = region==7 ? smoothstep(.29,.89,v+.1*sin(83.*point.x+137.*point.z)) : (region==6 ? .46*smoothstep(.66,1.,v) : 0.);
 		vec3 hair = mix(paint,tip,base);
-		float fiber = sin(u*95.+sin(v*8.))*.016 + sin(161.*u)*.008;
+		float fiber = sin(u*95.+sin(v*8.))*.016 + sin(161.*u)*.009;
+		float trace = .5+.5*sin(u*258.+2.*sin(v*5.));
 		float stripe = .5+.5*cos(u*28.+v*2.);
 		float illum = smoothstep(-.45,.56,d);
-		col = hair*(.54+.54*illum+stripe*.054+fiber*1.84);
-		col *= 1.-.39*smoothstep(.11,.26,abs(u-.5));
-		col *= 1.-.27*smoothstep(.68,.91,v)*(1.-base);
-		col += vec3(.043,.041,.066) * pow(1.-rim,2.);
-		float arc = (point.y-1.627)*156. - abs(point.x)*12.47 + .18*sin(38.*u)+fiber*9.;
-		float glint = exp(-arc*arc)*(.45+.33*stripe+fiber*11.);
-		col += vec3(.234,.223,.28)*glint*smoothstep(.01,.64,d);
-		col += vec3(.049,.046,.07)*pow(pearl,18.);
+		col = hair*(.51+.57*illum+stripe*.054+fiber*2.+trace*.027);
+		col *= 1.-.46*smoothstep(.1,.24,abs(u-.5));
+		col *= 1.-.36*smoothstep(.63,.91,v)*(1.-base);
+		col += vec3(.102,.104,.147) * pow(1.-rim,2.);
+		float arc = (point.y-1.617)*229. - abs(point.x)*24. + point.z*4. + .31*sin(32.*u)+fiber*16.;
+		float glint = exp(-arc*arc)*(.41+.29*stripe+fiber*13.+trace*.25);
+		col += vec3(.234,.219,.283)*glint*smoothstep(-.16,.63,d);
+		col += vec3(.045,.043,.063)*pow(pearl,18.);
 		col += vec3(.075,.065,.085)*soft(vec2((u-.368)*96.,(v-.34)*4.));
 		col *= 1.-.156*soft(vec2((u-.63)*95.,(v-.57)*4.));
 		if (region==8) col *= .67;
-		col = mix(col,vec3(.056,.047,.094),.88*(1.-smoothstep(.04,.32,rim)));
+		col = mix(col,vec3(.056,.047,.094),.91*(1.-smoothstep(.04,.27,rim)));
+	} else if (region==19) {
+		float fold = UV.y+.084*sin(PI*UV.x);
+		float gold = .5+.5*cos(17.*fold+.53) + .11*cos(34.*fold);
+		col = mix(vec3(.54,.32,.18),vec3(1.,.88,.59),gold);
+		col += .19*soft(vec2((fold-.42)*21.,(UV.x-.5)*2.));
+		col += .08*pearl;
 	} else if (region==9) {
 		col *= .58 + .26*smoothstep(-.31,-.21,d) + .15*smoothstep(.1,.46,d);
 		col += vec3(.255,.29,.352)*smoothstep(.81,.95,pearl);

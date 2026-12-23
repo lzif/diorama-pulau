@@ -7,7 +7,7 @@ const FINISH := {
 	"Brow":[0,"403037"], "Blush":[0,"df917d"], "Rouge":[0,"d47d6a"],
 	"Coral":[3,"fcae93"], "Mouth":[4,"86392d"],
 	"Navy":[5,"base",.47], "Side":[6,"base",.44], "Lagoon":[7,"base",.42],
-	"Roots":[8,"base"], "Gold":[9,"e8ba72",.37], "Gilt":[9,"ffe4a0"],
+	"Roots":[8,"base"], "Filigree":[19,"eda954",.45], "Gold":[9,"e8ba72",.37], "Gilt":[9,"ffe4a0"],
 	"Body":[11,"f6d2bd",.95], "Abdomen":[18,"f6d2bd",.82], "Glove":[12,"383342",.66], "Rubber":[12,"302831"],
 	"Porcelain":[13,"cloth",.75], "WrapCloth":[14,"fabric",.77], "Hide":[13,"leather",.74],
 	"Sole":[15,"24535c",.69], "Gem":[15,"accent"], "Tassel":[16,"accent",.54],

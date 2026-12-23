@@ -9,7 +9,39 @@ Nama Kirana dipilih untuk membedakan model baru dari ketiga preset lama.
 [Gaya di layar potret](shots-karakter2/creator-phone.png) dan
 [pratinjau di Plaza](shots-karakter2/plaza.png).
 
-## Turnaround dari Godot
+## Kepala Kirana
+
+Ronde lanjutan dari `34e01f7` dengan acuan baru di `~/ref-crops-kirana/`.
+Setiap iterasi memakai kamera kepala 800 × 1000 yang sama. Pada pasangan
+depan, kedua profil, belakang dan dua detail, acuan di kiri dan Godot di
+kanan. Satu satuan pola kepala setara 3 piksel acuan atau 2,5 piksel render.
+Tidak ada penskalaan terpisah untuk rambut atau wajah. Foto acuan dan
+panel yang memuatnya tidak masuk Git.
+
+Rasio depan membandingkan rentang luar rambut di Y 842 dengan lebar kulit
+pipi yang terlihat di Y 970. Ini mengukur volume atas. Lebar maksimum
+termasuk helai lepas dicatat terpisah. Jepit dibandingkan dengan lebar
+satu mata dari sudut dalam ke ujung garis atas. Band dibandingkan dengan
+lebar leher di Y 1055. Ukuran diperkirakan dari warna dan tepi piksel.
+Kedalaman profil adalah rentang rambut dari depan ke belakang di Y 842.
+
+| Iterasi | Rambut / pipi | Kedalaman profil | Jepit / mata | Band / leher | Hasil pemeriksaan |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Acuan | 204/130 ≈ 1,57 | 246 | 31/52 ≈ 0,60 | 8/73 ≈ 0,11 | Helai lepas sampai lebar 276 |
+| 00 · awal | 240/129 ≈ 1,86 | 274 | 41/53 ≈ 0,77 | 7,7/73 ≈ 0,11 | Jepit terlalu maju, telinga tertutup, lebar maksimum 274 |
+| 01 | 1,54 | 262 | ≈ 0,13 terlihat | 0,11 | Akar terbuka di profil, jepit tenggelam |
+| 02 | 1,53 | 263 | 0,61 | 0,11 | Telinga tampak, jepit masih maju, belakang tumpul |
+| 03 | 1,55 | 260 | 0,60 | 0,11 | Kilau jepit terbaca, helai melintang di telinga kanan |
+| 04 | 1,65 | 247 | 0,60 | 0,11 | Belakang membentuk V, pelipis kembali tebal |
+| 05 | 1,60 | 247 | 0,60 | 0,11 | Telinga kanan terbuka, helai memotong mata |
+| 06 · rambut | 204/130 ≈ 1,57 | 247 | 32/53 ≈ 0,60 | 0,11 | Kedua iris terlihat, lebar maksimum 279 |
+
+Checkpoint rambut memperkecil volume atas, memisahkan ujung poni, menggeser
+jepit ke belakang dan menata ulang lapisan teal. Ujung tengkuk masih lebih
+bersudut, celah helai kiri lebih lebar dan garis kilau lebih rata dari acuan.
+Wajah dan kerah masih sama dengan putaran 13. Android belum terverifikasi tanpa HP fisik.
+
+## Turnaround dari Godot · putaran 13
 
 | Kamera ortografis | Badan penuh | Kepala |
 | --- | --- | --- |
@@ -91,8 +123,8 @@ belum diuji. Sisa weekly 72% awal, 70% saat 4.1, 67% saat 4.2 dan 66% saat
 
 [Generator](art/kirana/build.py) menyusun penampang anatomi, bukaan mata,
 helai rambut, jari dan panel busana sebagai permukaan 3D. [GLB](godot-diorama/naia/kirana/kirana.glb)
-berisi 17 tulang dan 27 bagian. Katalog berisi 283.800 segitiga, dengan 21
-bagian, 187.904 segitiga dan 36 target morph pada pilihan awal sebelum LOD dan
+berisi 17 tulang dan 27 bagian. Katalog berisi 289.056 segitiga, dengan 21
+bagian, 191.280 segitiga dan 36 target morph pada pilihan awal sebelum LOD dan
 outline. Warna, kilau, iris dan garis luar memakai [material per avatar](godot-diorama/naia/kirana/materials.gd).
 Pencahayaan Kirana dilukis di shader dan tidak mengikuti seluruh perubahan
 cahaya dunia.
@@ -159,8 +191,8 @@ terverifikasi tanpa HP fisik.** Mode potret menguji tata letak desktop
 ## Reproduksi
 
 GLB dan thumbnail sudah tersedia di repo. Untuk membangun ulang GLB, jalankan
-`python3 -B art/kirana/build.py` dengan NumPy 2.4.1. SHA-256 GLB putaran 13 adalah
-`60eb8ee9560e1a353a4857bb867a550095dece4198f0c6d7560ba8bc047edbfa`.
+`python3 -B art/kirana/build.py` dengan NumPy 2.4.1. SHA-256 GLB checkpoint rambut adalah
+`5b86c69c014a2831c72d9ff15aeca6140873ee3cc4d8daeeb7fac325bafb4ba0`.
 Tidak perlu Blender untuk model ini. Gunakan profil sementara untuk uji
 album. [Skrip verifikasi](art/kirana/verify.sh) membuatnya otomatis.
 
