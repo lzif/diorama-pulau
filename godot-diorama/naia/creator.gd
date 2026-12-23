@@ -18,6 +18,11 @@ const VIEWS := ["Wajah","Setengah","Penuh","Reset"]
 @onready var tools: HBoxContainer = $Tools
 @onready var preview: SubViewportContainer = $Preview
 @onready var toggle: Button = $Toggle
+var book := preload("res://naia/album.gd").new()
+var plaza
+var studio_env: Environment
+var notice := ""
+var slot_label: Label
 var page := "preset"
 var focus := 2
 var folded := false
@@ -81,6 +86,11 @@ func _ready() -> void:
 		button(tools,VIEWS[i],set_view.bind(i),i==focus)
 	get_window().size_changed.connect(layout)
 	preview.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	studio_env=$Preview/View/Studio/WorldEnvironment.environment
+	var stored := book.read_slot()
+	if not stored.is_empty():
+		actor.apply_design(stored)
+		current=""
 	layout()
 
 
@@ -152,13 +162,18 @@ func rebuild(keep_scroll := false) -> void:
 	clear(column)
 	sliders.clear()
 	var head := row(column)
-	var heading := label(head,"Naia   /   Studio",27)
+	var heading := label(head,"Naia   /   Plaza" if plaza else "Naia   /   Studio",27)
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	if portrait:
 		var fold := button(head,"Buka" if folded else "Lipat",fold_panel)
 		fold.size_flags_horizontal=Control.SIZE_SHRINK_END
 		if folded:
 			return
+	var history := row(head)
+	history.size_flags_horizontal=Control.SIZE_SHRINK_END
+	button(history,"Urung",recall.bind(false)).disabled=book.undo_stack.is_empty()
+	button(history,"Ulang",recall.bind(true)).disabled=book.redo_stack.is_empty()
+	button(history,"Studio" if plaza else "Plaza",world_toggle)
 	var tabs := row(column)
 	for id in TABS:
 		button(tabs,TABS[id],open_page.bind(id),page==id)
@@ -170,13 +185,33 @@ func rebuild(keep_scroll := false) -> void:
 	items.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	scroll.add_child(items)
 	if page=="preset":
+		var files := row(items)
+		button(files,"Simpan",save_design.bind(false))
+		button(files,"Duplikat",save_design.bind(true))
+		button(files,"Muat",load_design)
+		var select := row(items)
+		button(select,"‹",step_slot.bind(-1))
+		slot_label=label(select,"")
+		slot_label.custom_minimum_size.x=248
+		slot_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		button(select,"›",step_slot.bind(1))
+		status()
 		label(items,"Pilih karakter",21)
 		choices("preset",Design.PRESETS.keys(),current)
 		label(items,"Paduan busana",21)
 		var looks := row(items)
 		button(looks,"Teluk",outfit.bind(false))
 		button(looks,"Senja",outfit.bind(true))
+		button(items,"Acak kategori terbuka",randomize_design)
+		label(items,"Kunci saat diacak")
+		var locks := row(items)
+		for group in Design.GROUPS:
+			button(locks,TABS[group],lock_group.bind(group),book.locked.get(group,false))
 	else:
+		var options := row(items)
+		button(options,"Reset "+TABS[page],reset_group)
+		var locked: bool = book.locked.get(page,false)
+		button(options,"Terkunci" if locked else "Kunci saat acak",lock_group.bind(page),locked)
 		for id in Design.GROUPS[page]:
 			var title: String=Design.GROUPS[page][id]
 			if Design.CHOICES.has(id):
@@ -245,6 +280,8 @@ func slider(id: String, title: String) -> void:
 	var pad := Control.new()
 	pad.custom_minimum_size.x=8
 	line.add_child(pad)
+	track.drag_started.connect(begin_drag)
+	track.drag_ended.connect(func(_changed): end_drag())
 	track.value_changed.connect(func(value):
 		number.text=str(int(value))
 		var next: Dictionary = actor.data.duplicate()
@@ -255,7 +292,6 @@ func slider(id: String, title: String) -> void:
 
 func pick(id: String, option: String) -> void:
 	if id=="preset":
-		current=option
 		change(Design.PRESETS[option])
 	else:
 		var next: Dictionary = actor.data.duplicate()
@@ -272,10 +308,111 @@ func outfit(sunset: bool) -> void:
 
 
 func change(next: Dictionary, refresh := true) -> void:
-	actor.apply_design(next)
-	frame()
+	var clean := Design.clean(next)
+	if clean!=actor.data:
+		book.remember(actor.data)
+	apply_preview(clean)
+	if not refresh:
+		sync_history()
 	if refresh:
 		rebuild(true)
+
+
+func begin_drag() -> void:
+	book.begin(actor.data)
+
+
+func end_drag() -> void:
+	book.finish(actor.data)
+	sync_history()
+
+
+func sync_history() -> void:
+	var head := column.get_child(0)
+	var history := head.get_child(-1)
+	if history is HBoxContainer:
+		history.get_child(0).disabled=book.undo_stack.is_empty()
+		history.get_child(1).disabled=book.redo_stack.is_empty()
+
+
+func apply_preview(next: Dictionary) -> void:
+	actor.apply_design(next)
+	if plaza:
+		plaza.actor.apply_design(actor.data)
+	current=""
+	for id in Design.PRESETS:
+		if Design.clean(Design.PRESETS[id])==actor.data:
+			current=id
+	notice=""
+	frame()
+
+
+func recall(redo: bool) -> void:
+	apply_preview(book.history(actor.data,redo))
+	rebuild(true)
+
+
+func reset_group() -> void:
+	change(book.reset(actor.data,page))
+
+
+func lock_group(group: String) -> void:
+	book.locked[group]=not book.locked.get(group,false)
+	rebuild(true)
+
+
+func randomize_design() -> void:
+	change(book.shuffle(actor.data,PALETTE))
+
+
+func status() -> void:
+	if is_instance_valid(slot_label):
+		slot_label.text="Slot %03d   %s"%[book.slot,notice]
+
+
+func step_slot(increment: int) -> void:
+	book.slot=wrapi(book.slot+increment,1,book.last_slot()+1)
+	notice=""
+	status()
+
+
+func save_design(copy: bool) -> void:
+	var err := book.save(actor.data,copy)
+	notice=("Tersalin" if copy else "Tersimpan") if err==OK else "Gagal disimpan"
+	status()
+
+
+func load_design() -> void:
+	var stored := book.read_slot()
+	if stored.is_empty():
+		notice="Tidak tersedia"
+	else:
+		change(stored)
+		notice="Dimuat"
+	status()
+
+
+func world_toggle() -> void:
+	var stage := $Preview/View/Studio
+	if not plaza:
+		stage.hide()
+		stage.get_node("WorldEnvironment").environment=null
+		$Preview/View/Backdrop.hide()
+		plaza=preload("res://naia/plaza_view.tscn").instantiate()
+		$Preview/View.add_child(plaza)
+		plaza.actor.apply_design(actor.data)
+		camera=plaza.get_node("Camera")
+	else:
+		$Preview/View.remove_child(plaza)
+		plaza.queue_free()
+		plaza=null
+		stage.get_node("WorldEnvironment").environment=studio_env
+		stage.show()
+		$Preview/View/Backdrop.show()
+		camera=stage.get_node("Camera")
+	camera.current=true
+	frame()
+	rebuild(true)
 
 
 func open_page(id: String) -> void:
@@ -315,7 +452,13 @@ func frame() -> void:
 	var target: float = [eye-.075,eye-.286,eye*(.555 if hidden_ui else .505)][focus]
 	var distance := height/(2.*tan(deg_to_rad(camera.fov*.5)))
 	var center := Vector3(0,target,0)
-	camera.position=center+Vector3(0,0,distance).rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,yaw)
+	var azimuth := yaw
+	if plaza and focus==2:
+		pitch=clampf(pitch,-.38,.24)
+	if plaza:
+		center+=plaza.origin
+		azimuth+=plaza.YAW
+	camera.position=center+Vector3(0,0,distance).rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,azimuth)
 	camera.look_at(center)
 	$Preview/View/Backdrop/Paper.material.set_shader_parameter("ground",.414 if hidden_ui else .362)
 	$Preview/View/Backdrop/Paper.material.set_shader_parameter("floor_visible",focus==2 and is_equal_approx(zoom,1.) and absf(pitch)<.02)
@@ -347,6 +490,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch and event.pressed and finger==-1 and panel.visible and not (portrait and folded) and scroll.get_global_rect().has_point(event.position):
 		for track in sliders.values():
 			if track.get_global_rect().has_point(event.position):
+				begin_drag()
 				tracking=track
 				finger=event.index
 				press_at=event.position
@@ -366,6 +510,7 @@ func _input(event: InputEvent) -> void:
 		elif not event.pressed:
 			if is_instance_valid(tracking):
 				slide_at(event.position)
+			end_drag()
 			finger=-1
 			tracking=null
 		get_viewport().set_input_as_handled()

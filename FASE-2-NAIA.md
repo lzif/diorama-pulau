@@ -51,3 +51,20 @@ godot --path godot-diorama --resolution 720x1280 -s res://naia/ui_review.gd -- /
 Tarik di ruang model untuk mengorbit, cubit atau gunakan roda mouse untuk zoom. Sesudah menyembunyikan UI, ketuk preview untuk kembali. Gambar kecil dihasilkan dari avatar oleh `thumbnails.gd` pada 512 × 512 sebelum impor. Angka slider −100 hingga 100 mewakili persen dari batas parameter.
 
 Uji event ScreenTouch dan ScreenDrag buatan pada dua resolusi semula gagal menggeser slider. Setelah penanganan sentuhan langsung, tab, slider, scroll, orbit, pinch, reset kamera dan pemulihan UI lulus. Framing penuh disesuaikan agar tombol kamera tidak menutupi sepatu.
+
+## 05 · album dan plaza
+
+[Simpan lalu muat](shots-naia-2/05/saved.png) · [Setelah restart](shots-naia-2/05/restart.png) · [Plaza](shots-naia-2/05/plaza.png) · [Dua instance](shots-naia-2/05/pair.png)
+
+Format JSON v1 memuat `version` dan `values`, dengan ID dan default di [design.gd](godot-diorama/naia/design.gd). Kode warna RGB enam digit. ID pilihan mengacu ke nama mesh. `user://naia-001.json` dimuat saat startup. Duplikat menulis slot berikutnya. Panah memilih slot untuk Simpan atau Muat. Versi asing ditolak. Riwayat sampai 80 perubahan serta kunci acak berlaku selama sesi. Satu drag dihitung satu perubahan.
+
+Tombol Plaza membuat instance baru di dunia dari WorldBuilder dan Daylight. `res://naia/plaza_view.tscn` juga bisa dibuka mandiri. Ini pratinjau plaza tanpa NPC atau simulasi. Pemain dan save di main.tscn tetap seperti semula. Kamera awal terhalang dedaunan dan satu bot masuk ke paving. FOV diperlebar dan posisi kaki dinaikkan mengikuti tinggi batu.
+
+Dua proses Godot menghasilkan nol kegagalan saat memeriksa round trip, duplikat, undo/redo, kunci, reset, nilai rusak, restart, kesamaan data dunia serta isolasi material dan rahang. Jalankan pada direktori uji kosong.
+
+```sh
+export XDG_DATA_HOME="$(mktemp -d)"
+for mode in write restart; do
+  godot --path godot-diorama --resolution 1280x720 -s res://naia/album_review.gd -- /tmp/naia-album "$mode"
+done
+```
