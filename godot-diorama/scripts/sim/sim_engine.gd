@@ -20,6 +20,7 @@ const SimResolve = preload("res://scripts/sim/sim_resolve.gd")
 var state: RefCounted
 var nav = NavGrid.new()
 var _stagger = 0
+var _workplaces := {}
 var economy: RefCounted
 var death: RefCounted
 var actions: RefCounted
@@ -99,6 +100,9 @@ func tick() -> void:
 		state.day += 1
 		_new_day()
 	_stagger = (_stagger + 1) % 6
+	# Selama giliran gerak, daftar dan kondisi bangunan tetap sama.
+	# Buang hasil sebelum aturan lain bisa mengubah dunia.
+	_workplaces = {Geo.VILLAGE_A: {}, Geo.VILLAGE_B: {}}
 	for i in state.persons.size():
 		var p = state.persons[i]
 		if p.person_id == state.player_person_id or not p.alive:
@@ -108,6 +112,7 @@ func tick() -> void:
 		var stride = 6 if not p.coarse else 30
 		if (state.tick_count + i) % stride == 0:
 			_update_needs(p, float(stride))
+	_workplaces.clear()
 	_player_needs()
 	for person in state.persons:
 		if person.alive and person.person_id != state.player_person_id \
@@ -297,7 +302,11 @@ func _schedule_target(p) -> Vector2:
 			"kuil" if p.job == "pendeta" else \
 			"bengkel" if p.job == "tukang bengkel" else \
 			"pasar" if p.job == "pedagang" else "sumur"
-		var b = state.world.nearest(center, [kind], 80.0)
+		# Panggilan langsung di luar tick mendapat kamus lokal kosong.
+		var by_kind: Dictionary = _workplaces.get(center, {})
+		if not by_kind.has(kind):
+			by_kind[kind] = state.world.nearest(center, [kind], 80.0)
+		var b = by_kind[kind]
 		if b != null:
 			return b.pos + _person_offset(p, b.radius + 1.6)
 		return center + _person_offset(p, 3.0)
