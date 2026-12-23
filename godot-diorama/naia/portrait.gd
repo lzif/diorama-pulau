@@ -12,6 +12,8 @@ func set_blouse(enabled: bool) -> void:
 
 func _ready() -> void:
 	rig.get_node("Knot").hide()
+	for extra in ["Boots","Watch","Flare","Knit"]:
+		rig.get_node(extra).hide()
 	rig.get_node("Bob").hide()
 	rig.get_node("Sweep").hide()
 	var palette := {}
@@ -41,12 +43,14 @@ func _ready() -> void:
 			var key := String(obj.name) + source.resource_name
 			if not palette.has(key):
 				var mat := ShaderMaterial.new()
+				mat.resource_name = source.resource_name
 				mat.shader = preload("res://naia/portrait.gdshader")
 				var region := 0
 				match obj.name:
 					&"Face": region = 1
 					&"Shoulders", &"Arms", &"Legs": region = 2
-					&"Wrap", &"Loafers", &"Cuff": region = 5
+					&"Wrap", &"Loafers", &"Cuff", &"Boots", &"Watch", &"Flare": region = 5
+					&"Knit": region = 7 if source.resource_name == "Jersey" else 5
 					&"Ribbon": region = 6
 					&"Waves", &"Bob", &"Knot", &"Fringe", &"Sweep": region = 4
 					&"Eyes": region = 3 if source.resource_name == "Glass" else 0

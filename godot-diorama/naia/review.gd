@@ -29,6 +29,19 @@ func run() -> void:
 	actor = stage.get_node("Naia")
 	actor.running = false
 	camera = stage.get_node("Camera")
+	if args.has("clothes"):
+		var looks := {"dusk":actor.Design.SUNSET,"day":{},
+			"mix":{"back":"Knot","cloth":"69b3ca","bottom":"Flare","fabric":"963555",
+				"accessory":"Watch","base":"2c253b","highlight":"81789e","hips":1,"waist":-.88,"shoulders":-.93},
+			"mix2":{"top":"Knit","cloth":"58a69c","bangs":"Sweep","back":"Bob","shoes":"Boots",
+				"leather":"d79261","accent":"de4563","base":"65314c","highlight":"a95678",
+				"hips":-.8,"waist":.87,"shoulders":.93}}
+		for id in looks:
+			actor.apply_design(looks[id])
+			await snap(id,15,1)
+			await snap(id+"-rear",147,2.5)
+		quit()
+		return
 	if args.has("presets"):
 		for id in actor.Design.PRESETS:
 			actor.apply_design(actor.Design.PRESETS[id])

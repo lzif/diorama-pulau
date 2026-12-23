@@ -15,11 +15,11 @@ def targets(obj, cheek):
             "Eyes": ["EyeSize", "EyeGap", "EyeTilt"],
             "Features": ["EyeSize", "EyeGap", "EyeTilt", "Brow", "Nose", "Mouth", "Cheeks"],
         }[part]
-    elif part in ("Blouse", "Wrap", "Ribbon", "Shoulders"):
+    elif part in ("Blouse", "Knit", "Flare", "Wrap", "Ribbon", "Shoulders"):
         names = ["ShoulderWidth"] if part == "Shoulders" else ["Waist"]
-        if part == "Blouse":
+        if part in ("Blouse", "Knit"):
             names.append("ShoulderWidth")
-        if part == "Wrap":
+        if part in ("Wrap", "Flare"):
             names.append("HipWidth")
     else:
         return

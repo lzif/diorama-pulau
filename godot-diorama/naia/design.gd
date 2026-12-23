@@ -6,10 +6,18 @@ const GROUPS := {
 		"mouth":"Mulut", "iris":"Iris"},
 	"body": {"height":"Tinggi", "shoulders":"Bahu", "torso":"Torso", "waist":"Pinggang",
 		"hips":"Pinggul", "legs":"Panjang kaki"},
-	"hair": {"bangs":"Poni", "back":"Belakang"}
+	"hair": {"bangs":"Poni", "back":"Belakang","base":"Dasar","highlight":"Highlight"},
+	"outfit":{"top":"Atasan","cloth":"Warna atasan","bottom":"Bawahan","fabric":"Warna bawahan",
+		"shoes":"Sepatu","leather":"Warna sepatu","accessory":"Aksesori","accent":"Warna aksesori"}
 }
-const CHOICES := {"bangs":["Fringe","Sweep"], "back":["Waves","Bob","Knot"]}
-const COLORS := {"iris":"7ed4ff"}
+const CHOICES := {"bangs":["Fringe","Sweep"], "back":["Waves","Bob","Knot"],
+	"top":["Blouse","Knit"],"bottom":["Wrap","Flare"],"shoes":["Loafers","Boots"],
+	"accessory":["Cuff","Watch"]}
+const COLORS := {"iris":"7ed4ff","base":"df996b","highlight":"fff4e9",
+	"cloth":"d9d9e6","fabric":"246075","leather":"522e40","accent":"2d828f"}
+const SUNSET := {"top":"Knit","cloth":"ae4556","bottom":"Flare","fabric":"f4c589",
+	"accessory":"Watch","accent":"393354","shoes":"Boots","leather":"623447",
+	"base":"5a273c","highlight":"cf745c","iris":"76c59a","bangs":"Sweep","back":"Waves"}
 const PRESETS := {
 	"Naia": {},
 	"Laras": {"jaw":.95, "chin":.66, "cheek":.53, "eyes":-.64, "tilt":.63, "gap":.46,

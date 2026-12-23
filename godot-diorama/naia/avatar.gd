@@ -25,10 +25,12 @@ func apply_design(input: Dictionary) -> void:
 				var key := String(part.mesh.get_blend_shape_name(i))
 				if MORPHS.has(key):
 					part.set_blend_shape_value(i,data[MORPHS[key]])
-	for id in ["bangs","back"]:
+	for id in Design.CHOICES:
 		for name_id in Design.CHOICES[id]:
 			rig.get_node(name_id).visible = name_id == data[id]
 	rig.get_node("Bob").visible = data.back in ["Bob","Knot"]
+	rig.get_node("Ribbon").visible = data.top == "Blouse"
+	dye_clothes()
 	var tint := Color(data.iris)
 	for i in eyes.mesh.get_surface_count():
 		eyes.get_active_material(i).set_shader_parameter("iris_color",Vector3(tint.r*.79,tint.g*.974,tint.b))
@@ -44,6 +46,28 @@ func apply_design(input: Dictionary) -> void:
 			var index := rig.find_bone(side+bone)
 			rig.set_bone_pose_position(index,rig.get_bone_rest(index).origin*(1.0+leg_delta/.82))
 	animate(elapsed)
+
+
+func dye_clothes() -> void:
+	var zones := {"Silk":"highlight","Honey":"base","Ocean":"fabric","Linen":"fabric",
+		"Jersey":"cloth","Leather":"leather","Band":"accent","Lagoon":"accent"}
+	for id in [data.back, "Bob", data.bangs, data.bottom, data.top, data.shoes, data.accessory]:
+		var mesh: MeshInstance3D = rig.get_node(id)
+		if not mesh.visible:
+			continue
+		for i in mesh.mesh.get_surface_count():
+			var mat: ShaderMaterial = mesh.get_active_material(i)
+			if id == "Blouse":
+				if mesh.mesh.surface_get_material(i).resource_name == "Cotton":
+					var tone := Color(data.cloth)
+					mat.set_shader_parameter("_Color",tone)
+					mat.set_shader_parameter("_ShadeColor",tone.darkened(.17))
+			elif zones.has(mat.resource_name):
+				var rgb := Color(data[zones[mat.resource_name]]).srgb_to_linear()
+				if mat.resource_name == "Silk":
+					rgb = rgb.lerp(Color(data.base).srgb_to_linear(),.24)
+					mat.set_shader_parameter("lowlight",Color(data.base))
+				mat.set_shader_parameter("dye",Vector3(rgb.r,rgb.g,rgb.b))
 
 
 func eye_height() -> float:
@@ -69,7 +93,10 @@ func animate(t: float) -> void:
 		var sign_x := 1.0 if side == "Left" else -1.0
 		var arm := rig.find_bone(side+"UpperArm")
 		var sway := -.037*sign_x+.018*sin(t*1.23)
-		var rotation := Basis.from_euler(Vector3(sway,0, .031*sign_x-.008))
+		var clearance := .034 + maxf(0,data.hips*.023-data.shoulders*.022)
+		if data.bottom == "Flare":
+			clearance += .054
+		var rotation := Basis.from_euler(Vector3(sway,0,clearance*sign_x-.008))
 		rig.set_bone_pose_rotation(arm,(rotation*rig.get_bone_rest(arm).basis).get_rotation_quaternion())
 		var leg := rig.find_bone(side+"UpperLeg")
 		var elbow := rig.find_bone(side+"LowerArm")

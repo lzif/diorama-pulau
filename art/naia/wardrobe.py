@@ -3,7 +3,7 @@
 from math import pi, cos, sin, exp
 
 
-def dress(Part, curve, loft, between, material, skin, gold, jewel):
+def dress(Part, curve, loft, between, material, skin, gold, jewel, garment, torso):
     ocean = material("Ocean", "246075")
     edge = material("Hem", "143047")
     gleam = material("Braid", "71ccbc")
@@ -27,6 +27,30 @@ def dress(Part, curve, loft, between, material, skin, gold, jewel):
     cuff = Part("Cuff", parent=limbs)
     shoes = Part("Loafers", parent=lambda x, y, z: ("left" if x > 0 else "right") + "Foot")
 
+    top = Part("Knit", parent=torso)
+    skirt2 = Part("Flare", parent="hips")
+    boots = Part("Boots", parent=shoes.parent)
+    watch = Part("Watch", parent=limbs)
+    knit = material("Jersey", "ae4556")
+    trim = material("Rib", "57273c")
+    linen = material("Linen", "f4c589")
+    pearl_face = material("Dial", "fff1de")
+    band = material("Band", "2b3a4b")
+    top.grid(knit, 64, 48, garment)
+    # Mock neck, ribbing and two gold chevrons.
+    loft(
+        top,
+        trim,
+        [
+            (-1.665, 0.594, 0.474, 0, 0),
+            (-1.548, 0.462, 0.422, 0, 0),
+            (-1.344, 0.426, 0.397, 0, 0),
+            (-1.259, 0.381, 0.371, 0, 0),
+        ],
+        32,
+        8,
+    )
+    loft(top, gold, [(-1.322, 0.427, 0.396, 0, 0), (-1.293, 0.411, 0.388, 0, 0)], 32, 1)
     for s in (-1, 1):
 
         def rings(part, mat, rows, n=20, steps=3):
@@ -180,6 +204,59 @@ def dress(Part, curve, loft, between, material, skin, gold, jewel):
             (welt, [(-14.85, 0.325, 0.463, -0.011), (-14.804, 0.319, 0.441, -0.031)]),
         ]:
             rings(shoes, mat, [(y, w, d, z, 0.9 + 0.083 * z) for y, w, d, z in rows], 24, 2)
+            if mat != welt:
+                rings(boots, mat, [(y, w, d, z, 0.9 + 0.083 * z) for y, w, d, z in rows], 20, 2)
+        rings(
+            boots,
+            leather,
+            [
+                (-15.09, 0.373, 0.661, 0.28, 0.92),
+                (-14.79, 0.343, 0.454, -0.026, 0.899),
+                (-14.45, 0.319, 0.393, -0.055, 0.893),
+                (-13.95, 0.347, 0.427, -0.079, 0.879),
+                (-13.72, 0.382, 0.481, -0.092, 0.873),
+                (-13.693, 0.212, 0.256, -0.091, 0.873),
+            ],
+            24,
+            3,
+        )
+        for dy in (0, 0.138):
+            rings(
+                boots,
+                gold,
+                [
+                    (-13.951 + dy, 0.36 + dy * 0.13, 0.453 + dy * 0.201, -0.08, 0.88),
+                    (-13.912 + dy, 0.367 + dy * 0.13, 0.46 + dy * 0.201, -0.08, 0.88),
+                ],
+                24,
+                1,
+            )
+        if s == 1:
+            rings(
+                watch,
+                band,
+                [(-7.193, 0.186, 0.25, 0.244, 2.281), (-6.904, 0.202, 0.265, 0.193, 2.241)],
+                18,
+                3,
+            )
+            for mat, r, z in [(gold, 0.169, 0.482), (pearl_face, 0.136, 0.519)]:
+                rings(
+                    watch,
+                    mat,
+                    [
+                        (-7.05 + r * dy, r * w, r * w * 0.32, z, 2.268)
+                        for dy, w in [(-1, 0.01), (-0.68, 0.75), (0, 1), (0.68, 0.75), (1, 0.01)]
+                    ],
+                    16,
+                    2,
+                )
+            rings(
+                watch,
+                trim,
+                [(-7.079, 0.016, 0.016, 0.566, 2.261), (-6.945, 0.008, 0.011, 0.559, 2.288)],
+                6,
+                2,
+            )
         for k in range(3):
             rings(
                 shoes,
@@ -240,5 +317,18 @@ def dress(Part, curve, loft, between, material, skin, gold, jewel):
             10,
             4,
         )
-    for part in (arms, calf, cuff, shoes, skirt):
+
+    def pleats(u, v, offset=0):
+        x, y, z = cloth(u, v)
+        a = 2 * pi * u
+        f = (1 - v) ** 2
+        ridge = (0.07 * sin(18 * a) + 0.029 * cos(36 * a)) * f
+        return x * (1 + 0.329 * f + ridge + offset), y - 1.036 * f, z * (1 + 0.27 * f + ridge + offset)
+
+    skirt2.grid(linen, 108, 22, pleats)
+    for start, end, mat in [(0, 0.034, trim), (0.054, 0.063, gold), (0.837, 1, trim), (0.941, 0.951, gold)]:
+        skirt2.grid(
+            mat, 108, 3, lambda u, v: pleats(u, start + v * (end - start), 0.024 if mat == gold else 0.012)
+        )
+    for part in (arms, calf, cuff, shoes, skirt, top, skirt2, boots, watch):
         part.finish()

@@ -6,6 +6,7 @@ instance uniform float blink : instance_index(0) = 0.0;
 #include "res://naia/sway.gdshaderinc"
 instance uniform float gaze : instance_index(2) = 0.;
 uniform vec3 dye;
+uniform vec4 lowlight : source_color = vec4(.875,.60,.42,1.);
 uniform vec3 iris_color = vec3(.39,.81,1.);
 varying vec3 local;
 
@@ -66,7 +67,14 @@ void fragment() {
 		float u = clamp((x * sign_x * .111 + .37 - .143) / .509,0.,1.);
 		float closed = (-.058 + .107*u - .055*pow(max(0.,sin(PI*u)),.76))/.118;
 		col = iris(vec2(x-gaze,mix(1.-UV.y,closed,blink)));
-	} else if (region == 5 || region == 6) {
+	} else if (region == 5 || region == 6 || region == 7) {
+		if (region == 7) {
+			float v = 1. - UV.y - abs(sin(UV.x*2.*PI))*.124;
+			float aa = max(.002,fwidth(v)*.66);
+			float stitch = min(abs(v-.695),abs(v-.65));
+			col *= mix(1.,.42,smoothstep(.69,.70,v));
+			col = mix(col,vec3(.94,.593,.221),1.-smoothstep(.006-aa,.006+aa,stitch));
+		}
 		col *= .72 + .18*smoothstep(-.22,-.14,d) + .14*smoothstep(.45,.5,d);
 		col += .046*pow(max(0.,dot(n,normalize(vec3(-.34,.42,.84)))),22.);
 	} else if (region == 4) {
@@ -82,6 +90,7 @@ void fragment() {
 		gleam *= smoothstep(.18,.8,d) * (1.-smoothstep(.15,.211,across));
 		float side = smoothstep(.10,.187,across);
 		col *= mix(tint,tint*vec3(.925,.82,.775),side*.62);
+		col = mix(col,lowlight.rgb,.33*(1.-smoothstep(.1,.37,d)));
 		col = mix(col,vec3(1.),.52*gleam*smoothstep(.2,.54,d));
 		col = mix(col,vec3(.298,.114,.086),.72*smoothstep(.884,.973,1.-abs(dot(n,VIEW))));
 	}

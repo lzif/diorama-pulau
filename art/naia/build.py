@@ -378,8 +378,6 @@ loft(
     body,
     skin,
     [
-        (-3.92, 1.063, 0.63, 0, 0),
-        (-2.6, 1.31, 0.584, 0, 0),
         (-2, 1.38, 0.537, 0, 0),
         (-1.82, 1.225, 0.496, 0, 0),
         (-1.704, 0.829, 0.367, 0, 0),
@@ -1161,5 +1159,5 @@ shirt.finish()
 ribbon.finish()
 from wardrobe import dress
 
-dress(Part, curve, loft, between, material, skin, gold, jewel)
+dress(Part, curve, loft, between, material, skin, gold, jewel, garment, torso)
 save()
