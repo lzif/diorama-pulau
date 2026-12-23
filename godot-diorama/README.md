@@ -157,7 +157,9 @@ panel Kronik/Gelar/Faksi dari kanan.
 Game sandbox pulau 3D diorama low-poly cozy, dua desa campur medieval +
 magic + steampunk, makhluk kuno raksasa mengelilingi pulau, kamera zoom
 dari pandangan dewa turun ke belakang karakter dengan tabrakan kamera
-(raycast fisika + lantai minimum terrain + fade atap penghalang).
+yang menyapu jalur dengan bola kecil. Bila ruang pandang kurang dari
+5 unit, kamera mencari sudut lebih tinggi dengan arah orbit yang sama.
+Setelah jalur bebas, sudut pilihan pemain berlaku lagi.
 Warga bernama hidup dengan ingatan, rumor, faksi, ekonomi lumbung,
 festival panen, murid Sembuh, pengikut, dan suksesi. Pemain bisa
 bangun dan hancurkan struktur, ubah terrain skala kecil, memakai
