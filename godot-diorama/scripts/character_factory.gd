@@ -29,7 +29,8 @@ const ADULT := true
 const HIP_Y := 0.62 if ADULT else 0.55
 const HEAD_Y := 1.32 if ADULT else 1.5
 const LIFT := 0.18
-const COAT_FIT := Transform3D(Basis(Vector3(0.74, 0, 0), Vector3(0, 0.77, 0), Vector3(0, 0, 0.74)),
+const COAT_FIT := Transform3D(
+	Basis(Vector3(0.74, 0, 0), Vector3(0, 0.77, 0), Vector3(0, 0, 0.74)),
 	Vector3(0, 0.19, 0))
 
 
@@ -67,10 +68,11 @@ static func make_chibi(rng: RandomNumberGenerator, hooded: bool = false,
 	if ADULT:
 		# Naikkan titik genggam bersama bahu. Alas tetap di tanah, busana
 		# dan aksesori badan memakai satu transform tanpa mengubah sendi anak.
+		parts.step_lift = 0.0
 		skel.position.y = LIFT
 		binding.set_bind_pose(0, Transform3D(Basis.IDENTITY, Vector3.DOWN * LIFT))
 		binding.set_bind_pose(1, COAT_FIT)
-		parts.head.scale = Vector3(0.41, 0.46, 0.43)
+		parts.head.scale = Vector3(0.445, 0.48, 0.455)
 		for i in 2:
 			var side := -1.0 if i == 0 else 1.0
 			parts[JOINTS[3 + i]].position.x = side * 0.258
@@ -113,6 +115,8 @@ static func make_chibi(rng: RandomNumberGenerator, hooded: bool = false,
 	if hooded:
 		Wardrobe.hood(m, hood_color_for(identity_id))
 	else:
+		if ADULT and job in ["penggembala", "tukang kayu", ""]:
+			m.bead(Vector3(0, 0.256, 0), Vector3(0.396, 0.181, 0.374), hair, Vector3.ZERO, 12)
 		Wardrobe.hat(m, job, trim, hair, style)
 	_eyes(m, style)
 	m.mount(skel, binding)
@@ -200,7 +204,7 @@ static func _portrait(m: Carving, skin: Color, hair: Color, style: int, job: Str
 
 static func _eyes(m: Carving, style: int) -> void:
 	m.joint = 7
-	var height := (0.046 if ADULT else 0.067) + (style % 3) * 0.006
+	var height := (0.052 if ADULT else 0.067) + (style % 3) * 0.006
 	for s in [-1.0, 1.0]:
 		m.bead(Vector3(s * 0.15, 0, 0.363), Vector3(0.047, height, 0.025), INK,
 			Vector3(0, s * 0.42, 0), 8)
@@ -213,23 +217,55 @@ static func animate_walk(parts: Dictionary, phase: float, amount: float) -> void
 	var swing := sin(phase) * amount
 	var rise := cos(phase) * amount
 	var idle := (1.0 - amount) * sin(t * 2.47)
-	parts.body.position = Vector3(0.036 * swing, 0.067 * absf(rise), 0)
+	var bob := 0.018 if ADULT else 0.067
+	parts.body.position = Vector3(0.036 * swing, bob * absf(rise), 0)
 	parts.body.rotation = Vector3(0.086 * amount + 0.016 * idle, -0.115 * swing, 0.043 * swing)
 	parts.arm_l.rotation = Vector3(0.64 * swing - 0.09 - idle * 0.056, 0, -0.105)
 	parts.arm_r.rotation = Vector3(-0.64 * swing - 0.09 + idle * 0.056, 0, 0.105)
 	var stride := 0.42 if ADULT else 0.69
 	parts.leg_l.rotation.x = -stride * swing
 	parts.leg_r.rotation.x = stride * swing
-	parts.leg_l.position.y = HIP_Y + maxf(rise, 0.0) * 0.056
-	parts.leg_r.position.y = HIP_Y + maxf(-rise, 0.0) * 0.056
+	if ADULT:
+		parts.step_lift = rise * 0.056
+	else:
+		parts.leg_l.position.y = HIP_Y + maxf(rise, 0.0) * 0.056
+		parts.leg_r.position.y = HIP_Y + maxf(-rise, 0.0) * 0.056
 	parts.head.rotation = Vector3(0.058 * idle + 0.055 * rise, 0.118 * swing, -0.08 * swing)
 	parts.head.position.y = HEAD_Y + 0.017 * idle
 	var blink := fposmod(t, 3.8 + fposmod(float(parts.offset), 1.5))
 	parts.eyes.scale.y = maxf(0.11, smoothstep(0.0, 0.086, absf(blink - 0.12)))
 
 
+# Bahu lebih sempit. Jaga telapak di depan dada saat menghindar
+# dan batasi silang tangan saat mendekap atau menabur.
+static func _fit_arms(left: Node3D, right: Node3D) -> void:
+	if left.rotation.z > 0.8 and right.rotation.z < -0.8:
+		left.rotation = Vector3(-1.13, 0.33, -0.06)
+		right.rotation = Vector3(-1.13, -0.33, 0.06)
+	left.rotation.y = minf(left.rotation.y, 0.56)
+	right.rotation.y = maxf(right.rotation.y, -0.56)
+	right.rotation.z = maxf(right.rotation.z, -0.29)
+
+
+# Jepit sol pada alas saat badan membungkuk. Hitung titik terendah
+# dari tumit dan ujung sepatu setelah rotasi badan serta kaki.
+static func _plant(body: Node3D, leg: Node3D, lift: float) -> void:
+	leg.position.y = HIP_Y
+	var pose := body.transform * leg.transform
+	var sole := pose * Vector3(0, -0.714, 0.041)
+	var low := sole.y - 0.131 * absf(pose.basis.z.y)
+	leg.position.y += (0.086 + lift - LIFT - low) / body.basis.y.y
+
+
 ## Salin sekali per frame, setelah langkah, aktivitas dan gestur jatah.
 static func update_skin(parts: Dictionary) -> void:
+	if ADULT:
+		_fit_arms(parts.arm_l, parts.arm_r)
+		# Pertahankan angkatan kaki saat jalan dan lompatan pesta.
+		var step: float = parts.step_lift
+		var jump := maxf(0.0, parts.body.position.y) if step == 0.0 else 0.0
+		_plant(parts.body, parts.leg_l, jump + maxf(step, 0.0))
+		_plant(parts.body, parts.leg_r, jump + maxf(-step, 0.0))
 	var skel := parts.root as Skeleton3D
 	for i in range(1, JOINTS.size()):
 		skel.set_bone_pose(i, parts[JOINTS[i]].transform)
