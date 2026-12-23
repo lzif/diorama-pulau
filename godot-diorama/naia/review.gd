@@ -1,0 +1,45 @@
+extends SceneTree
+
+var out: String
+var actor
+var camera: Camera3D
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func snap(label: String, angle: float, t: float) -> void:
+	actor.rotation_degrees.y = angle
+	actor.animate(t)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var err := root.get_texture().get_image().save_png(out.path_join(label+".png"))
+	if err != OK:
+		push_error(error_string(err))
+		quit(1)
+
+
+func run() -> void:
+	var args := OS.get_cmdline_user_args()
+	out = args[0]
+	DirAccess.make_dir_recursive_absolute(out)
+	var stage = load("res://naia/runway.tscn").instantiate()
+	root.add_child(stage)
+	actor = stage.get_node("Naia")
+	actor.running = false
+	camera = stage.get_node("Camera")
+	if args.has("spin"):
+		for i in 96:
+			await snap("%03d"%i,360.0*i/96.0,i/16.0)
+		quit()
+		return
+	await snap("front",0,.05)
+	await snap("side",90,1.46)
+	await snap("back",180,2.56)
+	camera.position = Vector3(.227,.78,.84)
+	await snap("hand",0,0)
+	camera.position = Vector3(0,1.515,1.135)
+	await snap("smile",0,3.22)
+	await snap("blink",0,1.85)
+	quit()

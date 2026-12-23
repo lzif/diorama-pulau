@@ -2,12 +2,21 @@ shader_type spatial;
 render_mode ambient_light_disabled, cull_disabled;
 
 uniform int region;
-instance uniform float blink = 0.0;
+instance uniform float blink : instance_index(0) = 0.0;
+#include "res://naia/sway.gdshaderinc"
+instance uniform float gaze : instance_index(2) = 0.;
 uniform vec3 dye;
 varying vec3 local;
 
 void vertex() {
 	local = VERTEX;
+	if (region == 4) {
+		VERTEX = sway(local);
+	} else if (region == 6) {
+		float loose = 1.-smoothstep(.94,1.31,local.y);
+		VERTEX.x += loose * .014 * drift;
+		VERTEX.z += loose * (.009+.005*drift);
+	}
 }
 
 float spot(vec2 p, float r) {
@@ -43,6 +52,9 @@ void fragment() {
 			vec2 nose = (q-vec2(.023,-.344)) / vec2(.080,.069);
 			col = mix(col,vec3(.953,.434,.41),.40*exp(-dot(nose,nose)));
 		} else {
+			float knee = length(vec2((abs(local.x)-.078)*26.,(local.y-.467)*24.));
+			col = mix(col,vec3(.965,.366,.382),.266*exp(-knee*knee));
+			col *= mix(vec3(1.),vec3(.94,.664,.65), smoothstep(.527,.646,local.y)*(1.-smoothstep(.68,.77,local.y)));
 			float chin = smoothstep(1.423,1.428,local.y-min(abs(local.x),.04)*.47) * (1.-smoothstep(.036,.063,abs(local.x)));
 			col *= mix(vec3(1.), vec3(.859,.52,.526),chin);
 		}
@@ -52,7 +64,10 @@ void fragment() {
 		float sign_x = local.x < 0.0 ? -1.0 : 1.0;
 		float u = clamp((x * sign_x * .111 + .37 - .143) / .509,0.,1.);
 		float closed = (-.058 + .107*u - .055*pow(max(0.,sin(PI*u)),.76))/.118;
-		col = iris(vec2(x,mix(1.-UV.y,closed,blink)));
+		col = iris(vec2(x-gaze,mix(1.-UV.y,closed,blink)));
+	} else if (region == 5 || region == 6) {
+		col *= .72 + .18*smoothstep(-.22,-.14,d) + .14*smoothstep(.45,.5,d);
+		col += .046*pow(max(0.,dot(n,normalize(vec3(-.34,.42,.84)))),22.);
 	} else if (region == 4) {
 		float across = abs(UV.x-.5);
 		vec3 tint = mix(vec3(.565,.272,.131), vec3(.96,.717,.526),smoothstep(.11,.14,d));

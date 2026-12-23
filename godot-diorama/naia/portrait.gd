@@ -42,17 +42,20 @@ func _ready() -> void:
 				var region := 0
 				match obj.name:
 					&"Face": region = 1
-					&"Shoulders": region = 2
+					&"Shoulders", &"Arms", &"Legs": region = 2
+					&"Wrap", &"Loafers", &"Cuff": region = 5
+					&"Ribbon": region = 6
 					&"Waves": region = 4
 					&"Eyes": region = 3 if source.resource_name == "Glass" else 0
 				mat.set_shader_parameter("region", region)
 				var dye: Color = source.get_shader_parameter("_Color")
 				mat.set_shader_parameter("dye", Vector3(dye.r, dye.g, dye.b))
-				if region in [1, 4]:
+				if region in [1, 4] or obj.name in [&"Legs", &"Arms"] and source.resource_name == "Rose":
 					var line := ShaderMaterial.new()
 					line.shader = preload("res://naia/outline.gdshader")
-					line.set_shader_parameter("line", Color("78313b" if region == 1 else "9a5f49"))
+					line.set_shader_parameter("line", Color("78313b" if region == 1 else ("9a5f49" if region == 4 else "ab5d64")))
 					line.set_shader_parameter("thickness", 0.00083 if region == 1 else 0.00051)
+					line.set_shader_parameter("hair",region == 4)
 					mat.next_pass = line
 				palette[key] = mat
 			obj.set_surface_override_material(i, palette[key])

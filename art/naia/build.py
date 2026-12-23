@@ -1,4 +1,4 @@
-"""Naia, adult portrait. All drafting dimensions in dm relative to the eye line.
+"""Naia, adult avatar. All drafting dimensions in dm relative to the eye line.
 Coordinates are (across, up, forward). Blender uses Z up and -Y forward.
 """
 
@@ -39,9 +39,9 @@ bone("chest", "spine", (0, -4, 0), (0, -1.8, 0))
 bone("neck", "chest", (0, -1.8, 0), (0, -0.6, 0))
 bone("head", "neck", (0, -0.6, 0), (0, 1, 0))
 for side, s in (("left", 1), ("right", -1)):
-    bone(side + "UpperArm", "chest", (s * 1.6, -1.85, 0), (s * 4.4, -1.85, 0))
-    bone(side + "LowerArm", side + "UpperArm", (s * 4.4, -1.85, 0), (s * 7, -1.85, 0))
-    bone(side + "Hand", side + "LowerArm", (s * 7, -1.85, 0), (s * 7.8, -1.85, 0))
+    bone(side + "UpperArm", "chest", (s * 1.6, -1.85, 0), (s * 1.95, -4.72, -0.10))
+    bone(side + "LowerArm", side + "UpperArm", (s * 1.95, -4.72, -0.10), (s * 2.29, -7.24, 0.25))
+    bone(side + "Hand", side + "LowerArm", (s * 2.29, -7.24, 0.25), (s * 2.34, -8.14, 0.34))
     bone(side + "UpperLeg", "hips", (s * 0.85, -6.8, 0), (s * 0.85, -11, 0))
     bone(side + "LowerLeg", side + "UpperLeg", (s * 0.85, -11, 0), (s * 0.85, -15, 0))
     bone(side + "Foot", side + "LowerLeg", (s * 0.85, -15, 0), (s * 0.85, -15, 1))
@@ -102,7 +102,28 @@ class Part:
             key = obj.shape_key_add(name=self.key)
             for point, p in zip(key.data, self.poses):
                 point.co = p
-        obj.vertex_groups.new(name=self.parent).add(list(range(len(self.points))), 1, "REPLACE")
+        groups = {}
+        for i, (x, z, y) in enumerate(self.points):
+            weights = (
+                self.parent
+                if isinstance(self.parent, str)
+                else self.parent(x * 10, (y - 1.56) * 10, -z * 10)
+            )
+            if isinstance(weights, str):
+                weights = {weights: 1}
+            for name, weight in weights.items():
+                if weight > 0:
+                    if name not in groups:
+                        groups[name] = obj.vertex_groups.new(name=name)
+                    groups[name].add([i], weight, "REPLACE")
+        if self.name in ("Face", "Features"):
+            if not self.key:
+                obj.shape_key_add(name="Basis")
+            key = obj.shape_key_add(name="Relax")
+            for point in key.data:
+                x, z, y = point.co
+                lip = bell((10 * y - 14.97) / 0.103) * bell((x / 0.027) ** 6) * max(0, min(1, -z * 30))
+                point.co.z -= 0.0052 * (x / 0.023) ** 2 * lip
         obj.modifiers.new("Skin", "ARMATURE").object = rig
         obj.parent = rig
 
@@ -366,22 +387,20 @@ loft(
         (-0.52, 0.398, 0.378, 0.012, 0),
     ],
 )
-for s in (-1, 1):
-    loft(
-        body,
-        skin,
-        [
-            (-5.96, 0.263, 0.29, 0, s * 1.948),
-            (-4, 0.29, 0.31, 0, s * 1.825),
-            (-3, 0.322, 0.362, 0.01, s * 1.768),
-            (-2.4, 0.368, 0.41, 0, s * 1.685),
-            (-2.031, 0.389, 0.392, 0, s * 1.57),
-            (-1.878, 0.269, 0.236, 0, s * 1.518),
-            (-1.802, 0.08, 0.07, 0, s * 1.446),
-        ],
-    )
 body.finish()
-shirt = Part("Blouse", parent="chest")
+
+
+def between(first, second, t):
+    t = min(1, max(0, t))
+    t = t * t * (3 - 2 * t)
+    return {first: 1 - t, second: t}
+
+
+def torso(x, y, z):
+    return between("hips", "chest", (y + 5.5) / 2.6)
+
+
+shirt = Part("Blouse", parent=torso)
 tie = material("Velvet", "312839")
 material_shadow = material("Satin", "554255")
 fold = material("Seam", "ac96a7")
@@ -590,8 +609,9 @@ for s in (-1, 1):
         ),
         flip=s < 0,
     )
+ribbon = Part("Ribbon", parent=torso)
 loft(
-    shirt,
+    ribbon,
     tie,
     [
         (-5.88, 0.012, 0.012, 0.836, 0.371),
@@ -998,4 +1018,8 @@ for mat, y, r, depth in [(gold, -1.829, 0.079, 0.792), (jewel, -1.829, 0.057, 0.
     )
 
 shirt.finish()
+ribbon.finish()
+from wardrobe import dress
+
+dress(Part, curve, loft, between, material, skin, gold, jewel)
 save()
