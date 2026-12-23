@@ -7,8 +7,9 @@ Protocol di game yang berjalan. Jangan tarik kesimpulan soal FPS,
 sentuhan atau penyimpanan Android dari sesi ini.
 
 **Hasil utama** · Dalam 621 detik bermain aktif, semua 18 klik Jeda
-mencapai tujuan. Satu [blocker kamera](#blocker-visual-terbuka) tetap
-terbuka. Lihat [rasa bermain](#rasa-bermain), [temuan UX](#temuan-ux-dan-batas-uji)
+mencapai tujuan. Satu [blocker kamera](#blocker-visual-terbuka) ditemukan
+pada build ini dan [diperbaiki setelah uji](KAMERA-DESA-B.md).
+Lihat [rasa bermain](#rasa-bermain), [temuan UX](#temuan-ux-dan-batas-uji)
 dan [matriks 94 gambar](#matriks-gambar).
 
 ## Klik Jeda
@@ -83,7 +84,13 @@ Sebagai pembanding, klik Diri (484,201) pada detik 700,3 di
 [Lembar Diri](shots-web-playtest/70-diri.png) menawarkan Makan, Tidur
 dan Makan di Lumbung. Ketiga isi ini berbeda jelas dari hasil 18 klik.
 
-## Blocker visual terbuka
+<a id="blocker-visual-terbuka"></a>
+
+## Blocker visual pada build awal
+
+Uji ulang di Web sudah lulus. [Lihat pengukuran dan gambar sesudah
+perbaikan](KAMERA-DESA-B.md). Seretan dari (339,206) pada langkah 1
+menggerakkan stik mengambang. Seretan balik pada langkah 3 memutar kamera.
 
 **Kamera karakter menutup pandangan di alun-alun Desa B.** Ulangi dari
 [posisi sesudah memberi Putri pangan](shots-web-playtest/82-beri.png),

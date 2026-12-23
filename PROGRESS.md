@@ -1,5 +1,13 @@
 # Diorama Pulau · 0.13.0 (code 36)
 
+## Kamera Desa B · 23 Desember 2026
+
+[Reproduksi, pengukuran dan bukti Web](KAMERA-DESA-B.md) untuk
+`35c9bee`. Saat pemain menempel di sumur, kamera mencari sudut lebih
+tinggi. Jalan terlihat lagi tanpa perlu melangkah. Pengujian headless
+Godot 4.8 lulus 473 pemeriksaan di 15 suite, termasuk 30 pemeriksaan
+kamera. Verifikasi perangkat Android masih menunggu uji di HP.
+
 ## Playtest Web · 23 Desember 2026
 
 [Hasil dan matriks 94 gambar](PLAYTEST-WEB-2026-12-23.md) dari
@@ -7,8 +15,8 @@
 pada susunan awal dan setelah pintasan berubah. Pertahankan input dan
 HUD. Sepuluh suite terkait lulus dengan 361 pemeriksaan. Barter dua
 arah, lapar 100, makan dari tas dan dari lumbung teruji. Krisis stok
-desa tidak terlihat. **Blocker visual terbuka** di alun-alun Desa B.
-[Kamera terlalu dekat](PLAYTEST-WEB-2026-12-23.md#blocker-visual-terbuka)
+desa tidak terlihat. Pada build awal di alun-alun Desa B,
+[kamera terlalu dekat](PLAYTEST-WEB-2026-12-23.md#blocker-visual-terbuka)
 sampai karakter bergerak. Lihat gambar 83–86 untuk reproduksi.
 
 ## Audit 21 Desember 2026
