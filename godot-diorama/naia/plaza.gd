@@ -38,11 +38,24 @@ func run() -> void:
 		player.set_face_identity(4)
 		Factory.animate_walk(player._parts,0.0,0.0)
 		player._parts.root.rotation.y = YAW - 0.233
+		if args.has("match"):
+			# The main game's carved head is much wider than the portrait.
+			# Normalize portrait size and eye line without changing the camera.
+			player._parts.root.scale=Vector3.ONE*.275
+			player._parts.root.position.y=1.465-1.46*.275
+			player._parts.eyes.scale.y=1.
+			player._parts.head.position.y=1.5
+			player._parts.head.rotation.x=0.
+			player._parts.body.rotation.x=0.
 		Factory.update_skin(player._parts)
 	else:
 		player.hide()
-		var actor = load("res://naia/portrait.tscn").instantiate()
+		var path_avatar := "res://naia/avatar.tscn" if args.has("creator") else "res://naia/portrait.tscn"
+		var actor = load(path_avatar).instantiate()
 		game.add_child(actor)
+		if args.has("creator"):
+			actor.running=false
+			actor.animate(0)
 		actor.scale = Vector3.ONE * 1.12
 		actor.position = origin + Vector3.UP * (1.465 - 1.56 * 1.12)
 		actor.rotation.y = YAW - 0.233
@@ -53,6 +66,8 @@ func run() -> void:
 	for i in 6:
 		await RenderingServer.frame_post_draw
 	var path := args[0].path_join("plaza-old.png" if legacy else "plaza.png")
+	if args.has("creator"):
+		path=args[0].path_join("plaza-new.png")
 	var err := root.get_texture().get_image().save_png(path)
 	print(path, " ", cam.global_position, " ", error_string(err))
 	await preload("res://tests/ui_tools.gd").release_scene(game)

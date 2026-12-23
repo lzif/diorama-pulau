@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode ambient_light_disabled, cull_disabled;
 
 uniform int region;
+instance uniform float surprise : instance_index(3) = 0.;
 instance uniform float blink : instance_index(0) = 0.0;
 #include "res://naia/sway.gdshaderinc"
 instance uniform float gaze : instance_index(2) = 0.;
@@ -66,7 +67,10 @@ void fragment() {
 		float sign_x = local.x < 0.0 ? -1.0 : 1.0;
 		float u = clamp((x * sign_x * .111 + .37 - .143) / .509,0.,1.);
 		float closed = (-.058 + .107*u - .055*pow(max(0.,sin(PI*u)),.76))/.118;
-		col = iris(vec2(x-gaze,mix(1.-UV.y,closed,blink)));
+		col = iris(vec2(x-gaze,mix((1.-UV.y)*(1.+.41*surprise),closed,blink)));
+	} else if (region == 8 && surprise>.5) {
+		float tongue = 1.-smoothstep(.31,.39,length(vec2(.32*UV.x,UV.y-1.074)));
+		col = mix(col,vec3(.54,.102,.119),tongue);
 	} else if (region == 5 || region == 6 || region == 7) {
 		if (region == 7) {
 			float v = 1. - UV.y - abs(sin(UV.x*2.*PI))*.124;
@@ -91,7 +95,7 @@ void fragment() {
 		float side = smoothstep(.10,.187,across);
 		col *= mix(tint,tint*vec3(.925,.82,.775),side*.62);
 		col = mix(col,lowlight.rgb,.33*(1.-smoothstep(.1,.37,d)));
-		col = mix(col,vec3(1.),.52*gleam*smoothstep(.2,.54,d));
+		col = mix(col,vec3(1.),(.17+.35*dye.g)*gleam*smoothstep(.2,.54,d));
 		col = mix(col,vec3(.298,.114,.086),.72*smoothstep(.884,.973,1.-abs(dot(n,VIEW))));
 	}
 	// Illustrated fill keeps the iris readable under a directional shadow.

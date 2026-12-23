@@ -125,7 +125,7 @@ class Part:
                 x, z, y = point.co
                 lip = bell((10 * y - 14.97) / 0.103) * bell((x / 0.027) ** 6) * max(0, min(1, -z * 30))
                 point.co.z -= 0.0052 * (x / 0.023) ** 2 * lip
-        targets(obj, cheek)
+        targets(obj, cheek, getattr(self, "lips", {}))
         obj.modifiers.new("Skin", "ARMATURE").object = rig
         obj.parent = rig
 
@@ -237,7 +237,7 @@ def skull(u, v, jaw=0):
     # Preserve the attachment area of the separate lip and smile surfaces.
     side = min(1.0, max(0.0, (abs(x) - 0.26) / 0.21))
     jaw_weight = side * side * (3 - 2 * side) * bell((y + 0.76) / 0.242)
-    return (x * (1 + jaw * 0.135 * jaw_weight), y, z)
+    return (x * (1 + jaw * 0.108 * jaw_weight), y, z)
 
 
 face = Part("Face", "JawWidth")
@@ -356,7 +356,12 @@ for s in (-1, 1):
         return x, y, cheek(x, y) + (0.008 if layer == 2 else 0.003) + 0.008 * bell((x - 0.10 * s) / 0.07)
 
     for layer, mat in enumerate([material_upper, material_lower, ink]):
+        if not hasattr(detail, "lips"):
+            detail.lips = {}
+        start = len(detail.points)
         detail.grid(mat, 32, 8, lambda u, v: mouth(u, v, layer), flip=(s < 0) != (layer == 1))
+        for i in range(start, len(detail.points)):
+            detail.lips[i] = (layer, ((i - start) // 33) / 8)
     stroke(detail, petal, s, [(0, -0.735, 0.009), (0.068, -0.729, 0.011), (0.113, -0.712, 0)], 0.005)
 stroke(detail, glint, 1, [(-0.054, -0.695, 0), (-0.006, -0.696, 0.009), (0.045, -0.691, 0)], 0.006)
 stroke(detail, ink, -1, [(0.498, -0.215, 0), (0.51, -0.215, 0.024), (0.522, -0.215, 0)])
@@ -386,6 +391,8 @@ loft(
         (-0.84, 0.341, 0.368, 0.004, 0),
         (-0.52, 0.398, 0.378, 0.012, 0),
     ],
+    32,
+    12,
 )
 body.finish()
 
@@ -474,10 +481,10 @@ def cloth_depth(x, y):
             return z + rz * sqrt(max(0, 1 - (x / rx) ** 2)) + panel(x, y)
 
 
-shirt.grid(white, 144, 128, garment)
+shirt.grid(white, 88, 74, garment)
 
 
-def piping(path, mat, width=0.009, offset=0.012):
+def piping(path, mat, width=0.009, offset=0.018):
     def seam(u, v):
         x, y = curve(path, u)
         x += (v - 0.5) * width
@@ -493,7 +500,7 @@ def button(x, y, r, z):
             a = 2 * pi * u
             return cx + size * v * sin(a), y + size * v * cos(a), cz + depth * (1 - v**5)
 
-        shirt.grid(mat, 16, 4, point)
+        shirt.grid(mat, 12, 3, point)
 
     disc(x, z, thread, r, 0.016)
     disc(x, z + 0.012, pearl, r * 0.81, 0.018)
@@ -664,7 +671,10 @@ def lock(s, rows, mat=ivory, twist=0, thickness=0.43, n=16, steps=6):
         p = Vector((x, y, z)) + max(0.001, width) * (sin(angle) * side + thickness * cos(angle) * outer)
         return s * p.x, p.y, p.z
 
-    hair.grid(mat, min(n, 12), (len(rows) - 1) * min(steps, 4), sweep, flip=s < 0)
+    fine = hair in (fringe, sweep_bangs)
+    radial = min(n, 10 if fine else (6 if n <= 8 else 8))
+    spans = (len(rows) - 1) * min(steps, 4 if fine else (2 if n <= 8 else 3))
+    hair.grid(mat, radial, spans, sweep, flip=s < 0)
 
 
 # Scalp under the part and the long mantle behind the shoulders.

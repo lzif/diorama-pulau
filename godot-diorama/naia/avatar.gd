@@ -9,28 +9,60 @@ var leg_delta: float
 var torso_delta: float
 var elapsed := 0.0
 var running := true
+var pose := "Idle"
+var expression := "Auto"
+var targets := {}
+var parts := {}
+var outline_passes := {}
+var detail_near := true
 
 
 func _ready() -> void:
 	super()
 	motion.stop()
+	for part in rig.get_children():
+		if not part is MeshInstance3D:
+			continue
+		parts[part.name]=part
+		# Godot chooses imported index LODs by projected size. Protect facial landmarks.
+		part.lod_bias=2.0 if part.name in [&"Face",&"Eyes",&"Features"] else .69
+		for i in part.get_blend_shape_count():
+			var key := String(part.mesh.get_blend_shape_name(i))
+			if MORPHS.has(key):
+				targets.get_or_add(MORPHS[key],[]).append([part,i])
+		for i in part.mesh.get_surface_count():
+			var mat: Material=part.get_active_material(i)
+			if mat.next_pass and part.name!=&"Face":
+				outline_passes[mat]=mat.next_pass
 	apply_design({})
 
 
+func set_closeup(active: bool) -> void:
+	if detail_near==active:
+		return
+	detail_near=active
+	for mat in outline_passes:
+		mat.next_pass=outline_passes[mat] if active else null
+
+
 func apply_design(input: Dictionary) -> void:
+	var previous := data
 	data = Design.clean(input)
-	for part in rig.get_children():
-		if part is MeshInstance3D:
-			for i in part.get_blend_shape_count():
-				var key := String(part.mesh.get_blend_shape_name(i))
-				if MORPHS.has(key):
-					part.set_blend_shape_value(i,data[MORPHS[key]])
+	var palette_changed := previous.is_empty()
+	for id in data:
+		if data[id]==previous.get(id):
+			continue
+		if id in Design.CHOICES or id in Design.COLORS:
+			palette_changed=true
+		for binding in targets.get(id,[]):
+			binding[0].set_blend_shape_value(binding[1],data[id])
 	for id in Design.CHOICES:
 		for name_id in Design.CHOICES[id]:
 			rig.get_node(name_id).visible = name_id == data[id]
 	rig.get_node("Bob").visible = data.back in ["Bob","Knot"]
 	rig.get_node("Ribbon").visible = data.top == "Blouse"
-	dye_clothes()
+	if palette_changed:
+		dye_clothes()
 	var tint := Color(data.iris)
 	for i in eyes.mesh.get_surface_count():
 		eyes.get_active_material(i).set_shader_parameter("iris_color",Vector3(tint.r*.79,tint.g*.974,tint.b))
@@ -75,17 +107,35 @@ func eye_height() -> float:
 
 
 func shape(part: String, key: String, value: float) -> void:
-	var mesh: MeshInstance3D = rig.get_node(part)
+	var mesh: MeshInstance3D = parts[part]
 	mesh.set_blend_shape_value(mesh.find_blend_shape_by_name(key), value)
 
 
 func animate(t: float) -> void:
 	var breath := sin(t * 1.72)
-	var shift := .023+.005*sin(.91*t)
-	rig.set_bone_pose_position(rig.find_bone("Hips"),Vector3(shift,.88+leg_delta,0))
+	var walking := pose=="Jalan"
+	var phase := t*5.7
+	var step := sin(phase) if walking else 0.
+	var shift := .016*cos(phase) if walking else .023+.005*sin(.91*t)
+	var bounce := -.025*step*step
+	rig.set_bone_pose_position(rig.find_bone("Hips"),Vector3(shift,.88+leg_delta+bounce,0))
 	rig.set_bone_pose_rotation(rig.find_bone("Spine"),Quaternion(Vector3.BACK,shift*1.26))
 	var turn := sin(t * 1.21) * 0.094 + sin(t * 2.31) * 0.025
 	var blink := 1.0 - smoothstep(.012, .105, abs(fposmod(t, 4.15) - 1.85))
+	if expression!="Auto":
+		blink=1.0 if expression=="Kedip" else 0.
+	var surprise := 1.0 if expression=="Kaget" else 0.0
+	var relax := .43+.4*sin(t*1.44)
+	if expression!="Auto":
+		relax=0. if expression=="Senyum" else 1.
+	shape(data.bottom,"Stride",absf(step))
+	eyes.set_instance_shader_parameter("surprise",surprise)
+	parts.Features.set_instance_shader_parameter("surprise",surprise)
+	shape("Eyes","Surprise",surprise)
+	shape("Features","Surprise",surprise)
+	# Counter the open-eye size delta as the two lid margins converge.
+	shape("Eyes","EyeSize",data.eyes*(1.-blink))
+	shape("Features","EyeSize",data.eyes*(1.-blink))
 	rig.set_bone_pose_position(rig.find_bone("Chest"), Vector3(0, .18 + torso_delta + .004*breath, 0))
 	rig.set_bone_pose_rotation(rig.find_bone("Chest"), Quaternion(Vector3.FORWARD, .018*sin(t*1.2)))
 	rig.set_bone_pose_rotation(rig.find_bone("Head"), Quaternion.from_euler(Vector3(.024*breath,turn,-.036+.03*sin(t*1.4))))
@@ -96,29 +146,45 @@ func animate(t: float) -> void:
 		var clearance := .034 + maxf(0,data.hips*.023-data.shoulders*.022)
 		if data.bottom == "Flare":
 			clearance += .054
-		var rotation := Basis.from_euler(Vector3(sway,0,clearance*sign_x-.008))
+		var raised: bool = pose=="Angkat" and side=="Left"
+		sway+=step*.21*sign_x
+		var lift := .91+.042*breath if raised else clearance*sign_x-.008
+		var rotation := Basis.from_euler(Vector3(sway,-.36 if raised else 0.,lift))
 		rig.set_bone_pose_rotation(arm,(rotation*rig.get_bone_rest(arm).basis).get_rotation_quaternion())
 		var leg := rig.find_bone(side+"UpperLeg")
 		var elbow := rig.find_bone(side+"LowerArm")
 		var bend := -.19 if side == "Right" else -.042
-		var flex := Basis(Vector3.RIGHT,bend+.023*breath)
+		var flex := Basis.from_euler(Vector3(bend+.023*breath,0,1.57+.15*sin(t*2.3) if raised else 0.))
 		var basis := rig.get_bone_global_rest(arm).basis
 		rig.set_bone_pose_rotation(elbow,(basis.inverse()*flex*basis*rig.get_bone_rest(elbow).basis).get_rotation_quaternion())
+		var wrist := rig.find_bone(side+"Hand")
+		var wrist_axis := rig.get_bone_global_rest(elbow).basis
+		var wave := Basis.from_euler(Vector3(.08,-.56,-.31+.17*sin(t*4.6))) if raised else Basis.IDENTITY
+		rig.set_bone_pose_rotation(wrist,(wrist_axis.inverse()*wave*wrist_axis*rig.get_bone_rest(wrist).basis).get_rotation_quaternion())
 		var stance := -.073 if side == "Left" else -.018
+		var knee := rig.find_bone(side+"LowerLeg")
+		var flexion := 0.
+		if walking:
+			var swing := maxf(0.,sign_x*cos(phase))
+			flexion=.41*swing*swing
+			stance= -sign_x*step*.237-flexion*.44
+		var thigh := rig.get_bone_global_rest(leg).basis
+		var bend_knee := Basis(Vector3.RIGHT,flexion)
+		rig.set_bone_pose_rotation(knee,(thigh.inverse()*bend_knee*thigh*rig.get_bone_rest(knee).basis).get_rotation_quaternion())
 		var toe := Basis.from_euler(Vector3(stance, .16*sign_x, -shift/.83))
 		rig.set_bone_pose_rotation(leg,(toe*rig.get_bone_rest(leg).basis).get_rotation_quaternion())
 		var ankle := rig.find_bone(side+"Foot")
 		var shin := rig.get_bone_global_rest(rig.find_bone(side+"LowerLeg")).basis
-		var flat := toe.inverse()*Basis(Vector3.UP,.16*sign_x)
+		var flat := (toe*bend_knee).inverse()*Basis(Vector3.UP,.16*sign_x)
 		rig.set_bone_pose_rotation(ankle,(shin.inverse()*flat*shin*rig.get_bone_rest(ankle).basis).get_rotation_quaternion())
 	shape("Eyes", "Blink", blink)
 	eyes.set_instance_shader_parameter("blink", blink)
 	eyes.set_instance_shader_parameter("gaze", .155*sin(1.21*t+.41))
 	for part in ["Face","Features"]:
-		shape(part,"Relax",.43+.4*sin(t*1.44))
-	for hair in [data.back,data.bangs]:
-		rig.get_node(hair).set_instance_shader_parameter("drift",sin(t*1.21-.82))
-	rig.get_node("Ribbon").set_instance_shader_parameter("drift",sin(t*1.72-.58))
+		shape(part,"Relax",relax)
+	for hair in [("Bob" if data.back=="Knot" else data.back),data.bangs]:
+		parts[hair].set_instance_shader_parameter("drift",sin(t*1.21-.82))
+	parts.Ribbon.set_instance_shader_parameter("drift",sin(t*1.72-.58))
 
 
 func _process(delta: float) -> void:

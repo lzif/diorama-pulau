@@ -1,13 +1,13 @@
 """Bind the same displacement fields to adjacent parts, in drafting space."""
 
-from math import exp
+from math import exp, sqrt
 
 
 def g(x):
     return exp(-x * x)
 
 
-def targets(obj, cheek):
+def targets(obj, cheek, lips):
     part = obj.name
     if part in ("Face", "Eyes", "Features"):
         names = {
@@ -23,6 +23,10 @@ def targets(obj, cheek):
             names.append("HipWidth")
     else:
         return
+    if part in ("Features", "Eyes"):
+        names.append("Surprise")
+    if part in ("Wrap", "Flare"):
+        names.append("Stride")
     if not obj.data.shape_keys:
         obj.shape_key_add(name="Basis")
     keys = {n: obj.shape_key_add(name=n) for n in names}
@@ -37,6 +41,8 @@ def targets(obj, cheek):
                 keys[name].data[i].co += Vector((0.1 * dx, -0.1 * dz, 0.1 * dy))
 
         if "Waist" in keys or "ShoulderWidth" in keys:
+            # Leave the belt fixed, flare the hem to clear the swinging knees.
+            move("Stride", 0, 0, z * 0.42 * min(1, max(0, (-y - 6.77) / 2.63)))
             waist = g((y + 5.36) / 1.17)
             move("Waist", 0.095 * x * waist, 0, 0.065 * z * waist)
             move(
@@ -49,6 +55,7 @@ def targets(obj, cheek):
             continue
 
         if part == "Eyes" or (part == "Features" and -0.16 < y < 0.203):
+            move("Surprise", 0, y * 0.41, cheek(a, y * 1.41) - cheek(a, y) + 0.007)
             # Project each endpoint onto the curved socket.
             for name, dx, dy in [
                 ("EyeSize", side * (a - 0.385) * 0.094, y * 0.19),
@@ -56,13 +63,22 @@ def targets(obj, cheek):
                 ("EyeTilt", 0, (a - 0.37) * 0.154),
             ]:
                 dz = cheek(abs(x + dx), y + dy) - cheek(a, y)
-                move(name, dx, dy, dz + 0.004)
+                move(name, dx, dy, dz)
         elif part == "Features" and y >= 0.203:
+            move("Surprise", 0, 0.071, cheek(a, y + 0.071) - cheek(a, y))
             dy = 0.064 + 0.092 * (0.39 - a)
             move("Brow", 0, dy, cheek(a, y + dy) - cheek(a, y))
         else:
-            move("Chin", x * 0.136 * g((y + 1.02) / 0.153), -0.084 * g((y + 1.068) / 0.198))
-            move("Cheeks", x * 0.089 * g((y + 0.404) / 0.209) * min(1, max(0, (a - 0.26) / 0.25)))
+            if i in lips:
+                layer, v = lips[i]
+                # Stretch the ink strip between the upper and lower lip.
+                k = 1 if layer == 0 else (-1 if layer == 1 else 2 * v - 1)
+                taper = sqrt(max(0, 1 - (a / 0.233) ** 2))
+                move("Surprise", -0.313 * x, k * 0.063 * taper, 0.019 + 0.025 * (a / 0.233) ** 2)
+            elif part == "Features" and y < -0.68:
+                move("Surprise", -0.2 * x, -0.061, 0.012)
+            move("Chin", x * 0.108 * g((y + 1.02) / 0.153), -0.084 * g((y + 1.068) / 0.198))
+            move("Cheeks", x * 0.067 * g((y + 0.404) / 0.254) * min(1, max(0, (a - 0.26) / 0.25)))
             nose = g(x / 0.16) * g((y + 0.322) / 0.148) * min(1, max(0, z * 2))
             move("Nose", x * 0.22 * nose, -0.034 * nose, 0.068 * nose)
             lip = g((y + 0.64) / 0.141) * g((x / 0.292) ** 6) * min(1, max(0, z * 2))

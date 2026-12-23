@@ -43,6 +43,10 @@ func run() -> void:
 		ui.load_design()
 		check(book.slot==1 and ui.actor.data==expected,"restore")
 		await capture("saved")
+		for id in Design.PRESETS:
+			ui.actor.apply_design(Design.PRESETS[id])
+			check(book.save(ui.actor.data,true)==OK,"save "+id)
+			print("Wrote ",id," slot ",book.slot)
 	else:
 		check(ui.actor.data==expected,"restart")
 		ui.actor.running=false
@@ -73,6 +77,16 @@ func run() -> void:
 			for i in am.mesh.get_surface_count():
 				check(am.get_active_material(i)!=bm.get_active_material(i),"material "+part)
 		await capture("pair")
+		b.hide()
+		a.position.x=0
+		ui.set_view(0)
+		for i in Design.PRESETS.size():
+			var id: String=Design.PRESETS.keys()[i]
+			book.slot=3+i
+			ui.load_design()
+			check(a.data==Design.clean(Design.PRESETS[id]),"load "+id)
+			print("Restored ",id," slot ",book.slot)
+			await capture("restored-"+id)
 	var invalid:=Design.clean({"jaw":42,"legs":-80,"iris":"no","top":"bad","gap":INF})
 	check(invalid.jaw==1 and invalid.legs==-1 and invalid.gap==0 and invalid.top=="Blouse" and invalid.iris==Design.COLORS.iris,"sanitize")
 	print("ALBUM restart=",restart," failures=",failures)

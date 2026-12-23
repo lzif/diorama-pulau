@@ -285,8 +285,8 @@ def dress(Part, curve, loft, between, material, skin, gold, jewel, garment, tors
         (-7.48, 1.69, 1.11, -0.02),
         (-6.84, 1.565, 0.969, -0.038),
         (-6.22, 1.296, 0.844, -0.015),
-        (-5.73, 1.156, 0.764, 0),
-        (-5.41, 1.106, 0.747, 0),
+        (-5.73, 1.182, 0.782, 0),
+        (-5.41, 1.127, 0.758, 0),
     ]
 
     def cloth(u, v, offset=0):
@@ -328,7 +328,7 @@ def dress(Part, curve, loft, between, material, skin, gold, jewel, garment, tors
     skirt2.grid(linen, 108, 22, pleats)
     for start, end, mat in [(0, 0.034, trim), (0.054, 0.063, gold), (0.837, 1, trim), (0.941, 0.951, gold)]:
         skirt2.grid(
-            mat, 108, 3, lambda u, v: pleats(u, start + v * (end - start), 0.024 if mat == gold else 0.012)
+            mat, 108, 3, lambda u, v: pleats(u, start + v * (end - start), 0.039 if mat == gold else 0.014)
         )
     for part in (arms, calf, cuff, shoes, skirt, top, skirt2, boots, watch):
         part.finish()

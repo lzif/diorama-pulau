@@ -1,7 +1,7 @@
 extends Control
 
 const Design = preload("res://naia/design.gd")
-const TABS := {"preset":"Gaya","face":"Wajah","body":"Tubuh","hair":"Rambut","outfit":"Busana"}
+const TABS := {"preset":"Gaya","face":"Wajah","body":"Tubuh","hair":"Rambut","outfit":"Busana","pose":"Pose"}
 const NAMES := {"Fringe":"Tirai","Sweep":"Samping","Waves":"Ikal","Bob":"Bob","Knot":"Cepol",
 	"Blouse":"Kemeja","Knit":"Rajut","Wrap":"Lilit","Flare":"Lipit","Loafers":"Loafer",
 	"Boots":"Bot","Cuff":"Gelang","Watch":"Jam"}
@@ -176,7 +176,9 @@ func rebuild(keep_scroll := false) -> void:
 	button(history,"Studio" if plaza else "Plaza",world_toggle)
 	var tabs := row(column)
 	for id in TABS:
-		button(tabs,TABS[id],open_page.bind(id),page==id)
+		var tab := button(tabs,TABS[id],open_page.bind(id),page==id)
+		tab.custom_minimum_size.x=58
+		tab.add_theme_font_size_override("font_size",18)
 	scroll=ScrollContainer.new()
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
@@ -184,7 +186,16 @@ func rebuild(keep_scroll := false) -> void:
 	items=VBoxContainer.new()
 	items.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	scroll.add_child(items)
-	if page=="preset":
+	if page=="pose":
+		label(items,"Ekspresi")
+		var face := row(items)
+		for option in ["Auto","Netral","Senyum","Kaget","Kedip"]:
+			button(face,option,act.bind(option,true),actor.expression==option)
+		label(items,"Gerak")
+		var motion := row(items)
+		for option in ["Idle","Jalan","Angkat"]:
+			button(motion,"Angkat lengan" if option=="Angkat" else option,act.bind(option,false),actor.pose==option)
+	elif page=="preset":
 		var files := row(items)
 		button(files,"Simpan",save_design.bind(false))
 		button(files,"Duplikat",save_design.bind(true))
@@ -318,6 +329,19 @@ func change(next: Dictionary, refresh := true) -> void:
 		rebuild(true)
 
 
+func act(option: String, facial: bool) -> void:
+	for model in [actor,plaza.actor if plaza else null]:
+		if not model:
+			continue
+		if facial:
+			model.expression=option
+		else:
+			model.pose=option
+		model.animate(model.elapsed)
+	set_view(0 if facial else 2)
+	rebuild(true)
+
+
 func begin_drag() -> void:
 	book.begin(actor.data)
 
@@ -401,11 +425,15 @@ func world_toggle() -> void:
 		plaza=preload("res://naia/plaza_view.tscn").instantiate()
 		$Preview/View.add_child(plaza)
 		plaza.actor.apply_design(actor.data)
+		plaza.actor.pose=actor.pose
+		plaza.actor.expression=actor.expression
+		actor.running=false
 		camera=plaza.get_node("Camera")
 	else:
 		$Preview/View.remove_child(plaza)
 		plaza.queue_free()
 		plaza=null
+		actor.running=true
 		stage.get_node("WorldEnvironment").environment=studio_env
 		stage.show()
 		$Preview/View/Backdrop.show()
@@ -447,6 +475,8 @@ func set_view(index: int) -> void:
 
 
 func frame() -> void:
+	var model = plaza.actor if plaza else actor
+	model.set_closeup(focus!=2 or zoom>1.3)
 	var eye: float = actor.eye_height()
 	var height: float = [.62,1.10,eye*(1.342 if hidden_ui else 1.402)][focus]/zoom
 	var target: float = [eye-.075,eye-.286,eye*(.555 if hidden_ui else .505)][focus]
