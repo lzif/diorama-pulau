@@ -38,6 +38,15 @@ func run() -> void:
 					await capture(prefix+"chest")
 					frame(320.,138.)
 					await capture(prefix+"pelvis")
+					if state=="bare":
+						frame(178.,116.,-65)
+						camera.position.x=-UNIT*29.
+						await capture(prefix+"chest-profile")
+						frame(337.,81.,28)
+						var focus := Vector3(12,395,20)*UNIT
+						camera.position=focus+Vector3(0,-.63,1.9)
+						camera.look_at(focus)
+						await capture(prefix+"pelvis-angle")
 					frame(370. if actor.using_kirana else 414.,108.,-72)
 					camera.position.x=UNIT*(36. if actor.using_kirana else 17.)
 					await capture(prefix+"hand")

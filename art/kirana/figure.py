@@ -15,7 +15,10 @@ def fit(p):
     # waist seam lower. Taper the fitting out before the leg openings.
     neck = smooth(149, 114, y)
     width = (.20*bell((y-143)/34) + .11*bell((y-241)/51))*smooth(350,310,y)
-    return {"NaiaFit": vec(x*width, 5*neck, 12*neck+6*bell((y-146)/22)-6*bell((y-231)/45)*smooth(350,310,y))}
+    # Give the VRM's long front strands clearance over the upper cup.
+    depth = 12*neck+6*bell((y-146)/22)-6*bell((y-231)/45)*smooth(350,310,y)
+    depth -= 9.3*smooth(0,29,z)*bell((y-162)/23)
+    return {"NaiaFit": vec(x*width,5*neck,depth)}
 
 
 def tucked(p):
@@ -166,13 +169,13 @@ def lower(t, y, cloth=False):
     else:
         # Mons, bilateral labia majora, inner folds and clitoral hood.
         a = abs(x)
-        l = smooth(326,337,y)*smooth(355,350,y)*front
+        lips = smooth(326,337,y)*smooth(355,350,y)*front
         width = .77+1.69*bell((y-342)/6)
         fold = 2.85*bell((a-width-1.7)/2.95) + 1.43*bell((a-width)/.85)
         fold -= 1.68*bell(a/1.26)
         fold += 2.1*bell(a/1.38)*bell((y-337)/2.3)
-        z += front*1.8*bell(x/10)*bell((y-326)/12)+l*fold
-        y = y+l*.62*fold*smooth(337,350,y)
+        z += front*1.8*bell(x/10)*bell((y-326)/12)+lips*fold
+        y = y+lips*.62*fold*smooth(337,350,y)
     return vec(x,y,z)
 
 
@@ -208,7 +211,7 @@ def underwear():
     for s in (-1,1):
         u,v = grid(5,45)
         # Strap follows the shoulder from front cup to rear band.
-        t,y = curve([(.74,149),(.64,144),(.63,137),(.92,128),(1.58,124),
+        t,y = curve([(.74,148),(.67,144),(.61,137),(.86,128),(1.58,124),
                      (2.20,128),(2.54,139),(2.58,161),(2.59,180)],v)
         t += (u-.5)*(.129+.31*bell((v-.5)/.14))
         p = chest(t*s,y,True)
@@ -297,7 +300,7 @@ def legs(side,s):
             # when the legs swing in opposite directions.
             w = smooth(355,385,y)
             weights["Hips"] = 1-w
-            weights[side+"UpperLeg"] = w-smooth(451,524,y)
+            weights[side+"UpperLeg"] = w-weights[side+"LowerLeg"]-weights[side+"Foot"]
             return weights
         surface(name,mat,p,bind,shapes,uv=p[...,:2],flip=s<0,ring=True)
 
@@ -321,8 +324,8 @@ def legs(side,s):
         if name=="Feet":
             z = p[...,2].copy()
             p[...,0] += .064*(z+4)*smooth(704,715,y)
-            p[...,0] += .38*rx*np.sin(a)*bell((z-49)/16)
-            p[...,2] += 3*bell((z-55)/15)*np.sin(a)**2
+            p[...,0] += .38*rx*np.sin(a)*bell((z-49)/16)*smooth(704,715,y)
+            p[...,2] += 3*bell((z-55)/15)*np.sin(a)**2*smooth(704,715,y)
             p[...,1] -= 3.6*bell((z-12)/17)*smooth(722,732,y)*smooth(58,38,p[...,0])
         p[...,0] *= s
         patch(name,p)
