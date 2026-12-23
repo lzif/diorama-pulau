@@ -38,3 +38,16 @@ Parameter lewat `avatar.apply_design(Dictionary)` dan `design.gd`. Sembilan kont
 |Campur B|[Pinggang lebar](shots-naia-2/03/mix2.png)|[Bob](shots-naia-2/03/mix2-rear.png)|
 
 Gunakan argumen `clothes`. Dua poni independen, bagian belakang ikal atau bob dengan opsi tambahan cepol. Dasar dan highlight rambut dipadukan pada shader. Warna masing-masing slot mengubah panel utama, sementara aksen logam dan tepi tetap. Dua atasan menutup area tubuh yang sama. Masking permanen menghilangkan kulit torso bagian bawah, paha atas serta kaki dalam sepatu dari geometri. Garis rajut yang sempat putus sekarang mengikuti UV kain. Pengaruh lebar bahu, pinggang dan pinggul diterapkan ke potongan terkait. Sudut lengan menyesuaikan ruang tangan di samping rok. Ujung ikal luar masih berdekatan dengan bahu.
+
+## 04 · editor
+
+```sh
+godot --path godot-diorama --resolution 1280x720 res://naia/creator.tscn
+godot --path godot-diorama --resolution 720x1280 -s res://naia/ui_review.gd -- /tmp/naia-ui
+```
+
+[Lanskap](shots-naia-2/04/studio.png) · [Slider](shots-naia-2/04/face.png) · [Swatch](shots-naia-2/04/hair.png) · [Busana](shots-naia-2/04/look.png) · [Tanpa UI](shots-naia-2/04/hidden.png) · [Potret](shots-naia-2/04/phone.png) · [Wajah](shots-naia-2/04/mobile-face.png) · [Panel bawah](shots-naia-2/04/mobile-look.png) · [Dilipat](shots-naia-2/04/fold.png)
+
+Tarik di ruang model untuk mengorbit, cubit atau gunakan roda mouse untuk zoom. Sesudah menyembunyikan UI, ketuk preview untuk kembali. Gambar kecil dihasilkan dari avatar oleh `thumbnails.gd` pada 512 × 512 sebelum impor. Angka slider −100 hingga 100 mewakili persen dari batas parameter.
+
+Uji event ScreenTouch dan ScreenDrag buatan pada dua resolusi semula gagal menggeser slider. Setelah penanganan sentuhan langsung, tab, slider, scroll, orbit, pinch, reset kamera dan pemulihan UI lulus. Framing penuh disesuaikan agar tombol kamera tidak menutupi sepatu.
