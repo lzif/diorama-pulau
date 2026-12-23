@@ -6,6 +6,7 @@ instance uniform float blink : instance_index(0) = 0.0;
 #include "res://naia/sway.gdshaderinc"
 instance uniform float gaze : instance_index(2) = 0.;
 uniform vec3 dye;
+uniform vec3 iris_color = vec3(.39,.81,1.);
 varying vec3 local;
 
 void vertex() {
@@ -26,7 +27,7 @@ float spot(vec2 p, float r) {
 vec3 iris(vec2 p) {
 	float r = length(p);
 	vec3 base = mix(vec3(.93,.89,.95),vec3(.55,.42,.55),smoothstep(.2,.85,p.y));
-	vec3 sea = mix(vec3(.028,.048,.133), vec3(.39,.81,1.0), smoothstep(-.36,.68,-p.y));
+	vec3 sea = mix(vec3(.028,.048,.133), iris_color, smoothstep(-.36,.68,-p.y));
 	sea += .17 * smoothstep(.65,.88,-p.y);
 	sea = mix(sea, vec3(.062,.039,.096), smoothstep(.76,.97,r));
 	sea = mix(sea, vec3(.023,.013,.05), spot(p*vec2(1.28,1.),.445));

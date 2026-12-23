@@ -29,6 +29,15 @@ func run() -> void:
 	actor = stage.get_node("Naia")
 	actor.running = false
 	camera = stage.get_node("Camera")
+	if args.has("presets"):
+		for id in actor.Design.PRESETS:
+			actor.apply_design(actor.Design.PRESETS[id])
+			camera.position = Vector3(0,actor.eye_height()-.045,1.33)
+			await snap(id,0,0)
+			camera.position = Vector3(0,actor.eye_height()*.55,4.62)
+			await snap(id+"-body",27,.7)
+		quit()
+		return
 	if args.has("spin"):
 		for i in 96:
 			await snap("%03d"%i,360.0*i/96.0,i/16.0)

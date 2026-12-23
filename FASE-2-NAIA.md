@@ -15,3 +15,15 @@ godot --path godot-diorama --resolution 720x1200 -s res://naia/review.gd -- /tmp
 Tambahkan `spin` setelah direktori keluaran untuk 96 frame pada 16 fps. Video dirangkai dengan FFmpeg. Set pertama memadukan kemeja dan bros lama dengan rok lilit, loafer dan gelang. Jari dimodelkan terpisah, tetap mengikuti pergelangan. Gerak rambut dan dasi memakai simpangan vertex bertahap mengikuti fase gerak kepala dan napas. Belum ada simulasi benturan. Pada revisi awal paha muncul di belakang rok lalu di depan saat kaki maju. Bagian tertutup dipangkas dan volume rok ditambah. Pertemuan pangkal jari masih bersudut dan beberapa helai tipis berkedip saat diputar.
 
 Pengujian desktop llvmpipe. **performa Android belum terverifikasi**.
+
+## 02 · struktur wajah dan proporsi
+
+|Preset|Wajah|Siluet|
+|---|---|---|
+|Naia|[Depan](shots-naia-2/02/Naia.png)|[Ikal panjang](shots-naia-2/02/Naia-body.png)|
+|Laras|[Depan](shots-naia-2/02/Laras.png)|[Bob belah samping](shots-naia-2/02/Laras-body.png)|
+|Suri|[Depan](shots-naia-2/02/Suri.png)|[Cepol](shots-naia-2/02/Suri-body.png)|
+
+Argumen tambahan `presets` pada review.gd. Ketiganya memakai palet yang sama. Laras punya bidang rahang lebih lebar, dagu panjang dan mata sempit yang lebih naik. Suri punya dagu pendek, mata lebih bulat dan mulut lebih kecil. Versi awal dua bob terlalu dekat siluetnya, lalu Suri diberi cepol. Masih ada sudut keras dekat belahan Laras. Kamera mengikuti tinggi mata, sehingga beda tinggi kurang terlihat pada foto terpisah.
+
+Parameter lewat `avatar.apply_design(Dictionary)` dan `design.gd`. Sembilan kontrol struktur wajah, warna iris dan enam kontrol badan. Nilai numerik −1 hingga 1, netral 0. Tinggi global ±4,7%, tambahan torso ±2,5 cm dan tungkai ±3,6 cm sebelum skala. Rig memindahkan bahu, dada, panggul, lutut dan pergelangan. Bidang lokal di [sculpt.py](art/naia/sculpt.py) menggerakkan mesh bertetangga.

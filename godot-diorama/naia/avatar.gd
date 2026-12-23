@@ -1,5 +1,12 @@
 extends "res://naia/portrait.gd"
 
+const Design = preload("res://naia/design.gd")
+const MORPHS := {"JawWidth":"jaw","Chin":"chin","Cheeks":"cheek","EyeSize":"eyes",
+	"EyeGap":"gap","EyeTilt":"tilt","Brow":"brow","Nose":"nose","Mouth":"mouth",
+	"ShoulderWidth":"shoulders","Waist":"waist","HipWidth":"hips"}
+var data: Dictionary
+var leg_delta: float
+var torso_delta: float
 var elapsed := 0.0
 var running := true
 
@@ -7,7 +14,40 @@ var running := true
 func _ready() -> void:
 	super()
 	motion.stop()
-	animate(0.0)
+	apply_design({})
+
+
+func apply_design(input: Dictionary) -> void:
+	data = Design.clean(input)
+	for part in rig.get_children():
+		if part is MeshInstance3D:
+			for i in part.get_blend_shape_count():
+				var key := String(part.mesh.get_blend_shape_name(i))
+				if MORPHS.has(key):
+					part.set_blend_shape_value(i,data[MORPHS[key]])
+	for id in ["bangs","back"]:
+		for name_id in Design.CHOICES[id]:
+			rig.get_node(name_id).visible = name_id == data[id]
+	rig.get_node("Bob").visible = data.back in ["Bob","Knot"]
+	var tint := Color(data.iris)
+	for i in eyes.mesh.get_surface_count():
+		eyes.get_active_material(i).set_shader_parameter("iris_color",Vector3(tint.r*.79,tint.g*.974,tint.b))
+	leg_delta = data.legs*.036
+	torso_delta = data.torso*.025
+	$Avatar.scale = Vector3.ONE * (1.0+.047*data.height)
+	for side in ["Left","Right"]:
+		var shoulder := rig.find_bone(side+"UpperArm")
+		var offset := rig.get_bone_rest(shoulder).origin
+		offset.x *= 1.0+.078*data.shoulders
+		rig.set_bone_pose_position(shoulder,offset)
+		for bone in ["LowerLeg","Foot"]:
+			var index := rig.find_bone(side+bone)
+			rig.set_bone_pose_position(index,rig.get_bone_rest(index).origin*(1.0+leg_delta/.82))
+	animate(elapsed)
+
+
+func eye_height() -> float:
+	return (1.56+leg_delta+torso_delta)*$Avatar.scale.y
 
 
 func shape(part: String, key: String, value: float) -> void:
@@ -18,11 +58,11 @@ func shape(part: String, key: String, value: float) -> void:
 func animate(t: float) -> void:
 	var breath := sin(t * 1.72)
 	var shift := .023+.005*sin(.91*t)
-	rig.set_bone_pose_position(rig.find_bone("Hips"),Vector3(shift,.88,0))
+	rig.set_bone_pose_position(rig.find_bone("Hips"),Vector3(shift,.88+leg_delta,0))
 	rig.set_bone_pose_rotation(rig.find_bone("Spine"),Quaternion(Vector3.BACK,shift*1.26))
 	var turn := sin(t * 1.21) * 0.094 + sin(t * 2.31) * 0.025
 	var blink := 1.0 - smoothstep(.012, .105, abs(fposmod(t, 4.15) - 1.85))
-	rig.set_bone_pose_position(rig.find_bone("Chest"), Vector3(0, .18 + .004*breath, 0))
+	rig.set_bone_pose_position(rig.find_bone("Chest"), Vector3(0, .18 + torso_delta + .004*breath, 0))
 	rig.set_bone_pose_rotation(rig.find_bone("Chest"), Quaternion(Vector3.FORWARD, .018*sin(t*1.2)))
 	rig.set_bone_pose_rotation(rig.find_bone("Head"), Quaternion.from_euler(Vector3(.024*breath,turn,-.036+.03*sin(t*1.4))))
 	for side in ["Left", "Right"]:
@@ -49,7 +89,8 @@ func animate(t: float) -> void:
 	eyes.set_instance_shader_parameter("gaze", .155*sin(1.21*t+.41))
 	for part in ["Face","Features"]:
 		shape(part,"Relax",.43+.4*sin(t*1.44))
-	rig.get_node("Waves").set_instance_shader_parameter("drift",sin(t*1.21-.82))
+	for hair in [data.back,data.bangs]:
+		rig.get_node(hair).set_instance_shader_parameter("drift",sin(t*1.21-.82))
 	rig.get_node("Ribbon").set_instance_shader_parameter("drift",sin(t*1.72-.58))
 
 

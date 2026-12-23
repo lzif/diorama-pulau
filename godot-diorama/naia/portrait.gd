@@ -11,6 +11,9 @@ func set_blouse(enabled: bool) -> void:
 
 
 func _ready() -> void:
+	rig.get_node("Knot").hide()
+	rig.get_node("Bob").hide()
+	rig.get_node("Sweep").hide()
 	var palette := {}
 	var shirt: MeshInstance3D = rig.get_node("Blouse")
 	for i in shirt.mesh.get_surface_count():
@@ -45,7 +48,7 @@ func _ready() -> void:
 					&"Shoulders", &"Arms", &"Legs": region = 2
 					&"Wrap", &"Loafers", &"Cuff": region = 5
 					&"Ribbon": region = 6
-					&"Waves": region = 4
+					&"Waves", &"Bob", &"Knot", &"Fringe", &"Sweep": region = 4
 					&"Eyes": region = 3 if source.resource_name == "Glass" else 0
 				mat.set_shader_parameter("region", region)
 				var dye: Color = source.get_shader_parameter("_Color")

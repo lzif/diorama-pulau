@@ -11,6 +11,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from export import export
+from sculpt import targets
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
@@ -124,6 +125,7 @@ class Part:
                 x, z, y = point.co
                 lip = bell((10 * y - 14.97) / 0.103) * bell((x / 0.027) ** 6) * max(0, min(1, -z * 30))
                 point.co.z -= 0.0052 * (x / 0.023) ** 2 * lip
+        targets(obj, cheek)
         obj.modifiers.new("Skin", "ARMATURE").object = rig
         obj.parent = rig
 
@@ -642,7 +644,11 @@ loft(
 )
 loft(shirt, gold, [(-2.065, 0.096, 0.058, 0.718, 0), (-2.025, 0.096, 0.059, 0.717, 0)], 12, 1)
 
-hair = Part("Waves")
+waves = Part("Waves")
+fringe = Part("Fringe")
+sweep_bangs = Part("Sweep")
+bob = Part("Bob")
+hair = waves
 honey = material("Honey", "df996b")
 
 
@@ -660,7 +666,7 @@ def lock(s, rows, mat=ivory, twist=0, thickness=0.43, n=16, steps=6):
         p = Vector((x, y, z)) + max(0.001, width) * (sin(angle) * side + thickness * cos(angle) * outer)
         return s * p.x, p.y, p.z
 
-    hair.grid(mat, n, (len(rows) - 1) * steps, sweep, flip=s < 0)
+    hair.grid(mat, min(n, 12), (len(rows) - 1) * min(steps, 4), sweep, flip=s < 0)
 
 
 # Scalp under the part and the long mantle behind the shoulders.
@@ -677,6 +683,7 @@ loft(
     ],
 )
 for s in (-1, 1):
+    hair = waves
     for i in range(5):
         a = 0.13 + 0.324 * i
         cx, cz = sin(a), -cos(a)
@@ -747,6 +754,7 @@ for s in (-1, 1):
         ],
         twist=0.32,
     )
+    hair = fringe
     # A pair of curls comes forward over the collar.
     d = 0.152 * s
     lock(
@@ -881,6 +889,8 @@ for path in [
 ]:
     lock(1, path, n=12)
 
+hair = waves
+
 for s in (-1, 1):
     for i in (0, 1, 2):
         a = 0.81 + 0.31 * i
@@ -1000,7 +1010,137 @@ for s in (-1, 1):
                 (sin(a) * r + cos(a) * l, y - 0.27 * (2 - k) - 0.09 * s, -cos(a) * r + sin(a) * l - 0.16, w)
             )
         lock(s, rows, ivory, pi - a, 0.45, 10, 5)
-hair.finish()
+# A shorter cut curls inward below the ears. Keep the crown in common.
+hair = bob
+loft(
+    hair,
+    ivory,
+    [
+        (0.535, 0.851, 0.889, -0.054, 0),
+        (0.84, 0.826, 0.837, -0.062, 0),
+        (1.155, 0.714, 0.703, -0.073, 0),
+        (1.357, 0.448, 0.457, -0.079, 0),
+        (1.449, 0.214, 0.265, -0.074, 0),
+        (1.47, 0.014, 0.014, -0.073, 0),
+    ],
+    32,
+    14,
+)
+for s in (-1, 1):
+    for i in range(9):
+        a = 0.09 + i * 0.201
+        x, z = sin(a), -cos(a)
+        tip = -1.356 + 0.13 * sin(2.4 * i) - 0.127 * x
+        rows = [
+            (0.09 * x, 1.446, 0.11 * z, 0.088),
+            (0.604 * x, 1.144, 0.67 * z, 0.121),
+            (0.92 * x, 0.552, 1.05 * z, 0.162),
+            (1.031 * x, -0.061, 1.109 * z, 0.169),
+            (1.063 * x, -0.702, 1.137 * z, 0.176),
+            (1.054 * x, -1.109, 1.056 * z, 0.146),
+            (0.809 * x, tip, 0.893 * z + 0.14, 0.018),
+        ]
+        lock(s, rows, ivory, pi - a, 0.76)
+        lock(
+            s, [(x * 0.91, y, z * 0.91, w * 1.17) for x, y, z, w in rows], honey, pi - a, 0.77, n=8, steps=3
+        )
+    lock(
+        s,
+        [
+            (0.46, 1.26, 0.47, 0.145),
+            (0.851, 0.725, 0.464, 0.177),
+            (0.929, 0.093, 0.417, 0.15),
+            (0.954, -0.632, 0.382, 0.149),
+            (0.83, -1.077, 0.503, 0.096),
+            (0.694, -1.443, 0.603, 0),
+        ],
+        twist=0.64,
+    )
+
+hair = sweep_bangs
+# Side part and swept layers.
+for s in (-1, 1):
+    for k in range(4):
+        lock(
+            s,
+            [
+                (s * (-0.35 + 0.018 * k), 1.222, 0.532, 0.086),
+                (0.158 + 0.059 * k, 1.035, 0.84, 0.147),
+                (0.497 + 0.079 * k, 0.628 + 0.096 * k, 0.897 - 0.08 * k, 0.173),
+                (0.804 + 0.061 * k, 0.217 + 0.089 * k, 0.71 - 0.092 * k, 0.127),
+                (0.931 + 0.054 * k, -0.346 + 0.12 * k, 0.416 - 0.046 * k, 0.093),
+                (0.79 + 0.157 * k, -0.988 + 0.22 * k, 0.608 - 0.11 * k, 0),
+            ],
+            twist=0.24 + 0.17 * k,
+        )
+for i in range(4):
+    lock(
+        1,
+        [
+            (-0.47, 1.138, 0.586, 0.069),
+            (-0.438 + 0.06 * i, 0.867 + 0.047 * i, 0.944, 0.148),
+            (-0.253 + 0.12 * i, 0.533 + 0.089 * i, 1.02, 0.126),
+            (0.09 + 0.15 * i, 0.312 + 0.096 * i, 1.005 - 0.04 * i, 0.079),
+            (0.493 + 0.119 * i, 0.236 + 0.065 * i, 0.908 - 0.089 * i, 0),
+        ],
+        twist=0.14,
+    )
+lock(
+    -1,
+    [
+        (0.423, 1.11, 0.758, 0.056),
+        (0.618, 0.556, 0.85, 0.135),
+        (0.795, -0.187, 0.61, 0.106),
+        (0.79, -0.825, 0.696, 0.066),
+        (0.512, -1.243, 0.857, 0),
+    ],
+    twist=0.51,
+)
+# Directional flyaways above the side part.
+for k in range(4):
+    lock(
+        1,
+        [
+            (-0.446, 1.174, 0.652, 0.041),
+            (-0.201, 1.426, 0.311, 0.087),
+            (0.273, 1.409, 0.159 + 0.068 * k, 0.101),
+            (0.697, 1.118, 0.276 + 0.089 * k, 0.088),
+            (0.948, 0.769 - 0.07 * k, 0.11 + 0.094 * k, 0.067),
+            (1.119, 0.25 - 0.053 * k, 0.182, 0.016),
+            (1.213, 0.415 - 0.067 * k, 0.098, 0),
+        ],
+        twist=0.6,
+    )
+hair = knot = Part("Knot")
+loft(
+    hair,
+    honey,
+    [
+        (1.106, 0.181, 0.22, -0.604, 0.267),
+        (1.465, 0.501, 0.464, -0.538, 0.291),
+        (1.776, 0.432, 0.39, -0.491, 0.276),
+        (1.937, 0.129, 0.102, -0.472, 0.31),
+    ],
+    20,
+    10,
+)
+for k in range(11):
+    a = k * 2 * pi / 11
+    rows = []
+    for i in range(8):
+        t = i / 7
+        r = 0.116 + 0.401 * sin(pi * t)
+        rows.append(
+            (
+                0.319 + r * sin(a + 1.74 * t),
+                1.097 + 0.871 * t + 0.046 * cos(a),
+                -0.502 + r * cos(a + 1.74 * t),
+                0.053 + 0.128 * sin(pi * t),
+            )
+        )
+    lock(1, rows, ivory, a + 0.81, 0.83, n=10, steps=3)
+for section in (waves, fringe, sweep_bangs, bob, knot):
+    section.finish()
 
 # Faceted enamel brooch with a gold bezel, mounted on the tie knot.
 jewel = material("Lagoon", "2d828f")
