@@ -29,6 +29,7 @@ if grep -E 'ERROR:|FAIL' "$out/logs/import.log"; then exit 1; fi
 run_view 608x1520 figure_views body
 run_view 800x800 figure_views detail
 run_view 704x1068 figure_views stress
-run_view 704x396 figure_review controls
+run_view 576x324 figure_review Naia
+run_view 576x324 figure_review Kirana
 run_view 832x468 figure_review write
 run_view 832x468 figure_review restart

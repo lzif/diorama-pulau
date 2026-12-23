@@ -76,7 +76,7 @@ Uji event ScreenTouch dan ScreenDrag buatan pada dua resolusi semula gagal mengg
 
 [Simpan lalu muat](shots-naia-2/05/saved.png) · [Setelah restart](shots-naia-2/05/restart.png) · [Plaza](shots-naia-2/05/plaza.png) · [Dua instance](shots-naia-2/05/pair.png)
 
-Format JSON v1 memuat `version` dan `values`, dengan ID dan default di [design.gd](godot-diorama/naia/design.gd). Kode warna RGB enam digit. ID pilihan mengacu ke nama mesh. `user://naia-001.json` dimuat saat startup. Duplikat menulis slot berikutnya. Panah memilih slot untuk Simpan atau Muat. Versi asing ditolak. Riwayat sampai 80 perubahan serta kunci acak berlaku selama sesi. Satu drag dihitung satu perubahan.
+Format JSON v1 memuat `version` dan `values`, dengan ID dan default di [design.gd](godot-diorama/naia/design.gd). Kode warna RGB enam digit. ID pilihan mengacu ke nama mesh. Pada fase 2, `user://naia-001.json` dimuat saat startup. Sejak [fase 5](FASE-5-BADAN.md#preset-dan-album), creator membuka slot terakhir yang disimpan atau dimuat dan mengingat pilihan pakaian. Duplikat menulis slot berikutnya. Panah memilih slot untuk Simpan atau Muat. Versi asing ditolak. Riwayat sampai 80 perubahan serta kunci acak berlaku selama sesi. Satu drag dihitung satu perubahan.
 
 Tombol Plaza membuat instance baru di dunia dari WorldBuilder dan Daylight. `res://naia/plaza_view.tscn` juga bisa dibuka mandiri. Ini pratinjau plaza tanpa NPC atau simulasi. Pemain dan save di main.tscn tetap seperti semula. Kamera awal terhalang dedaunan dan satu bot masuk ke paving. FOV diperlebar dan posisi kaki dinaikkan mengikuti tinggi batu.
 

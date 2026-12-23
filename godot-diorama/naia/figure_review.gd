@@ -23,7 +23,7 @@ func run() -> void:
 			return
 		await save_states()
 	else:
-		await states()
+		await states(args[-1])
 	print("FIGURE REVIEW ",args[-1]," failures=",failures)
 	quit(1 if failures else 0)
 
@@ -52,8 +52,10 @@ func verify(id: String, state: String) -> void:
 		check(a.parts.Belly.visible and a.parts.Pelvis.visible,"torso")
 
 
-func states() -> void:
+func states(mode: String) -> void:
 	for id in ["Naia","Kirana"]:
+		if mode in ["Naia","Kirana"] and mode!=id:
+			continue
 		ui.open_page("preset")
 		await settle()
 		await tap(id)
@@ -70,7 +72,7 @@ func states() -> void:
 				var minimum: PackedByteArray
 				for value in [-100,0,100,0]:
 					track.value=value
-					await settle(2)
+					await settle(1)
 					var result := pixels()
 					check(is_equal_approx(ui.actor.data[key],value*.01),key+" design")
 					check((original==result)==(value==0),"%s %s %s %d"%[id,state,key,value])
@@ -90,11 +92,21 @@ func states() -> void:
 			check(a.eyes.get_blend_shape_value(a.blink_index)>.99,"blink")
 			check(a.rig.get_bone_pose_position(chest)!=position,"breath")
 			check(a.parts[a.data.back].get_instance_shader_parameter("drift")!=drift,"sway")
-			a.expression="Netral"
+			for mood in ["Senyum","Kaget","Kedip","Netral"]:
+				a.expression=mood
+				a.animate(0.)
+				check(a.eyes.get_blend_shape_value(a.blink_index)==(1. if mood=="Kedip" else 0.),mood+" eyelids")
+				for part in ["Eyes","Features"]:
+					var mesh: MeshInstance3D=a.parts[part]
+					var surprise := mesh.get_blend_shape_value(mesh.find_blend_shape_by_name("Surprise"))
+					check(surprise==(1. if mood=="Kaget" else 0.),mood+" "+part)
+				var face: MeshInstance3D=a.parts.Face
+				var relax := face.get_blend_shape_value(face.find_blend_shape_by_name("Relax"))
+				check(relax==(0. if mood=="Senyum" else 1.),mood+" mouth")
 			for pose in ["Jalan","Angkat","Idle"]:
 				a.pose=pose
 				a.animate(.277 if pose!="Idle" else 0.)
-				await settle(2)
+				await settle(1)
 				check((pixels()==original)==(pose=="Idle"),id+" "+state+" "+pose)
 			print(id," ",state," body sliders, motion, blink, breath, sway")
 	check(Design.clean({"clothing":"bad"}).clothing=="full","bad state")

@@ -172,6 +172,12 @@ belum diuji. Sisa weekly 72% awal, 70% saat 4.1, 67% saat 4.2 dan 66% saat
 
 ## Model dan kontrol
 
+Angka, hash, aturan busana dan pembagian mesh di bawah merekam fase 4.
+Sejak [fase 5](FASE-5-BADAN.md), lima potongan kulit Kirana diganti
+basis badan bersama Naia. Sarung tangan, sabuk dan rumbai mengikuti
+pilihan pakaian. Jalankan juga `python3 -B art/kirana/figure.py` untuk
+membangun ulang GLB badan.
+
 [Generator](art/kirana/build.py) menyusun penampang anatomi, bukaan mata,
 helai rambut, jari dan panel busana sebagai permukaan 3D. [GLB](godot-diorama/naia/kirana/kirana.glb)
 berisi 17 tulang dan 27 bagian. Katalog berisi 292.556 segitiga, dengan 21

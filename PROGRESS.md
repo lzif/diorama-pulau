@@ -1,5 +1,16 @@
 # Diorama Pulau · 0.13.0 (code 36)
 
+## Badan Naia dan Kirana · 23 Desember 2026
+
+[Fase 5](FASE-5-BADAN.md) memakai satu badan dewasa untuk dua rig. Tab
+[Busana](shots-badan/creator.png) memilih Lengkap, Pakaian dalam atau
+Telanjang. Album v1 menyimpan pilihan ini bersama morph. Saat dibuka
+lagi, creator memulihkan slot terakhir yang berhasil disimpan atau
+dimuat. Uji simpan, perpindahan empat karakter, restart dan
+[Plaza](shots-badan/plaza.png) lulus di Godot 4.8 Linux. Bukti tampak
+depan, samping 90° dan belakang untuk semua kombinasi serta foto dekat
+anatomi tersedia di laporan. Android belum terverifikasi tanpa HP fisik.
+
 ## Kirana · Karakter kedua · 23 Desember 2026
 
 Ronde kepala sesudah `34e01f7` memperbaiki bob, poni, rahang, kelopak,
