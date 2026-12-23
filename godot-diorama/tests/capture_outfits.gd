@@ -30,16 +30,61 @@ func _place(actor, x: float, z: float, turn: float) -> void:
 	Factory.update_skin(actor._parts)
 
 
-func _capture(label: String) -> void:
+func _capture(label: String) -> Image:
 	for i in 4:
 		await RenderingServer.frame_post_draw
-	var err := root.get_texture().get_image().save_png(out.path_join(label + ".png"))
-	if err != OK:
-		push_error(label + " " + error_string(err))
-		failed = true
+	var frame := root.get_texture().get_image()
+	_save(frame, label)
 	print(label, " draws=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		" nodes=", get_node_count(), " primitives=",
 		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	return frame
+
+
+func _save(frame: Image, label: String) -> void:
+	var err := frame.save_png(out.path_join(label + ".png"))
+	if err != OK:
+		push_error(label + " " + error_string(err))
+		failed = true
+
+
+# Dua baris dari framebuffer yang sama dengan PNG per state, tanpa penskalaan.
+func _portraits() -> void:
+	for npc in game._npc_nodes.values():
+		npc.hide()
+	var rig = game._camera_rig
+	rig.yaw = YAW
+	rig.set_preset("karakter")
+	rig._process(1.0)
+	game._set_time_preset("pagi")
+	game._time_current = game._time_target.duplicate()
+	game._apply_time()
+	var player = game._player
+	var sheet: Image
+	var row := 0
+	const MODELS := {"cewek": 4, "cowok": 9}
+	for model in MODELS:
+		player.set_face_identity(MODELS[model])
+		player._parts.arm_l.rotation.z = -0.2
+		player._parts.arm_r.rotation.z = 0.2
+		_place(player, -1.32, 4.2, 0.13)
+		var camera: Camera3D = rig._camera
+		camera.fov = 30.0
+		camera.global_position = player.position + Vector3(0, 1.33, 3.78).rotated(Vector3.UP, YAW)
+		camera.look_at(player.position + Vector3.UP * 0.814)
+		var column := 0
+		for label in STATES:
+			if not player.set_outfit(STATES[label]):
+				failed = true
+			var frame := await _capture("%s-%s-karakter-pagi" % [model, label])
+			var size := frame.get_size()
+			if sheet == null:
+				sheet = Image.create_empty(size.x * STATES.size(), size.y * MODELS.size(),
+					false, frame.get_format())
+			sheet.blit_rect(frame, Rect2i(Vector2i.ZERO, size), Vector2i(column, row) * size)
+			column += 1
+		row += 1
+	_save(sheet, "cewek-cowok-8-figur-karakter-pagi")
 
 
 func _run() -> void:
@@ -58,6 +103,11 @@ func _run() -> void:
 	game._hud.hide()
 	await physics_frame
 	await physics_frame
+	if args.size() > 1 and args[1] == "duo":
+		await _portraits()
+		await Ui.release_scene(game)
+		quit(1 if failed else 0)
+		return
 	var rig = game._camera_rig
 	var npcs: Dictionary = game._npc_nodes
 	var actors := npcs.values()

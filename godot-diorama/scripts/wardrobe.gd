@@ -97,7 +97,8 @@ static func apron(m: Carving, job: String, trim: Color) -> void:
 			m.band(Vector3(0.574, 1.625, -0.298), Vector3(0.087, 0.032, 0.087), BRASS)
 
 
-static func hat(m: Carving, job: String, trim: Color, hair: Color, style: int) -> void:
+static func hat(m: Carving, job: String, trim: Color, hair: Color, style: int,
+		long_hair: bool = false) -> void:
 	match job:
 		"petani":
 			var straw := Color("ebb34e").lightened((style % 3) * 0.104)
@@ -146,7 +147,8 @@ static func hat(m: Carving, job: String, trim: Color, hair: Color, style: int) -
 			m.band(Vector3(0, 0.362, -0.151), Vector3(0.19, 0.026, 0.223), BRASS)
 			if job == "penggembala":
 				_sprig(m, Vector3(0.34, 0.209, 0.197))
-	back_hair(m, hair, style)
+	if not long_hair:
+		back_hair(m, hair, style)
 
 
 static func back_hair(m: Carving, hair: Color, style: int) -> void:

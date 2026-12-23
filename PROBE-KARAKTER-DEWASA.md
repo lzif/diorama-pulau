@@ -1,6 +1,143 @@
 # Probe karakter dewasa stylized
 
-Branch `lane/e-karakter-dewasa` dari `9f76f31` · 23 Desember 2026
+Branch `lane/e-karakter-dewasa`
+
+## Koreksi scope dari `a6e78e5` · 23 Desember 2026
+
+Kedua figur dewasa kini punya empat state pakaian. Probe sebelumnya hanya
+menampilkan cowok dengan badan polos dan tunik yang naik sampai pinggang.
+Pada koreksi ini, **tersingkap membuka dada dan kelamin**. Gambar berikut
+memakai kamera, cahaya pagi dan pose berdiri yang sama di alun-alun A.
+
+![Cewek di atas dan cowok di bawah, dari kiri penuh, tersingkap, kain lilit dan nude](shots-karakter-dewasa/cewek-cowok-8-figur-karakter-pagi.png)
+
+| Figur | Pakaian penuh | Outfit tersingkap | Kain lilit | Nude |
+|---|---|---|---|---|
+| Cewek, ID 4 | [Penuh](shots-karakter-dewasa/cewek-penuh-karakter-pagi.png) | [Tersingkap](shots-karakter-dewasa/cewek-tersingkap-karakter-pagi.png) | [Kain lilit](shots-karakter-dewasa/cewek-kain-lilit-karakter-pagi.png) | [Nude](shots-karakter-dewasa/cewek-nude-karakter-pagi.png) |
+| Cowok, ID 9 | [Penuh](shots-karakter-dewasa/cowok-penuh-karakter-pagi.png) | [Tersingkap](shots-karakter-dewasa/cowok-tersingkap-karakter-pagi.png) | [Kain lilit](shots-karakter-dewasa/cowok-kain-lilit-karakter-pagi.png) | [Nude](shots-karakter-dewasa/cowok-nude-karakter-pagi.png) |
+
+### Pemeriksaan visual
+
+Saya membuka kedelapan PNG akhir dan gambar gabungan. Pada jarak ini
+kedua figur terbaca dewasa dari tungkai yang panjang, rahang dan mata
+yang lebih sempit. Tinggi sol ke ubun-ubun tanpa rambut dan aksesori
+adalah 1,30 + 0,18 + 0,37 × 0,375 − 0,086 = 1,53275 satuan. Tinggi
+dagu ke ubun-ubun 0,718 × 0,375 = 0,26925. Hasilnya **5,69 kepala**
+untuk keduanya. Pahatan dan warna tetap bergaya anime/clay.
+
+- **Cewek** berambut panjang hingga dada, dengan bahu lebih sempit,
+  payudara berputing, pinggang mengecil dan pinggul melebar. Dua lipatan
+  dan garis tengah vulva terlihat pada tersingkap dan nude.
+- **Cowok** berbahu lebih lebar dengan dada rata dan kedua puting terlihat
+  saat dada terbuka. Penis serta kedua testis terlihat pada tersingkap dan
+  nude. Kumis dan janggut pendek mengikuti gaya wajah ID 9.
+- **FULL** menutup dada dan panggul. **LIFTED** menaikkan tunik dan
+  selendang di atas dada serta menurunkan celana ke paha. Lengan, sepatu
+  dan aksesori tetap terlihat. **WRAP** hanya menutup panggul dengan
+  kain bersimpul sehingga dada dan puting tetap terlihat. **NUDE**
+  melepas seluruh pakaian dan aksesori. Detail anatomi dibuat langsung
+  dalam mesh figur.
+
+Pada render awal, rambut menembus selendang dan sisi celana muncul
+di tunik cewek. Setelah penyesuaian, kedua masalah itu tidak terlihat
+lagi di delapan frame ini. Sambungan kaku paha dan panggul masih tampak,
+terutama pada nude. Bunga di tepi bawah kiri menutupi sedikit pinggir
+alas. Seluruh tubuh masuk bingkai.
+
+### Cara reproduksi
+
+Simulasi belum menyimpan jenis kelamin. Untuk probe, factory memakai
+ID genap untuk cewek dan ganjil untuk cowok. Pilihan ini stabil saat
+berganti profesi dan tidak mengubah RNG atau format save. Pada pemain,
+gunakan `player.set_face_identity(4)` atau `player.set_face_identity(9)`,
+lalu `player.set_outfit(Factory.Outfit.LIFTED)` misalnya. FULL tetap
+bawaan saat berganti identitas. Mode chibi tetap hanya menerima FULL.
+
+Dari `godot-diorama` dengan Godot 4.8 stable dan Xvfb, jalankan
+
+```sh
+XDG_DATA_HOME="$(mktemp -d)" xvfb-run -a godot --rendering-method mobile \
+  --rendering-driver vulkan --resolution 720x960 --audio-driver Dummy \
+  --fixed-fps 60 -s tests/capture_outfits.gd -- "$PWD/../shots-karakter-dewasa" duo
+```
+
+Mode `duo` di [skrip capture](godot-diorama/tests/capture_outfits.gd)
+memuat `main.tscn` dengan seed 123, membekukan simulasi, menyembunyikan
+HUD dan NPC, lalu memakai preset karakter pagi 08.00, FOV 30° dan jarak
+horizontal 3,78. Setiap frame diambil setelah empat kali
+`frame_post_draw`. Pemeriksaan piksel memastikan semua panel gabungan
+2880 × 1920 identik dengan delapan PNG sumber 720 × 960.
+
+### Biaya tambahan redesign
+
+Perkiraan tambahan **3–5 hari-orang** di atas estimasi empat state
+7–11 hari-orang, sehingga total **10–16 hari-orang** untuk mematangkan
+kedua figur pada rig delapan sendi saat ini. Angka tersebut memperkirakan waktu
+untuk pekerjaan lanjutan.
+
+| Pekerjaan tambahan | Hari-orang |
+|---|---:|
+| Rapikan pertemuan bahu, panggul, paha dan detail anatomi kedua siluet dalam gerak | 1–1,5 |
+| Sesuaikan rambut panjang, topi, celemek, tas dan lipatan untuk dua bentuk tubuh di delapan profesi | 1–2 |
+| Periksa pose, pergantian pakaian, sudut kamera dan biaya render pada perangkat sasaran | 1–1,5 |
+
+Jumlah segitiga mesh pemain per state di luar alat dan lampu diukur
+langsung dari indeks mesh. Render Vulkan Mobile di llvmpipe menghasilkan
+706 node untuk setiap frame dan 46 draw call untuk penuh dan tersingkap,
+44 untuk kain lilit dan nude. Hitungan draw call mencakup seluruh adegan.
+
+| Figur | Penuh | Tersingkap | Kain lilit | Nude |
+|---|---:|---:|---:|---:|
+| Cewek | 3.734 | 4.656 | 3.900 | 3.658 |
+| Cowok | 4.030 | 4.744 | 3.774 | 3.652 |
+
+### Pengujian dan batas koreksi
+
+**32 suite headless, 2.540 pemeriksaan lulus, 0 gagal**, termasuk 1.089
+di `test_outfits`. Setiap suite memakai `XDG_DATA_HOME` tersendiri dan
+`godot --headless -s tests/test_nama.gd`. Proses pembungkus berhenti saat
+`test_sim` berjalan. Saya menjalankan ulang `test_sim` dan melanjutkan
+enam suite terakhir secara terpisah. Semua kode keluar terverifikasi 0.
+Sesudah perbaikan rambut NPC di bawah, saya mengulang `test_outfits`,
+`test_figurines`, `test_models`, `test_succession` dan `test_input`.
+Total memakai hasil terakhir setiap suite, tanpa menghitung ulang tes
+yang sama. Pada salinan sementara dengan `ADULT := false`, tes pakaian
+dan figur juga lulus (1 dan 33 pemeriksaan, di luar total).
+
+[Uji pakaian](godot-diorama/tests/test_outfits.gd) mencakup pemain awal,
+kedua ID gambar dan delapan profesi per varian uji. Tes mengukur rasio
+kepala pada mesh, membandingkan vertex dada dan panggul antarpakaian,
+serta memeriksa satu surface, batas 5.000 segitiga, pose, identitas,
+alat, RNG dan pergantian profesi. Percobaan awal menghasilkan 5.102
+segitiga pada pemain awal tersingkap. Sesudah penyederhanaan geometri
+jumlahnya 4.588, tanpa menaikkan batas tes.
+
+Pemeriksaan 432 kombinasi (dua figur, enam gaya rambut, pemain atau
+delapan profesi, empat state) menemukan tiga varian penjaga lumbung
+tersingkap dengan 5.026 segitiga. Topi kini melewatkan ikal pendek saat
+rambut panjang sudah terpasang. Maksimum akhir 4.744 segitiga.
+
+Skrip sementara juga mengukur titik terendah pasangan kaki selama
+120 fase jalan, kapak, palu dan sekop untuk delapan kombinasi, total
+3.840 sampel. Dengan sepatu hasilnya y 0,073–0,086, tanpa sepatu
+0,082–0,086. Sol sedikit masuk ke alas yang puncaknya di y 0,087.
+
+**Semua butir wajib koreksi dikerjakan.** Pemeriksaan visual ini
+terbatas pada view karakter dekat pagi. Gambar malam dan view dewa di
+arsip berasal dari versi lama. Belum ada pemeriksaan visual seluruh
+transisi dan sudut, simulasi kain dan rambut, menu, persistensi pakaian
+atau pengukuran di perangkat fisik. Pekerjaan tersebut di luar cakupan
+probe dua figur dan delapan tampilan pagi.
+
+---
+
+## Arsip probe sebelum koreksi
+
+Bagian berikut menyimpan gambar, angka dan pengamatan versi terdahulu.
+Deskripsi badan polos, skala 4,62 kepala dan hasil tes lama hanya berlaku
+untuk versi tersebut.
+
+Basis probe awal `9f76f31` · 23 Desember 2026
 
 **Layak dilanjutkan untuk view karakter. Usia belum terbaca di view dewa.**
 Di alun-alun, tungkai yang lebih panjang, bahu lebih lebar dari kepala
@@ -81,7 +218,7 @@ ulang mesh saat berpindah state belum diukur pada perangkat sasaran.
 
 ### Keterbacaan dan batas probe
 
-Seluruh scope probe dikerjakan. Saya membuka dan memeriksa 17 PNG akhir.
+Pada versi ini saya membuka dan memeriksa 17 PNG akhir.
 Setelah koreksi tinggi alas, bahu, lis tunik dan simpul, saya tidak melihat
 bagian tubuh terputus atau menembus pakaian pada gambar tersebut. Pada
 pemeriksaan tambahan dari samping dan belakang, simpul tetap menempel saat
