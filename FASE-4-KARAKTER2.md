@@ -30,10 +30,10 @@ Semua PNG dalam repo disimpan langsung dari viewport Godot.
 
 ## Penilaian terhadap acuan
 
-Tiga putaran pertama berfokus pada kepala. Delapan putaran berikutnya
+Tiga putaran pertama berfokus pada kepala. Sepuluh putaran berikutnya
 membandingkan kepala dan badan penuh. Untuk setiap sudut, panel acuan dan
 tangkapan Godot disandingkan pada skala yang sama. Lembar perbandingan
-tersimpan lokal di `~/perbandingan-karakter2/` dengan nomor 01–11.
+tersimpan lokal di `~/perbandingan-karakter2/` dengan nomor 01–13.
 Pada setiap pasangan, acuan ada di kiri. Gambar acuan dan hasil penyandingan
 tetap di luar Git.
 
@@ -61,19 +61,38 @@ membuat hasil bersifat perkiraan.
 | Kedua paha di Y 405 | 132 | 132 |
 | Kedua lutut di Y 490 | 108 | 108 |
 
-**Belum identik 1:1.** Poni Kirana lebih teratur, helai di depan telinga lebih
-tebal dan ujung teal di belakang lebih simetris. Profil dagu lebih tajam,
-bibir lebih tegas, dan bagian telinga yang terbuka lebih kecil. Detail lipatan
-kain, gelombang emas dan sol bot lebih sederhana. Belahan rok membuka lebih
-lebar. Pada tampilan penuh jari dan garis emas tipis bisa terlihat bergerigi.
-Rahang dan dagu tampak lebih bersudut saat seluruh slider wajah dimaksimalkan.
+## Koreksi visual sesudah 91d5410
+
+**Belum identik 1:1.** Angka siluet di atas berasal dari putaran 11.
+Putaran 12 meniruskan rahang, menyipitkan kelopak, mencerahkan iris emas
+dan mengubah susunan helai. Helai baru masih menghalangi mata dari kanan.
+Putaran 13 menggesernya, mengoreksi tinggi bahu dan memindahkan gesper bot.
+Lihat pasangan lokal `12-body.png`, `12-head.png`, `13-body.png` dan `13-head.png`.
+
+- Depan. Bintang delapan arah dan tali silang terlihat lagi. Bordir lebih tipis,
+  tali lebih tebal, belahan rok lebih lebar. Sabuk, kompas, rumbai teal,
+  kerah tinggi dan ritsleting terlihat tetapi detail logam lebih datar.
+- Kedua profil. Iris terlihat, dagu masih terlalu lancip dan garis mata lebih
+  miring. Jepit dan anting tetes terlihat, telinga lebih tertutup. Tinggi
+  lutut dan batas atas bot dekat acuan. Bahu sedikit lebih rendah dan
+  sambungan kerah ke bahu masih menyisakan celah gelap. Gesper dan hak teal
+  lebih geometris. Tekukan tali di punggung kaki kurang mengikuti acuan.
+- Belakang. Panjang ujung teal lebih bervariasi, tetapi rambut atas masih
+  menggumpal dan tengkuk kurang berlapis. Gelombang emas rok berbeda arah.
+
+Turnaround, ekspresi, gerak dan senja dari putaran 13 lulus render Godot.
+Bukti studio termasuk slider dan pemilih dari putaran 12 lulus uji studio.
+Bukti ponsel simulasi, Plaza, dunia, simpan dan restart serta hasil uji lengkap
+di bawah berasal dari 4.2. Uji lengkap belum diulang pada 13. Android fisik
+belum diuji. Sisa weekly 72% awal, 70% saat 4.1, 67% saat 4.2 dan 66% saat
+4.3. Iterasi berhenti di batas enam poin.
 
 ## Model dan kontrol
 
 [Generator](art/kirana/build.py) menyusun penampang anatomi, bukaan mata,
 helai rambut, jari dan panel busana sebagai permukaan 3D. [GLB](godot-diorama/naia/kirana/kirana.glb)
-berisi 17 tulang dan 27 bagian. Katalog berisi 268.124 segitiga, dengan 21
-bagian, 179.012 segitiga dan 36 target morph pada pilihan awal sebelum LOD dan
+berisi 17 tulang dan 27 bagian. Katalog berisi 283.800 segitiga, dengan 21
+bagian, 187.904 segitiga dan 36 target morph pada pilihan awal sebelum LOD dan
 outline. Warna, kilau, iris dan garis luar memakai [material per avatar](godot-diorama/naia/kirana/materials.gd).
 Pencahayaan Kirana dilukis di shader dan tidak mengikuti seluruh perubahan
 cahaya dunia.
@@ -140,9 +159,8 @@ terverifikasi tanpa HP fisik.** Mode potret menguji tata letak desktop
 ## Reproduksi
 
 GLB dan thumbnail sudah tersedia di repo. Untuk membangun ulang GLB, jalankan
-`python3 -B art/kirana/build.py` dengan NumPy 2.4.1. Pembangunan ulang
-menghasilkan SHA-256 yang sama,
-`79f4a054af99eff06bf13a63018230fc0d6317d99889b2376cf2a0266a357005`.
+`python3 -B art/kirana/build.py` dengan NumPy 2.4.1. SHA-256 GLB putaran 13 adalah
+`60eb8ee9560e1a353a4857bb867a550095dece4198f0c6d7560ba8bc047edbfa`.
 Tidak perlu Blender untuk model ini. Gunakan profil sementara untuk uji
 album. [Skrip verifikasi](art/kirana/verify.sh) membuatnya otomatis.
 

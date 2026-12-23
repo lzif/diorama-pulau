@@ -2,6 +2,11 @@
 
 ## Kirana · Karakter kedua · 23 Desember 2026
 
+Putaran 13 memperbaiki rahang, iris, helai, bordir dan bot. Render Godot lulus.
+Kecocokan 1:1 belum tercapai. Iterasi dihentikan pada batas weekly 66%.
+Uji studio terakhir pada putaran 12 dan uji lengkap pada 4.2.
+[Lihat selisih per panel](FASE-4-KARAKTER2.md#koreksi-visual-sesudah-91d5410).
+
 [Fase 4](FASE-4-KARAKTER2.md) menambahkan Kirana ke [pemilih karakter](shots-karakter2/creator.png)
 di samping Naia, Laras dan Suri. Model, rig, rambut dan busana Kirana terpisah.
 [Depan](shots-karakter2/body-front.png), [profil kepala](shots-karakter2/head-left.png)

@@ -26,11 +26,11 @@ float soft(vec2 p) {
 vec3 iris(vec2 p) {
 	float r = length(p);
 	vec3 white = mix(vec3(1.,.956,.926),vec3(.66,.518,.548),smoothstep(.07,.86,p.y));
-	vec3 color = mix(paint,paint*vec3(.33,.19,.23),smoothstep(-.72,.44,p.y));
+	vec3 color = mix(paint,paint*vec3(.33,.19,.23),smoothstep(-.36,.71,p.y));
 	color += .155 * spot(vec2(p.x*.57,p.y+.68),.24);
 	color += vec3(.082,.049,.017)*sin(atan(p.y,p.x)*22.)*smoothstep(.09,.85,-p.y);
-	color = mix(color,vec3(.225,.105,.102),smoothstep(.75,.969,r));
-	color = mix(color,vec3(.16,.068,.08),spot(p*vec2(1.36,.94),.442));
+	color = mix(color,vec3(.28,.129,.072),smoothstep(.79,.99,r));
+	color = mix(color,vec3(.16,.068,.08),spot(p*vec2(1.43,.98),.385));
 	color = mix(white,color,spot(p,1.));
 	color = mix(color,vec3(1.,.94,.843),spot(p-vec2(.41,-.45),.125));
 	color = mix(color,vec3(1.),spot(p-vec2(-.45,.195),.167));
@@ -53,8 +53,8 @@ void fragment() {
 		col = mix(col,vec3(.477,.25,.24),.53*(1.-smoothstep(.02,.17,rim)));
 	} else if (region==2) {
 		float side = point.x < 0. ? -1. : 1.;
-		float u = clamp((UV.x*side*10.4+20.)/46.,0.,1.);
-		float closed = (-6.7+13.1*u-5.7*pow(max(0.,sin(PI*u)),.74))/11.1;
+		float u = clamp((UV.x*side*11.2+20.)/46.,0.,1.);
+		float closed = (-7.1+14.4*u-5.7*pow(max(0.,sin(PI*u)),.74))/10.1;
 		col = iris(vec2(UV.x-gaze,mix(UV.y*(1.+.42*surprise),closed,blink)));
 	} else if (region==3) {
 		col = mix(col,vec3(1.,.92,.87),.84*soft((UV-vec2(.0,.62))/vec2(.31,.123)));
@@ -63,7 +63,7 @@ void fragment() {
 	} else if (region>=5 && region<=8) {
 		float u = UV.x;
 		float v = UV.y;
-		float base = region==7 ? smoothstep(.39,.90,v) : (region==6 ? .46*smoothstep(.66,1.,v) : 0.);
+		float base = region==7 ? smoothstep(.29,.89,v+.1*sin(83.*point.x+137.*point.z)) : (region==6 ? .46*smoothstep(.66,1.,v) : 0.);
 		vec3 hair = mix(paint,tip,base);
 		float fiber = sin(u*95.+sin(v*8.))*.016 + sin(161.*u)*.008;
 		float stripe = .5+.5*cos(u*28.+v*2.);
@@ -117,7 +117,7 @@ void fragment() {
 		if (region==16) col *= .94+.11*cos(91.*UV.x);
 		col *= mix(.73,1.,smoothstep(.02,.17,rim));
 	} else if (region==17) {
-		col *= .63+.37*smoothstep(-.55,.16,sin(3.5*UV.y));
+		col *= .63+.37*smoothstep(-.55,.16,sin(4.8*UV.y+2.3*UV.x));
 	}
 	ALBEDO = pow(clamp((col+.055)/1.055,vec3(0.),vec3(1.)),vec3(2.4));
 }

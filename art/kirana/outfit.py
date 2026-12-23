@@ -21,7 +21,7 @@ def badge(part, center, radius, facing, bind, morph, jewel=False):
         surface(part, mat, p, bind, morph(p), ring=True)
     for i in range(8):
         a = i*TAU/8
-        r = 1.27 if i%2 == 0 else .84
+        r = 1.29 if i%2 == 0 else .78
         for s in [-1, 1]:
             u, v = grid(1, 1)
             length = r*v
@@ -58,7 +58,7 @@ def blouse(part):
         z -= smooth(.2, .78, -f)*.91*np.sin(y*.38-abs(x)*.21)*bell((y-207)/15)
         # Raise the binding over the shoulder bridge. This gives the armhole
         # a curved edge in profile, with skin below and fabric above it.
-        y = y-4.6*bell((y-130)/10)*bell(f/.49)
+        y = y-4.3*bell((y-130)/10)*bell(f/.49)
         return vec(x, y, z)
 
     def seam(y):
@@ -178,10 +178,11 @@ def skirt(part):
             for s in [-1, 1]:
                 u, v = grid(1, 8)
                 r = 1+v*length
-                w = s*u*(1-v)*2.52
+                w = s*u*(1-v)*3.62
                 t = -.514+(r*np.sin(a)+w*np.cos(a))/74
                 y = 361-r*np.cos(a)+w*np.sin(a)
-                cloth("Braid" if s < 0 else "Gilt", t, y, 1.74, s > 0)
+                cloth("Bronze" if s < 0 else "Braid", t, y, 2.21, s > 0)
+                cloth("Gilt", t-w*np.cos(a)/118, y-w*np.sin(a)*.63, 2.48, s > 0)
 
 
 def belt():
@@ -206,6 +207,9 @@ def belt():
         y = 262+5*np.cos(t)+3*np.sin(t)+v*14.8
         band("Gilt", t, y, 3.5)
         band("Stitch", t+.036, y, 3.72)
+    for pos in [-.29, -.12, .05, .22]:
+        t = pos+.032*u
+        band("Gold", t, 273+1.65*v+3*np.sin(t), 3.)
     # Top rim bridges the belt and waist at oblique camera angles.
     u, v = grid(64, 2)
     t = (u-.5)*TAU
@@ -216,7 +220,7 @@ def belt():
     u, v = grid(28, 15)
     y, r = curve([(298, 1.2), (302, 3), (307, 3.2), (331, 6.9), (341, 7.4), (342, .7)], v)
     t = TAU*u
-    r *= 1+.066*np.cos(t*14)
+    r *= 1+.11*np.cos(t*14)
     p = vec(51+.14*(y-298)+r*np.sin(t), y, 34+.16*(y-298)+r*np.cos(t))
     surface("Trim", "Tassel", p, "Hips", skirt_shapes(p), ring=True)
     loft("Belt", "Gold", [(296, 1, 1, 34, 50), (298, 3.7, 3.7, 34, 51), (303, 2, 2, 35, 52),
@@ -251,6 +255,7 @@ def boots(part, side, s):
     panel("Glove", np.pi+(u-.5)*2.46, start+v*(30-17*np.sin(np.pi*u)), .78)
     u, v = grid(12, 30)
     panel("Glove", (u-.5)*.94, start-3+v*(703-start), 1.)
+    panel("Hide", (u-.5)*.55, start+28+v*(669-start), 1.38)
     u, v = grid(2, 31)
     for direction in [-1, 1]:
         panel("Gold", .46*direction+.042*u, start+v*(696-start), 1.37)
@@ -278,7 +283,19 @@ def boots(part, side, s):
     y = start+19
     tube(part, "Gold", [(s*64, y, 5), (s*66, y, -7), (s*66, y+11, -7),
                         (s*63, y+11, 5), (s*64, y, 5)], weights, 1.29, axis=(1, 0, 0))
-    for y in range(start+32, 691, 11):
+    # Stepped heel, toe welt, keeper and tongue buckle.
+    loft(part, "Rubber", [(727, 14.9, 16.9, -16, 47), (731, 14.8, 16.8, -16, 47)],
+         weights, s, n=24, steps=1)
+    u, v = grid(36, 2)
+    t = TAU*u
+    panel("Sole", t, 722+1.95*v, 1.25)
+    panel("Gilt", t, 721.1+v, 1.19)
+    front = section(boot, y+5)
+    depth = front[1]+front[2]+2.7
+    tube(part, "Gold", [(47*s+x+6*s, y+h, depth) for x, h in
+                        [(-6, 1), (6, 1), (6, 11), (-6, 11), (-6, 1)]], weights, 1.12)
+    tube(part, "Gilt", [(53*s, y+6, depth+1), (60*s, y+6, depth+1)], weights, .91)
+    for y in range(start+32, 691, 10):
         def tongue(h):
             _, r, z, _ = section(boot, h)
             return z+r
@@ -287,8 +304,8 @@ def boots(part, side, s):
                     for a in np.linspace(0, TAU, 9)]
             tube(part, "Gold", ring, weights, .81, n=6, steps=1)
             tube(part, "Rubber", [(47*s+7*i, y, tongue(y)+1.7),
-                                  (47*s, y+5.5, tongue(y+5.5)+3.2+.55*i),
-                                  (47*s-7*i, y+11, tongue(y+11)+1.7)], weights, 1.41, n=6, steps=2)
+                                  (47*s, y+5, tongue(y+5)+3.85+.95*i),
+                                  (47*s-7*i, y+10, tongue(y+10)+2.2)], weights, 1.74, n=8, steps=2)
 
 
 def outfit():

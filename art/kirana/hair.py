@@ -50,6 +50,9 @@ def fringe():
     lock("Wave", 1, [(11, 821, 66, 6, 4, 0), (0, 811, 101, 18, 9, 0),
                      (-19, 848, 121, 22, 15, 0), (-12, 898, 126, 20, 12, 0),
                      (2, 937, 120, 12, 7, 0), (25, 965, 108, .2, .1, 0)])
+    lock("Wave", -1, [(-13, 815, 63, 3, 3, 5), (4, 781, 87, 9, 8, 14),
+                      (38, 803, 113, 13, 8, 21), (69, 868, 109, 12, 7, 42),
+                      (98, 911, 68, 7, 4, 52), (139, 973, 13, .1, .1, 71)])
     for dx, z in [(-10, 3), (9, 5), (2, 6)]:
         lock("Wave", 1, [(-14+dx, 827, 108, 1, 1, 0), (-22+dx, 869, 132+z, 5, 3, 0),
                          (-12+dx, 919, 129+z, 4, 2, 0), (4+dx, 948, 118, 2, 1, 0),
@@ -111,38 +114,49 @@ def bob(part, short):
         lock(part, s, [(96, 901, 33, 6, 4, 74), (113, 950, -41, 8, 6, 79),
                        (115, 985, -52, 8, 5, 89), (110, 1007, -42, 4, 3, 85),
                        (104, 1034, -45, .1, .1, 84)], "Side", 10, 4)
+        # Loose, swept contour strands, with different directions on each side.
+        for j in range(3 if s < 0 else 2):
+            k = 14*j+5*s
+            lock(part, s, [(29, 797, 73-k, 3, 2, 35), (71, 823, 92-k, 9, 6, 48),
+                           (106, 886-k*.37, 79-k, 12, 8, 57),
+                           (132-j*4, 942-k, 29-k, 7, 4, 76),
+                           (144-j*3, 956-k, -8-k, .1, .1, 86)], n=10)
+            lock(part, s, [(99, 915, -47-k, 6, 5, 112), (122, 956-k, -64-k, 10, 7, 115),
+                           (131-j*7, 994-k, -54-k, 7, 5, 123),
+                           (121-j*11, 1026-k*.7, -27-k, 3, 2, 113),
+                           (108-j*13, 1039-k, -7-k, .1, .1, 96)], "Side", 10)
         # Nape, underlayer curving into the neck and teal blades.
         for i in range(8):
             t = i/7
             a = np.radians(106+72*t)
-            b = a+.20*np.sin(i*2+1)
-            y = (1021 if short else 1057) - 8*np.sin(i*4+s)-11*np.cos(i*2)
+            b = a+.41*np.sin(i*2+s*1.44)
+            y = (1021 if short else 1047) - 14*np.sin(i*4+s)-10*np.cos(i*2+s)
             path = []
             for h, r, rad, w, depth in [(882, 97, a, 14, 11), (946, 110, a, 24, 14),
-                                        (y-57, 102, a-.08, 18, 12), (y-21, 78+6*np.sin(i), a+.04*s, 11, 7),
-                                        (y, 72, b, .15, .1)]:
+                                        (y-57, 102, a-.08, 18, 12), (y-21, 82+7*np.sin(i+s), a+.09*s, 10, 7),
+                                        (y, 69+9*np.cos(i+s), b, .15, .1)]:
                 path.append((np.sin(rad)*r, h, np.cos(rad)*r-18, w, depth, np.degrees(rad)))
             lock(part, s, path, "Lagoon", 12, 4)
         # Overlapping petals from crown to nape. The outer row curves outwards.
         for i in range(7):
             angle = 71+i*18.8
             a = np.radians(angle)
-            tip = (987 if short else 1024)-i*6+7*np.sin(i*5+s)
+            tip = (987 if short else 1021)-i*6+19*np.sin(i*5+1.2*s)
             if i == 0:
                 tip = 950
             path = []
             for h, r, rad, w, d in [(803, 5, a, 6, 5), (787+4*np.cos(i+s), 49, a-.16, 18, 9),
                                     (833, 101, a-.14, 24, 16), (885, 121, a-.03, 25, 16),
-                                    (tip-58, 121, a+.14, 22, 14), (tip-16, 119, a+.29, 11, 8),
-                                    (tip, 105, a+.43, .12, .1)]:
+                                    (tip-58, 121, a+.14, 22, 14), (tip-16, 112+6*np.sin(i+s), a+.28+.09*s, 11, 8),
+                                    (tip, 98+11*np.sin(2*i+s), a+.41+.14*s, .12, .1)]:
                 path.append((np.sin(rad)*r, h, np.cos(rad)*r-9, w, d, np.degrees(rad)))
             lock(part, s, path, "Navy")
             if i in (2, 3, 4, 5, 6):
                 path = []
                 for h, r, rad, w, d in [(781, 15, a, 4, 4), (802, 74, a-.21, 15, 9),
-                                        (858, 124, a-.12, 22, 14), (916, 134, a+.04, 23, 13),
-                                        (951+7*np.cos(i), 132, a+.18, 12, 8),
-                                        (967+8*np.cos(i), 131, a+.34, .15, .1)]:
+                                        (858, 124, a-.12, 22, 14), (900+8*np.cos(i+s), 133+3*np.sin(i+s), a+.02*s, 24, 14),
+                                        (945+12*np.cos(i+s), 134, a+.19+.09*s, 13, 9),
+                                        (962+17*np.cos(i+s), 127, a+.34+.12*s, .15, .1)]:
                     path.append((np.sin(rad)*r, h, np.cos(rad)*r-9, w, d, np.degrees(rad)))
                 lock(part, s, path, "Navy", 12)
         for i in range(3):

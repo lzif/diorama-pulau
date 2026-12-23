@@ -18,9 +18,16 @@ CRANIUM = [
     (1051, .5, 78, 77, 0)]
 
 
+def jaw(y, w):
+    # The cheek flows into the mandibular angle before tapering to the chin.
+    return w*(1-.067*bell((y-1000)/37)-.067*smooth(1020, 1049, y))
+
+
 def depth(x, y, w, front, back, nose):
+    w = jaw(y, w)
     a = abs(x)
     power = 2.58 + .76*bell((y-947)/21) - .61*bell((y-1013)/31)
+    front += 2.3*smooth(1018, 1043, y)
     z = (front+back+(front-back)*np.sqrt(np.maximum(0, 1-(a/w)**power)))*.5
     z += nose*bell(x/(7+4*bell((y-987)/7)))
     z -= 8.8*bell((a-42)/24)*bell((y-945)/14)
@@ -51,11 +58,11 @@ def face():
     u, v = grid(144, 104)
     y, w, front, back, nose = curve(CRANIUM, v)
     theta = TAU*(u-.5)
-    x = w*np.sin(theta)
+    x = jaw(y, w)*np.sin(theta)
     z = np.where(np.cos(theta) >= 0, depth(x, y, w, front, back, nose),
                  .5*(front+back+(front-back)*np.cos(theta)))
     run = np.maximum(0, 78-z)
-    y -= .245*run*bell((y-1047)/31)/(1+(run/148)**2)
+    y -= .27*run*bell((y-1047)/31)/(1+(run/148)**2)
     p = vec(x, y, z)
     shapes = features(p)
     shapes.update(JawWidth=vec(.079*x*bell((y-1015)/31)*smooth(80, 26, z), 0, 0),
@@ -96,34 +103,34 @@ def mark(s, mat, path, mode="", lift=1.15):
 def eyes(s):
     def lid(u):
         arch = np.maximum(np.sin(np.pi*u), 0)**.74
-        mid = 952.7-13.1*u
-        return s*(21+46*u), mid-8.7*arch, mid+7.36*arch, mid+5.7*arch
+        mid = 953.1-14.4*u
+        return s*(21+46*u), mid-7.68*arch, mid+6.87*arch, mid+5.7*arch
 
     def eye(mat, u, v, x, y, shut, lift, puff=0., iris=False):
         p = vec(x, y, front_z(x, y)+lift+puff)
         shapes = eye_shapes(x, y)
         shapes["Blink"] = vec(0, shut-y, front_z(x, shut)-front_z(x, y)-puff)
-        uv = vec((x-s*41)/10.4, (946-y)/11.1) if iris else None
+        uv = vec((x-s*41)/11.2, (946-y)/10.1) if iris else None
         surface("Eyes", mat, p, shapes=shapes, uv=uv, flip=s < 0, head=True)
 
     u, v = grid(40, 12)
     x, hi, lo, shut = lid(u)
-    bulge = (1.6*np.sin(np.pi*u)+2.1*bell((u-.29)/.25))*np.sin(np.pi*v)
+    bulge = (2.35*np.sin(np.pi*u)+2.85*bell((u-.29)/.25))*np.sin(np.pi*v)
     eye("Iris", u, v, x, hi+(lo-hi)*v, shut, .91+1.15*np.sin(np.pi*u), bulge, True)
     u, v = grid(40, 3)
     x, hi, lo, shut = lid(u)
     for lower in (True, False):
-        w = .42+.93*u if lower else .51+6.13*u**.75+.86*np.sin(np.pi*u)
+        w = .42+.93*u if lower else .51+6.8*u**.82+.86*np.sin(np.pi*u)
         d = (v-.54)*w
         eye("Umber" if lower else "Ink", u, v, x, (lo if lower else hi)+d, shut+d,
             2.62+1.34*np.sin(np.pi*u))
     u, v = grid(9, 1)
-    for t, reach, rise, width in [(1, 6, -7, 6), (.92, 8, -10, 2.8), (.84, 5, -8, 1.7),
+    for t, reach, rise, width in [(1, 7, -6, 7), (.92, 8, -10, 2.8), (.84, 5, -8, 1.7),
                                   (.72, 3, -6, 1.1), (.92, 4, 4, 1.2), (.79, 3, 4, .94)]:
         x, hi, lo, shut = lid(t)
         d = rise*u**1.46 + (v-.38)*width*(1-u)
         eye("Ink", u, v, x+s*reach*u, (lo if rise > 0 else hi)+d, shut+d, 3.2)
-    mark(s, "Brow", [(15, 935, 0), (22, 930, 4.6), (39, 923, 4.9),
+    mark(s, "Brow", [(15, 936, 0), (22, 931, 5.1), (39, 923, 4.9),
                      (55, 921, 3), (68, 925, 0)], "brow")
     mark(s, "Umber", [(21, 944, 0), (33, 935, .94), (49, 931, .97), (64, 931, 0)], "lid")
     mark(s, "Blush", [(26, 957, 0), (40, 958, 1), (54, 955, 0)], "lid")
