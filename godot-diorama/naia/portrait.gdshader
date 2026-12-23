@@ -1,0 +1,81 @@
+shader_type spatial;
+render_mode ambient_light_disabled, cull_disabled;
+
+uniform int region;
+instance uniform float blink = 0.0;
+uniform vec3 dye;
+varying vec3 local;
+
+void vertex() {
+	local = VERTEX;
+}
+
+float spot(vec2 p, float r) {
+	return 1.0 - smoothstep(r - 0.025, r + 0.025, length(p));
+}
+
+vec3 iris(vec2 p) {
+	float r = length(p);
+	vec3 base = mix(vec3(.93,.89,.95),vec3(.55,.42,.55),smoothstep(.2,.85,p.y));
+	vec3 sea = mix(vec3(.028,.048,.133), vec3(.39,.81,1.0), smoothstep(-.36,.68,-p.y));
+	sea += .17 * smoothstep(.65,.88,-p.y);
+	sea = mix(sea, vec3(.062,.039,.096), smoothstep(.76,.97,r));
+	sea = mix(sea, vec3(.023,.013,.05), spot(p*vec2(1.28,1.),.445));
+	sea += vec3(.22,.32,.35) * spot(p-vec2(.39,-.43),.107);
+	vec3 color = mix(base,sea,spot(p,1.));
+	color = mix(color,vec3(1.),spot(p-vec2(-.43,.21),.177));
+	return mix(color,vec3(1.),spot(p-vec2(-.14,.36),.059));
+}
+
+void fragment() {
+	vec3 n = normalize(NORMAL);
+	float d = dot(n,normalize(vec3(-.55,.66,.75)));
+	vec3 col = dye;
+	if (region == 1 || region == 2) {
+		float edge = smoothstep(-.13,.063,d);
+		col *= mix(vec3(.959,.704,.696),vec3(1.),edge);
+		if (region == 1) {
+			vec2 q = vec2(abs(UV.x),1.-UV.y);
+			vec2 dist = (q - vec2(.435,-.235))/vec2(.243,.14);
+			col = mix(col,vec3(1.,.306,.402),.43 * exp(-dot(dist,dist)));
+			col *= mix(vec3(.97,.716,.694),vec3(1.),smoothstep(-.03,.21,.41-q.y));
+			// Soft colour in the lower nose plane, confined to the bridge.
+			vec2 nose = (q-vec2(.023,-.344)) / vec2(.080,.069);
+			col = mix(col,vec3(.953,.434,.41),.40*exp(-dot(nose,nose)));
+		} else {
+			float chin = smoothstep(1.423,1.428,local.y-min(abs(local.x),.04)*.47) * (1.-smoothstep(.036,.063,abs(local.x)));
+			col *= mix(vec3(1.), vec3(.859,.52,.526),chin);
+		}
+	} else if (region == 3) {
+		// Same closed-lid curve as build.py, in iris radii.
+		float x = UV.x;
+		float sign_x = local.x < 0.0 ? -1.0 : 1.0;
+		float u = clamp((x * sign_x * .107 + .37 - .143) / .509,0.,1.);
+		float closed = (-.058 + .107*u - .055*pow(max(0.,sin(PI*u)),.76))/.118;
+		col = iris(vec2(x,mix(1.-UV.y,closed,blink)));
+	} else if (region == 4) {
+		float across = abs(UV.x-.5);
+		vec3 tint = mix(vec3(.565,.272,.131), vec3(.96,.717,.526),smoothstep(.11,.14,d));
+		tint = mix(tint,vec3(1.),smoothstep(.52,.56,d));
+		float arc = local.y + .003*cos(27.*UV.x) + .11*abs(local.x);
+		float gleam = 1.-smoothstep(.007,.011,abs(arc-1.641));
+		gleam *= smoothstep(.18,.8,d) * (1.-smoothstep(.15,.211,across));
+		float side = smoothstep(.10,.187,across);
+		col *= mix(tint,tint*vec3(.925,.82,.775),side*.62);
+		col = mix(col,vec3(1.),.52*gleam*smoothstep(.2,.54,d));
+		col = mix(col,vec3(.298,.114,.086),.72*smoothstep(.884,.973,1.-abs(dot(n,VIEW))));
+	}
+	// Illustrated fill keeps the iris readable under a directional shadow.
+	ALBEDO = col;
+	EMISSION = col * .28;
+}
+
+
+void light() {
+	if (LIGHT_IS_DIRECTIONAL) {
+		float k = smoothstep(-.26,.08,dot(NORMAL, LIGHT));
+		vec3 warm = mix(vec3(.87,.66,.60),vec3(1.),k);
+		vec3 light_color = mix(vec3(1.),LIGHT_COLOR / PI,.51);
+		DIFFUSE_LIGHT += warm * light_color * mix(.71,1.,ATTENUATION) * .72;
+	}
+}
