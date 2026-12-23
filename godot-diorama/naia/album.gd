@@ -43,7 +43,7 @@ func history(data: Dictionary, redo: bool) -> Dictionary:
 
 func reset(data: Dictionary, group: String) -> Dictionary:
 	var result := data.duplicate()
-	var defaults := Design.clean({})
+	var defaults := Design.defaults(data)
 	for id in Design.GROUPS[group]:
 		result[id]=defaults[id]
 	return result
@@ -51,12 +51,13 @@ func reset(data: Dictionary, group: String) -> Dictionary:
 
 func shuffle(data: Dictionary, palette: Array) -> Dictionary:
 	var result := data.duplicate()
+	var choices := Design.choices_for(data)
 	for group in Design.GROUPS:
 		if locked.get(group,false):
 			continue
 		for id in Design.GROUPS[group]:
-			if Design.CHOICES.has(id):
-				result[id]=Design.CHOICES[id].pick_random()
+			if choices.has(id):
+				result[id]=choices[id].pick_random()
 			elif Design.COLORS.has(id):
 				result[id]=palette.pick_random()
 			else:

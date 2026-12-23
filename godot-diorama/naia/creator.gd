@@ -4,7 +4,10 @@ const Design = preload("res://naia/design.gd")
 const TABS := {"preset":"Gaya","face":"Wajah","body":"Tubuh","hair":"Rambut","outfit":"Busana","pose":"Pose"}
 const NAMES := {"Fringe":"Tirai","Sweep":"Samping","Waves":"Ikal","Bob":"Bob","Knot":"Cepol",
 	"Blouse":"Kemeja","Knit":"Rajut","Wrap":"Lilit","Flare":"Lipit","Loafers":"Loafer",
-	"Boots":"Bot","Cuff":"Gelang","Watch":"Jam"}
+	"Boots":"Bot","Cuff":"Gelang","Watch":"Jam",
+	"Wave":"Sapu","Split":"Belah","Indigo":"Bob teal","Short":"Pendek",
+	"Compass":"Kompas","Sail":"Layar","Tide":"Ombak","Mini":"Mini",
+	"Laced":"Tali","Ankle":"Bot pendek","Drop":"Tetes","Stud":"Giwang"}
 const INK := Color("502e37")
 const ROSE := Color("9e4051")
 const MILK := Color("fff7ed")
@@ -89,8 +92,7 @@ func _ready() -> void:
 	studio_env=$Preview/View/Studio/WorldEnvironment.environment
 	var stored := book.read_slot()
 	if not stored.is_empty():
-		actor.apply_design(stored)
-		current=""
+		apply_preview(stored)
 	layout()
 
 
@@ -162,7 +164,8 @@ func rebuild(keep_scroll := false) -> void:
 	clear(column)
 	sliders.clear()
 	var head := row(column)
-	var heading := label(head,"Naia   /   Plaza" if plaza else "Naia   /   Studio",27)
+	var character: String = current if not current.is_empty() else actor.data.get("model","Naia")
+	var heading := label(head,character+("   /   Plaza" if plaza else "   /   Studio"),25)
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	if portrait:
 		var fold := button(head,"Buka" if folded else "Lipat",fold_panel)
@@ -223,11 +226,12 @@ func rebuild(keep_scroll := false) -> void:
 		button(options,"Reset "+TABS[page],reset_group)
 		var locked: bool = book.locked.get(page,false)
 		button(options,"Terkunci" if locked else "Kunci saat acak",lock_group.bind(page),locked)
+		var options_for_model := Design.choices_for(actor.data)
 		for id in Design.GROUPS[page]:
 			var title: String=Design.GROUPS[page][id]
-			if Design.CHOICES.has(id):
+			if options_for_model.has(id):
 				label(items,title)
-				choices(id,Design.CHOICES[id],actor.data[id])
+				choices(id,options_for_model[id],actor.data[id])
 			elif Design.COLORS.has(id):
 				swatches(id,title)
 			else:
@@ -259,7 +263,7 @@ func swatches(id: String, title: String) -> void:
 	var grid := GridContainer.new()
 	grid.columns=6
 	items.add_child(grid)
-	var colors: Array = [Design.COLORS[id]]
+	var colors: Array = [Design.colors_for(actor.data)[id]]
 	for shade in PALETTE+[actor.data[id]]:
 		if not colors.has(shade):
 			colors.append(shade)
@@ -312,7 +316,7 @@ func pick(id: String, option: String) -> void:
 
 func outfit(sunset: bool) -> void:
 	var next: Dictionary = actor.data.duplicate()
-	var look := Design.clean(Design.SUNSET if sunset else {})
+	var look := Design.defaults(actor.data,sunset)
 	for id in Design.GROUPS.outfit:
 		next[id]=look[id]
 	change(next)

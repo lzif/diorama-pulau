@@ -15,12 +15,18 @@ func run() -> void:
 	var camera: Camera3D = stage.get_node("Camera")
 	var dir := "res://naia/thumbs/"
 	DirAccess.make_dir_recursive_absolute(dir)
-	for id in ["preset"]+Design.CHOICES.keys():
-		var options: Array = Design.PRESETS.keys() if id=="preset" else Design.CHOICES[id]
+	var only_kirana := OS.get_cmdline_user_args().has("kirana")
+	var catalog := Design.KIRANA_CHOICES if only_kirana else Design.CHOICES
+	for id in ["preset"]+catalog.keys():
+		var options: Array = Design.PRESETS.keys() if id=="preset" else catalog[id]
 		for option in options:
+			if id=="preset" and only_kirana != (option=="Kirana"):
+				continue
 			var look: Dictionary = Design.PRESETS[option] if id=="preset" else {}
 			if id != "preset":
-				if option in Design.SUNSET.values():
+				if only_kirana:
+					look = Design.PRESETS.Kirana.duplicate()
+				elif option in Design.SUNSET.values():
 					look = Design.SUNSET.duplicate()
 				look[id] = option
 			actor.apply_design(look)
@@ -36,6 +42,16 @@ func run() -> void:
 					at = Vector3(0,.127,.986)
 					angle = 39
 				"accessory": at = Vector3(.26 if option=="Watch" else -.246,.86,.39)
+			if only_kirana:
+				match id:
+					"preset","bangs": at = Vector3(0,1.563,.817)
+					"back": at = Vector3(0,1.56,.9)
+					"top": at = Vector3(0,1.32,.93)
+					"bottom": at = Vector3(0,.95,1.26)
+					"shoes": at = Vector3(0,.16,1.02)
+					"accessory":
+						at = Vector3(.058,1.523,.253)
+						angle = -4
 			camera.position = at
 			actor.rotation_degrees.y = angle
 			for i in 3:
