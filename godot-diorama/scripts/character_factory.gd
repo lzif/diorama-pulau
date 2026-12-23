@@ -24,6 +24,15 @@ const INK := Color("301f26")
 const JOINTS := ["base", "body", "head", "arm_l", "arm_r", "leg_l", "leg_r", "eyes"]
 
 
+# Sakelar probe. Matikan untuk merender ulang seluruh dunia dengan figur asli.
+const ADULT := true
+const HIP_Y := 0.62 if ADULT else 0.55
+const HEAD_Y := 1.32 if ADULT else 1.5
+const LIFT := 0.18
+const COAT_FIT := Transform3D(Basis(Vector3(0.74, 0, 0), Vector3(0, 0.77, 0), Vector3(0, 0, 0.74)),
+	Vector3(0, 0.19, 0))
+
+
 static func hood_color_for(person_id: int) -> Color:
 	return HOOD_COLORS[abs(person_id - 1) % HOOD_COLORS.size()]
 
@@ -38,9 +47,9 @@ static func make_chibi(rng: RandomNumberGenerator, hooded: bool = false,
 	var skel := Skeleton3D.new()
 	var binding := Skin.new()
 	var parts := {"root": skel, "offset": identity_id * 0.77}
-	var origins := [Vector3.ZERO, Vector3.ZERO, Vector3(0, 1.5, 0),
+	var origins := [Vector3.ZERO, Vector3.ZERO, Vector3(0, HEAD_Y, 0),
 		Vector3(-0.32, 1.03, 0), Vector3(0.32, 1.03, 0),
-		Vector3(-0.145, 0.55, 0), Vector3(0.145, 0.55, 0), Vector3(0, -0.04, 0)]
+		Vector3(-0.145, HIP_Y, 0), Vector3(0.145, HIP_Y, 0), Vector3(0, -0.04, 0)]
 	for i in JOINTS.size():
 		skel.add_bone(JOINTS[i])
 		binding.add_bind(i, Transform3D.IDENTITY)
@@ -55,6 +64,18 @@ static func make_chibi(rng: RandomNumberGenerator, hooded: bool = false,
 			skel.add_child(pivot)
 		else:
 			parts[JOINTS[parent]].add_child(pivot)
+	if ADULT:
+		# Naikkan titik genggam bersama bahu. Alas tetap di tanah, busana
+		# dan aksesori badan memakai satu transform tanpa mengubah sendi anak.
+		skel.position.y = LIFT
+		binding.set_bind_pose(0, Transform3D(Basis.IDENTITY, Vector3.DOWN * LIFT))
+		binding.set_bind_pose(1, COAT_FIT)
+		parts.head.scale = Vector3(0.41, 0.46, 0.43)
+		for i in 2:
+			var side := -1.0 if i == 0 else 1.0
+			parts[JOINTS[3 + i]].position.x = side * 0.258
+			parts[JOINTS[5 + i]].position.x = side * 0.109
+			binding.set_bind_pose(3 + i, Transform3D.IDENTITY.scaled(Vector3(0.7, 1, 0.7)))
 	var skin: Color = SKIN_TONES[rng.randi_range(0, SKIN_TONES.size() - 1)]
 	var tunic: Color = cloth if cloth.a > 0.0 else CLOTHES[rng.randi_range(0, CLOTHES.size() - 1)]
 	var hair: Color = HAIR[rng.randi_range(0, HAIR.size() - 1)]
@@ -69,14 +90,21 @@ static func make_chibi(rng: RandomNumberGenerator, hooded: bool = false,
 		[0.087, 0.032, 0.032]], Color("607d60"), 16)
 	for i in 2:
 		m.joint = 5 + i
-		_boot(m)
+		if ADULT:
+			_long_boot(m)
+		else:
+			_boot(m)
 		m.joint = 3 + i
 		_sleeve(m, skin, tunic, trim)
 	m.joint = 1
+	if ADULT:
+		m.profile(Vector3.ZERO, [[1.14, 0.146, 0.14], [1.26, 0.114, 0.11],
+			[1.36, 0.12, 0.12]], skin, 10)
 	_coat(m, tunic, trim)
 	if hooded:
 		Wardrobe.satchel(m)
-		Geo.sphere(parts.body, Vector3(0.311, 0.803, -0.344), 0.073, BRASS,
+		var lamp := Vector3(0.311, 0.803, -0.344)
+		Geo.sphere(parts.body, COAT_FIT * lamp if ADULT else lamp, 0.054 if ADULT else 0.073, BRASS,
 			Vector3(1, 1.32, 1), Geo.emissive_mat(Color("ffb54e"), 2.8))
 	else:
 		Wardrobe.apron(m, job, trim)
@@ -90,6 +118,17 @@ static func make_chibi(rng: RandomNumberGenerator, hooded: bool = false,
 	m.mount(skel, binding)
 	update_skin(parts)
 	return parts
+
+
+static func _long_boot(m: Carving) -> void:
+	m.profile(Vector3.ZERO, [[-0.492, 0.078, 0.085], [-0.348, 0.089, 0.096],
+		[-0.284, 0.084, 0.096], [-0.12, 0.104, 0.113], [0.035, 0.104, 0.114]],
+		Color("3f424f"), 10)
+	m.profile(Vector3.ZERO, [[-0.714, 0.091, 0.131, 0.041],
+		[-0.676, 0.099, 0.15, 0.048], [-0.632, 0.096, 0.14, 0.042],
+		[-0.583, 0.082, 0.095], [-0.429, 0.098, 0.109]], LEATHER, 8)
+	m.band(Vector3(0, -0.69, 0.048), Vector3(0.101, 0.021, 0.152), WALNUT, Vector3.ZERO, 8)
+	m.band(Vector3(0, -0.445, 0), Vector3(0.104, 0.029, 0.115), Color("bd7641"), Vector3.ZERO, 8)
 
 
 static func _boot(m: Carving) -> void:
@@ -131,7 +170,7 @@ static func _portrait(m: Carving, skin: Color, hair: Color, style: int, job: Str
 	m.profile(Vector3.ZERO, [[-0.348, 0.142, 0.16], [-0.292, 0.283, 0.267],
 		[-0.195, 0.376, 0.357], [-0.079, 0.409, 0.391], [0.045, 0.414, 0.39],
 		[0.212, 0.365, 0.353], [0.33, 0.246, 0.265], [0.37, 0.123, 0.12]], skin, 16)
-	var blush := skin.lerp(Color("d25142"), 0.47)
+	var blush := skin.lerp(Color("d25142"), 0.22 if ADULT else 0.47)
 	for s in [-1.0, 1.0]:
 		m.bead(Vector3(s * 0.395, -0.084, 0.025), Vector3(0.081, 0.105, 0.082), skin)
 		m.bead(Vector3(s * 0.236, -0.13, 0.305), Vector3(0.073, 0.042, 0.021),
@@ -161,7 +200,7 @@ static func _portrait(m: Carving, skin: Color, hair: Color, style: int, job: Str
 
 static func _eyes(m: Carving, style: int) -> void:
 	m.joint = 7
-	var height := 0.067 + (style % 3) * 0.006
+	var height := (0.046 if ADULT else 0.067) + (style % 3) * 0.006
 	for s in [-1.0, 1.0]:
 		m.bead(Vector3(s * 0.15, 0, 0.363), Vector3(0.047, height, 0.025), INK,
 			Vector3(0, s * 0.42, 0), 8)
@@ -178,12 +217,13 @@ static func animate_walk(parts: Dictionary, phase: float, amount: float) -> void
 	parts.body.rotation = Vector3(0.086 * amount + 0.016 * idle, -0.115 * swing, 0.043 * swing)
 	parts.arm_l.rotation = Vector3(0.64 * swing - 0.09 - idle * 0.056, 0, -0.105)
 	parts.arm_r.rotation = Vector3(-0.64 * swing - 0.09 + idle * 0.056, 0, 0.105)
-	parts.leg_l.rotation.x = -0.69 * swing
-	parts.leg_r.rotation.x = 0.69 * swing
-	parts.leg_l.position.y = 0.55 + maxf(rise, 0.0) * 0.056
-	parts.leg_r.position.y = 0.55 + maxf(-rise, 0.0) * 0.056
+	var stride := 0.42 if ADULT else 0.69
+	parts.leg_l.rotation.x = -stride * swing
+	parts.leg_r.rotation.x = stride * swing
+	parts.leg_l.position.y = HIP_Y + maxf(rise, 0.0) * 0.056
+	parts.leg_r.position.y = HIP_Y + maxf(-rise, 0.0) * 0.056
 	parts.head.rotation = Vector3(0.058 * idle + 0.055 * rise, 0.118 * swing, -0.08 * swing)
-	parts.head.position.y = 1.5 + 0.017 * idle
+	parts.head.position.y = HEAD_Y + 0.017 * idle
 	var blink := fposmod(t, 3.8 + fposmod(float(parts.offset), 1.5))
 	parts.eyes.scale.y = maxf(0.11, smoothstep(0.0, 0.086, absf(blink - 0.12)))
 
