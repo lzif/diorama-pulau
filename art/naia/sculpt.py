@@ -75,14 +75,14 @@ def targets(obj, cheek, lips):
                 k = 1 if layer == 0 else (-1 if layer == 1 else 2 * v - 1)
                 taper = sqrt(max(0, 1 - (a / 0.233) ** 2))
                 move("Surprise", -0.313 * x, k * 0.063 * taper, 0.019 + 0.025 * (a / 0.233) ** 2)
-            elif part == "Features" and y < -0.68:
-                move("Surprise", -0.2 * x, -0.061, 0.012)
-            move("Chin", x * 0.108 * g((y + 1.02) / 0.153), -0.084 * g((y + 1.068) / 0.198))
-            move("Cheeks", x * 0.067 * g((y + 0.404) / 0.254) * min(1, max(0, (a - 0.26) / 0.25)))
-            nose = g(x / 0.16) * g((y + 0.322) / 0.148) * min(1, max(0, z * 2))
-            move("Nose", x * 0.22 * nose, -0.034 * nose, 0.068 * nose)
-            lip = g((y + 0.64) / 0.141) * g((x / 0.292) ** 6) * min(1, max(0, z * 2))
-            move("Mouth", x * 0.186 * lip, (y + 0.65) * 0.28 * lip)
+            # Lengthen progressively from below the lip to avoid a pinched chin.
+            length = min(1, max(0, (-y - 0.72) / 0.367))
+            move("Chin", x * 0.085 * g((y + 1.04) / 0.204), -0.081 * length**1.5)
+            move("Cheeks", x * 0.059 * g((y + 0.385) / 0.278) * min(1, max(0, (a - 0.26) / 0.25)))
+            nose = g(x / 0.125) * g((y + 0.376) / 0.113) * min(1, max(0, z * 2))
+            move("Nose", x * 0.20 * nose, -0.021 * nose, 0.038 * nose)
+            lip = g((y + 0.64) / 0.141) * g((x / 0.355) ** 3) * min(1, max(0, z * 2))
+            move("Mouth", x * 0.191 * lip, (y + 0.65) * 0.28 * lip)
 
 
 from mathutils import Vector

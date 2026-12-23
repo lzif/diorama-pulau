@@ -44,16 +44,19 @@ void fragment() {
 	float d = dot(n,normalize(vec3(-.55,.66,.75)));
 	vec3 col = dye;
 	if (region == 1 || region == 2) {
-		float edge = smoothstep(-.13,.063,d);
+		float edge = region == 1 ? smoothstep(-.24,.16,d) : smoothstep(-.13,.063,d);
 		col *= mix(vec3(.959,.704,.696),vec3(1.),edge);
 		if (region == 1) {
 			vec2 q = vec2(abs(UV.x),1.-UV.y);
-			vec2 dist = (q - vec2(.435,-.235))/vec2(.243,.14);
-			col = mix(col,vec3(1.,.306,.402),.43 * exp(-dot(dist,dist)));
+			vec2 dist = (q - vec2(.464,-.232))/vec2(.215,.128);
+			col = mix(col,vec3(1.,.33,.37),.36 * exp(-dot(dist,dist)));
 			col *= mix(vec3(.97,.716,.694),vec3(1.),smoothstep(-.03,.21,.41-q.y));
 			// Soft colour in the lower nose plane, confined to the bridge.
-			vec2 nose = (q-vec2(.023,-.344)) / vec2(.080,.069);
-			col = mix(col,vec3(.953,.434,.41),.40*exp(-dot(nose,nose)));
+			vec2 nose = (q-vec2(.012,-.416)) / vec2(.069,.052);
+			col = mix(col,vec3(.953,.434,.41),.34*exp(-dot(nose,nose)));
+			// Soften the transition where the jaw overlaps the neck.
+			float rim = 1. - smoothstep(.04,.19,abs(dot(n,VIEW)));
+			col = mix(col,vec3(.36,.105,.089),.43*rim*smoothstep(.45,.66,-q.y));
 		} else {
 			float knee = length(vec2((abs(local.x)-.078)*26.,(local.y-.467)*24.));
 			col = mix(col,vec3(.965,.366,.382),.266*exp(-knee*knee));
@@ -70,7 +73,13 @@ void fragment() {
 		col = iris(vec2(x-gaze,mix((1.-UV.y)*(1.+.41*surprise),closed,blink)));
 	} else if (region == 8 && surprise>.5) {
 		float tongue = 1.-smoothstep(.31,.39,length(vec2(.32*UV.x,UV.y-1.074)));
-		col = mix(col,vec3(.54,.102,.119),tongue);
+		col = mix(vec3(.054,.014,.034), vec3(.54,.102,.119), tongue);
+	} else if (region == 9) {
+		// Keep the highlight attached to the lower lip through every morph.
+		vec2 gloss = (UV - vec2(0.,.64)) / vec2(.25,.078);
+		float shine = 1. - smoothstep(.55, 1.1, length(gloss));
+		col = mix(col, vec3(1.,.90,.84), .78 * shine);
+		col *= mix(vec3(1.), vec3(.98,.78,.77), smoothstep(.74,1.,UV.y));
 	} else if (region == 5 || region == 6 || region == 7) {
 		if (region == 7) {
 			float v = 1. - UV.y - abs(sin(UV.x*2.*PI))*.124;

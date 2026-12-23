@@ -123,8 +123,8 @@ class Part:
             key = obj.shape_key_add(name="Relax")
             for point in key.data:
                 x, z, y = point.co
-                lip = bell((10 * y - 14.97) / 0.103) * bell((x / 0.027) ** 6) * max(0, min(1, -z * 30))
-                point.co.z -= 0.0052 * (x / 0.023) ** 2 * lip
+                lip = bell((10 * y - 14.97) / 0.103) * bell((x / 0.032) ** 4) * max(0, min(1, -z * 30))
+                point.co.z -= 0.0055 * (x / 0.023) ** 2 * lip
         targets(obj, cheek, getattr(self, "lips", {}))
         obj.modifiers.new("Skin", "ARMATURE").object = rig
         obj.parent = rig
@@ -153,25 +153,28 @@ def bell(t):
 
 # Jaw to crown: height, half-width, front and back depth, nose relief.
 sections = [
-    (-1.087, 0.012, 0.663, 0.652, 0),
-    (-1.056, 0.131, 0.752, 0.467, 0),
-    (-1.006, 0.222, 0.784, 0.30, 0),
-    (-0.949, 0.312, 0.802, 0.12, 0),
-    (-0.875, 0.413, 0.797, -0.045, 0),
-    (-0.797, 0.491, 0.788, -0.23, 0),
-    (-0.729, 0.556, 0.792, -0.381, 0),
-    (-0.687, 0.596, 0.80, -0.445, 0),
-    (-0.654, 0.617, 0.805, -0.508, 0),
-    (-0.617, 0.638, 0.815, -0.576, 0),
-    (-0.565, 0.671, 0.815, -0.645, 0),
-    (-0.487, 0.711, 0.798, -0.734, 0.010),
-    (-0.431, 0.735, 0.795, -0.786, 0.06),
-    (-0.391, 0.751, 0.797, -0.821, 0.126),
-    (-0.347, 0.767, 0.799, -0.859, 0.156),
-    (-0.300, 0.779, 0.803, -0.89, 0.155),
-    (-0.229, 0.795, 0.806, -0.911, 0.13),
-    (-0.11, 0.81, 0.801, -0.951, 0.059),
-    (0.02, 0.814, 0.814, -0.97, 0.017),
+    (-1.087, 0.009, 0.761, 0.751, 0),
+    (-1.063, 0.096, 0.794, 0.553, 0),
+    (-1.013, 0.191, 0.806, 0.368, 0),
+    (-0.947, 0.297, 0.811, 0.177, 0),
+    (-0.875, 0.389, 0.812, -0.023, 0),
+    (-0.807, 0.465, 0.810, -0.20, 0),
+    (-0.753, 0.515, 0.806, -0.324, 0),
+    (-0.708, 0.550, 0.804, -0.418, 0),
+    (-0.680, 0.570, 0.805, -0.471, 0),
+    (-0.654, 0.587, 0.810, -0.517, 0),
+    (-0.628, 0.603, 0.814, -0.559, 0),
+    (-0.597, 0.620, 0.816, -0.605, 0),
+    (-0.553, 0.642, 0.818, -0.659, 0),
+    (-0.503, 0.665, 0.815, -0.713, 0.003),
+    (-0.460, 0.683, 0.810, -0.752, 0.024),
+    (-0.420, 0.699, 0.804, -0.788, 0.067),
+    (-0.381, 0.713, 0.800, -0.82, 0.100),
+    (-0.351, 0.723, 0.798, -0.843, 0.103),
+    (-0.308, 0.737, 0.797, -0.868, 0.083),
+    (-0.232, 0.76, 0.798, -0.91, 0.044),
+    (-0.116, 0.79, 0.802, -0.95, 0.021),
+    (0.02, 0.812, 0.816, -0.97, 0.014),
     (0.18, 0.821, 0.865, -0.99, 0),
     (0.4, 0.822, 0.888, -1, 0),
     (0.65, 0.793, 0.83, -0.977, 0),
@@ -195,21 +198,23 @@ def lip_relief(x, y):
     width = bell(x / 0.163)
     cupid = 0.005 * bell((abs(x) - 0.057) / 0.043)
     return width * (
-        0.033 * bell((d - 0.024 - cupid) / 0.036)
-        + 0.043 * bell((d + 0.04) / 0.039)
-        - 0.004 * bell(d / 0.014)
+        0.037 * bell((d - 0.026 - cupid) / 0.037)
+        + 0.039 * bell((d + 0.042) / 0.033)
+        - 0.009 * bell(d / 0.015)
     )
 
 
 def depth(x, y, w, front, back, nose):
     r = min(abs(x) / w, 1)
-    z = (front + back) / 2 + (front - back) / 2 * sqrt(1 - r ** (2.65 + 1.15 * bell(y / 0.229)))
-    z += nose * bell(x / (0.084 + 0.044 * bell((y + 0.35) / 0.10)))
-    z += 0.021 * bell((abs(x) - 0.41) / 0.23) * bell((y + 0.267) / 0.13)
-    z -= 0.021 * bell((abs(x) - 0.34) / 0.21) * bell(y / 0.104)
+    # A flatter socket above a rounded lower face lets the mouth wrap into profile.
+    power = 2.65 + 1.01 * bell(y / 0.229) - 0.83 * bell((y + 0.655) / 0.217)
+    z = (front + back) / 2 + (front - back) / 2 * sqrt(1 - r**power)
+    z += nose * bell(x / (0.070 + 0.032 * bell((y + 0.41) / 0.077)))
+    z += 0.015 * bell((abs(x) - 0.405) / 0.208) * bell((y + 0.239) / 0.155)
+    z -= 0.078 * bell((abs(x) - 0.407) / 0.256) * bell(y / 0.143)
     z += lip_relief(x, y)
     # The lip corners turn back into the face, leaving a visible smile in profile.
-    z -= 0.036 * bell((abs(x) - 0.217) / 0.115) * bell((y + 0.623) / 0.087)
+    z -= 0.047 * bell((abs(x) - 0.290) / 0.185) * bell((y + 0.645) / 0.171)
     z += 0.013 * bell(x / 0.151) * bell((y + 0.586) / 0.099)
 
     z -= 0.009 * bell((abs(x) - 0.49) / 0.108) * bell(y / 0.137)
@@ -233,11 +238,12 @@ def skull(u, v, jaw=0):
     z = depth(x, y, w, front, back, nose) if cos(a) >= 0 else (front + back + (front - back) * cos(a)) / 2
     # Lift the mandibular plane towards the ear without pulling open
     # the nearly coincident poles at the tip of the chin.
-    y += 0.165 * bell((y + 0.984) / 0.331) * max(0, 0.67 - z) ** 1.24
+    run = max(0, 0.775 - z)
+    y += 0.283 * bell((y + 1.064) / 0.342) * run / (1 + 0.34 * run * run)
     # Preserve the attachment area of the separate lip and smile surfaces.
-    side = min(1.0, max(0.0, (abs(x) - 0.26) / 0.21))
-    jaw_weight = side * side * (3 - 2 * side) * bell((y + 0.76) / 0.242)
-    return (x * (1 + jaw * 0.108 * jaw_weight), y, z)
+    side = min(1.0, max(0.0, (0.70 - z) / 0.35))
+    jaw_weight = side * side * (3 - 2 * side) * bell((y + 0.742) / 0.308)
+    return (x * (1 + jaw * 0.088 * jaw_weight), y, z)
 
 
 face = Part("Face", "JawWidth")
@@ -248,11 +254,11 @@ sclera = material("Glass", "fff3f1")
 wine = material("Wine", "883e4b")
 brow = material("Umber", "945851")
 petal = material("Petal", "f89a9e")
-glint = material("Light", "fffafb")
 eyes = Part("Eyes", "Blink")
 detail = Part("Features")
 material_upper = material("Rouge", "e99496")
-material_lower = material("Coral", "ffb1b2")
+material_lower = material("Coral", "ffb4ad")
+mouth_line = material("LipLine", "913e46")
 
 
 def stroke(part, mat, s, path, lift=0.014, count=28):
@@ -275,8 +281,8 @@ for s in (-1, 1):
     def opening(u, v, closed=False):
         x, top, low, shut = lid(u)
         y = shut if closed else low + (top - low) * v
-        # Flatten the outer arc and put the corneal apex over the iris.
-        bulge = (0.028 * sin(pi * u) + 0.027 * bell((u - 0.426) / 0.188)) * sin(pi * v) if not closed else 0
+        # Set the apex toward the inner iris so the blue stays visible in profile.
+        bulge = (0.011 * sin(pi * u) + 0.018 * bell((u - 0.266) / 0.204)) * sin(pi * v) if not closed else 0
         return s * x, y, cheek(x, y) + 0.009 + bulge + 0.011 * sin(pi * u)
 
     eyes.grid(
@@ -340,30 +346,34 @@ for s in (-1, 1):
         detail, brow, s, [(0.163, 0.026, 0), (0.277, 0.128, 0.009), (0.489, 0.183, 0.009), (0.62, 0.169, 0)]
     )
     stroke(detail, petal, s, [(0.225, -0.13, 0), (0.37, -0.135, 0.008), (0.531, -0.1, 0)])
-    stroke(detail, wine, s, [(0.04, -0.41, 0), (0.069, -0.404, 0.009), (0.089, -0.393, 0)], 0.005)
+    stroke(
+        detail, material_upper, s, [(0.028, -0.446, 0), (0.049, -0.439, 0.008), (0.072, -0.433, 0)], 0.004
+    )
 
     # Rose vermilion follows the actual lip relief to the corners.
     def mouth(u, v, layer):
         x = s * u * 0.233
         taper = 1 - u**1.8
         if layer == 0:
-            height = (0.026 + 0.013 * bell((u - 0.28) / 0.20)) * taper * v
+            height = (0.030 + 0.011 * bell((u - 0.28) / 0.20)) * taper * v
         elif layer == 1:
-            height = -0.053 * taper * v
+            height = -0.065 * taper * v
         else:
-            height = (v - 0.5) * (0.015 + 0.004 * u) * min(1.0, (1 - u) * 10)
+            height = (v - 0.5) * (0.015 + 0.002 * u) * (1 - u**4)
         y = smile(x) + height
-        return x, y, cheek(x, y) + (0.008 if layer == 2 else 0.003) + 0.008 * bell((x - 0.10 * s) / 0.07)
+        # Recess the seam between the two rolls and blend their outer edges
+        # into the skin. Both sides share the same height on the midline.
+        lift = 0.007 if layer == 2 else 0.003
+        lift += 0.007 * bell((abs(x) - 0.10) / 0.07) * (1 if layer == 2 else 1 - v**2)
+        return x, y, cheek(x, y) + lift
 
-    for layer, mat in enumerate([material_upper, material_lower, ink]):
+    for layer, mat in enumerate([material_upper, material_lower, mouth_line]):
         if not hasattr(detail, "lips"):
             detail.lips = {}
         start = len(detail.points)
         detail.grid(mat, 32, 8, lambda u, v: mouth(u, v, layer), flip=(s < 0) != (layer == 1))
         for i in range(start, len(detail.points)):
             detail.lips[i] = (layer, ((i - start) // 33) / 8)
-    stroke(detail, petal, s, [(0, -0.735, 0.009), (0.068, -0.729, 0.011), (0.113, -0.712, 0)], 0.005)
-stroke(detail, glint, 1, [(-0.054, -0.695, 0), (-0.006, -0.696, 0.009), (0.045, -0.691, 0)], 0.006)
 stroke(detail, ink, -1, [(0.498, -0.215, 0), (0.51, -0.215, 0.024), (0.522, -0.215, 0)])
 eyes.finish()
 detail.finish()

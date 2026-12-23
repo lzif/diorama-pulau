@@ -52,7 +52,10 @@ func _ready() -> void:
 					&"Wrap", &"Loafers", &"Cuff", &"Boots", &"Watch", &"Flare": region = 5
 					&"Knit": region = 7 if source.resource_name == "Jersey" else 5
 					&"Ribbon": region = 6
-					&"Features": region = 8 if source.resource_name == "Ink" else 0
+					&"Features":
+						match source.resource_name:
+							"LipLine": region = 8
+							"Coral": region = 9
 					&"Waves", &"Bob", &"Knot", &"Fringe", &"Sweep": region = 4
 					&"Eyes": region = 3 if source.resource_name == "Glass" else 0
 				mat.set_shader_parameter("region", region)
