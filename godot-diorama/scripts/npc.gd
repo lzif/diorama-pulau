@@ -88,10 +88,17 @@ func bind_person(p: RefCounted, seed_value: int) -> void:
 	_snap_to = p.pos
 
 
+func set_outfit(state: int) -> bool:
+	return not _parts.is_empty() and Factory.set_outfit(_parts, state)
+
+
 ## Penunjukan jabatan mengganti busana saja, bukan posisi atau jadwal.
 func _dress() -> void:
 	var facing := 0.0
+	var outfit := Factory.Outfit.FULL
 	if not _parts.is_empty():
+		if _parts.identity_id == person.person_id:
+			outfit = _parts.outfit
 		facing = _parts.root.rotation.y
 		_parts.root.hide()
 		_parts.root.queue_free()
@@ -99,6 +106,7 @@ func _dress() -> void:
 	_rng.seed = _look_seed
 	_parts = Factory.make_chibi(_rng, false, Color.TRANSPARENT, _job, person.person_id)
 	add_child(_parts.root)
+	set_outfit(outfit)
 	_parts.root.rotation.y = facing
 	scale = Vector3.ONE * _rng.randf_range(0.88, 1.05)
 	_carry = null

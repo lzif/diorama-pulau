@@ -26,6 +26,7 @@ const JOINTS := ["base", "body", "head", "arm_l", "arm_r", "leg_l", "leg_r", "ey
 
 # Sakelar probe. Matikan untuk merender ulang seluruh dunia dengan figur asli.
 const ADULT := true
+enum Outfit { FULL, LIFTED, WRAP, NUDE }
 const HIP_Y := 0.62 if ADULT else 0.55
 const HEAD_Y := 1.32 if ADULT else 1.5
 const LIFT := 0.18
@@ -47,7 +48,7 @@ static func make_chibi(rng: RandomNumberGenerator, hooded: bool = false,
 		identity_id: int = 1) -> Dictionary:
 	var skel := Skeleton3D.new()
 	var binding := Skin.new()
-	var parts := {"root": skel, "offset": identity_id * 0.77}
+	var parts := {"root": skel, "identity_id": identity_id, "offset": identity_id * 0.77}
 	var origins := [Vector3.ZERO, Vector3.ZERO, Vector3(0, HEAD_Y, 0),
 		Vector3(-0.32, 1.03, 0), Vector3(0.32, 1.03, 0),
 		Vector3(-0.145, HIP_Y, 0), Vector3(0.145, HIP_Y, 0), Vector3(0, -0.04, 0)]
@@ -82,6 +83,37 @@ static func make_chibi(rng: RandomNumberGenerator, hooded: bool = false,
 	var tunic: Color = cloth if cloth.a > 0.0 else CLOTHES[rng.randi_range(0, CLOTHES.size() - 1)]
 	var hair: Color = HAIR[rng.randi_range(0, HAIR.size() - 1)]
 	var style := rng.randi_range(0, 5)
+	# Ikat hasil undian sekali. Berganti pakaian tidak menyentuh RNG atau pose.
+	parts.carve = _carve.bind(skin, tunic, hair, style, job, hooded, identity_id)
+	parts.outfit = Outfit.FULL
+	if hooded:
+		var lamp := Vector3(0.311, 0.803, -0.344)
+		parts.lamp = Geo.sphere(parts.body, COAT_FIT * lamp if ADULT else lamp,
+			0.054 if ADULT else 0.073, BRASS, Vector3(1, 1.32, 1),
+			Geo.emissive_mat(Color("ffb54e"), 2.8))
+	var carving: Carving = parts.carve.call(parts.outfit)
+	parts.figure = carving.mount(skel, binding)
+	update_skin(parts)
+	return parts
+
+
+## Ganti hanya resource mesh. Pivot, Skin, alat dan kedipan tetap di tempat.
+static func set_outfit(parts: Dictionary, state: int) -> bool:
+	if state < Outfit.FULL or state > Outfit.NUDE or (not ADULT and state != Outfit.FULL):
+		return false
+	if parts.outfit == state:
+		return true
+	var carving: Carving = parts.carve.call(state)
+	parts.figure.mesh = carving.build_mesh(true)
+	parts.outfit = state
+	if parts.has("lamp"):
+		parts.lamp.visible = state in [Outfit.FULL, Outfit.LIFTED]
+	return true
+
+
+static func _carve(state: int, skin: Color, tunic: Color, hair: Color, style: int,
+		job: String, hooded: bool, identity_id: int) -> Carving:
+	var dressed := state in [Outfit.FULL, Outfit.LIFTED]
 	var trim := scarf_color_for(identity_id) if hooded else Wardrobe.color_for(job)
 	var m := Carving.new()
 	# Alas tipis berpinggir emas supaya sepatu terlihat utuh saat melangkah.
@@ -92,41 +124,91 @@ static func make_chibi(rng: RandomNumberGenerator, hooded: bool = false,
 		[0.087, 0.032, 0.032]], Color("607d60"), 16)
 	for i in 2:
 		m.joint = 5 + i
-		if ADULT:
-			_long_boot(m)
-		else:
+		if not ADULT:
 			_boot(m)
+		elif dressed:
+			_long_boot(m, state == Outfit.LIFTED)
+		else:
+			_bare_leg(m, skin)
 		m.joint = 3 + i
-		_sleeve(m, skin, tunic, trim)
+		if dressed:
+			_sleeve(m, tunic, trim)
+		else:
+			m.profile(Vector3.ZERO, [[-0.405, 0.078, 0.076, 0.06],
+				[-0.31, 0.093, 0.096, 0.03], [-0.22, 0.098, 0.095],
+				[-0.09, 0.11, 0.112], [0.009, 0.115, 0.114],
+				[0.054, 0.082, 0.079], [0.067, 0.041, 0.04]], skin)
+		m.bead(Vector3(0, -0.435, 0.065), Vector3(0.098, 0.111, 0.111), skin)
 	m.joint = 1
 	if ADULT:
 		m.profile(Vector3.ZERO, [[1.14, 0.146, 0.14], [1.26, 0.114, 0.11],
 			[1.36, 0.12, 0.12]], skin, 10)
-	_coat(m, tunic, trim)
-	if hooded:
-		Wardrobe.satchel(m)
-		var lamp := Vector3(0.311, 0.803, -0.344)
-		Geo.sphere(parts.body, COAT_FIT * lamp if ADULT else lamp, 0.054 if ADULT else 0.073, BRASS,
-			Vector3(1, 1.32, 1), Geo.emissive_mat(Color("ffb54e"), 2.8))
+	if dressed:
+		_coat(m, tunic, trim, state == Outfit.LIFTED)
+		if hooded:
+			Wardrobe.satchel(m)
+		elif state == Outfit.FULL:
+			Wardrobe.apron(m, job, trim)
+		if state == Outfit.LIFTED:
+			# Pinggang celana di atas kedua pangkal kaki.
+			m.profile(Vector3.ZERO, [[0.44, 0.24, 0.164], [0.52, 0.293, 0.21],
+				[0.618, 0.267, 0.195]], Color("3f424f"), 12)
+			m.band(Vector3(0, 0.61, 0), Vector3(0.288, 0.034, 0.221), WALNUT, Vector3.ZERO, 12)
+			m.band(Vector3(0, 0.61, 0.225), Vector3(0.063, 0.02, 0.046), BRASS, Vector3(PI / 2, 0, 0), 6)
+			m.profile(Vector3.ZERO, [[0.59, 0.245, 0.18], [0.7, 0.23, 0.169],
+				[0.93, 0.272, 0.2]], skin, 12)
 	else:
-		Wardrobe.apron(m, job, trim)
+		# Pahatan polos, dari panggul ke leher dalam ruang lokal COAT_FIT.
+		m.profile(Vector3.ZERO, [[0.434, 0.147, 0.131], [0.512, 0.269, 0.194],
+			[0.585, 0.279, 0.199], [0.707, 0.23, 0.169], [0.862, 0.259, 0.193],
+			[0.985, 0.302, 0.217], [1.083, 0.346, 0.184], [1.147, 0.31, 0.14],
+			[1.198, 0.133, 0.125]], skin, 16)
+		if state == Outfit.WRAP:
+			_wrap(m, tunic, trim)
 	m.joint = 2
 	_portrait(m, skin, hair, style, job)
-	if hooded:
+	if hooded and dressed:
 		Wardrobe.hood(m, hood_color_for(identity_id))
 	else:
-		if ADULT and job in ["penggembala", "tukang kayu", ""]:
+		if ADULT and (not dressed or job in ["penggembala", "tukang kayu", ""]):
 			m.bead(Vector3(0, 0.256, 0), Vector3(0.396, 0.181, 0.374), hair, Vector3.ZERO, 12)
-		Wardrobe.hat(m, job, trim, hair, style)
+		if dressed:
+			Wardrobe.hat(m, job, trim, hair, style)
+		else:
+			if not hooded and job in ["penggembala", "tukang kayu", ""]:
+				m.bead(Vector3(0, 0.449, -0.206), Vector3(0.161, 0.194, 0.178), hair)
+			Wardrobe.back_hair(m, hair, style)
 	_eyes(m, style)
-	m.mount(skel, binding)
-	update_skin(parts)
-	return parts
+	return m
 
 
-static func _long_boot(m: Carving) -> void:
+static func _bare_leg(m: Carving, skin: Color) -> void:
+	# Bidang telapak memakai titik kontak yang sama dengan _plant.
+	m.profile(Vector3.ZERO, [[-0.714, 0.075, 0.131, 0.041],
+		[-0.689, 0.081, 0.134, 0.043], [-0.659, 0.074, 0.116, 0.039],
+		[-0.61, 0.059, 0.069], [-0.55, 0.059, 0.066],
+		[-0.415, 0.081, 0.086, -0.009], [-0.323, 0.075, 0.08],
+		[-0.165, 0.094, 0.101], [-0.081, 0.102, 0.115],
+		[-0.022, 0.091, 0.093], [0.019, 0.048, 0.05]], skin, 12)
+
+
+static func _wrap(m: Carving, cloth: Color, trim: Color) -> void:
+	m.profile(Vector3.ZERO, [[0.333, 0.354, 0.316], [0.493, 0.331, 0.268],
+		[0.592, 0.315, 0.252], [0.714, 0.265, 0.2]], cloth, 16)
+	m.band(Vector3(0, 0.364, 0), Vector3(0.357, 0.019, 0.313), LINEN, Vector3.ZERO, 16)
+	m.band(Vector3(0, 0.682, 0), Vector3(0.306, 0.05, 0.245), trim, Vector3.ZERO, 16)
+	# Ujung simpul mengikuti lengkung kain dari kelim ke pinggang.
+	m.profile(Vector3.ZERO, [[0.36, 0.018, 0.016, 0.306, 0.031],
+		[0.401, 0.06, 0.026, 0.289, 0.061], [0.51, 0.055, 0.029, 0.253, 0.103],
+		[0.61, 0.046, 0.029, 0.223, 0.135], [0.667, 0.032, 0.022, 0.218, 0.141]],
+		trim, 10)
+	m.bead(Vector3(0.138, 0.664, 0.214), Vector3(0.09, 0.066, 0.073), trim.lightened(0.15))
+
+
+static func _long_boot(m: Carving, lifted: bool) -> void:
 	m.profile(Vector3.ZERO, [[-0.492, 0.078, 0.085], [-0.348, 0.089, 0.096],
-		[-0.284, 0.084, 0.096], [-0.12, 0.104, 0.113], [0.035, 0.104, 0.114]],
+		[-0.284, 0.084, 0.096], [-0.12, 0.104, 0.113],
+		[-0.035, 0.083, 0.085] if lifted else [0.035, 0.104, 0.114]],
 		Color("3f424f"), 10)
 	m.profile(Vector3.ZERO, [[-0.714, 0.091, 0.131, 0.041],
 		[-0.676, 0.099, 0.15, 0.048], [-0.632, 0.096, 0.14, 0.042],
@@ -145,24 +227,30 @@ static func _boot(m: Carving) -> void:
 	m.band(Vector3(0, -0.227, 0), Vector3(0.134, 0.036, 0.145), Color("bd7641"), Vector3.ZERO, 8)
 
 
-static func _sleeve(m: Carving, skin: Color, cloth: Color, trim: Color) -> void:
+static func _sleeve(m: Carving, cloth: Color, trim: Color) -> void:
 	m.profile(Vector3.ZERO, [[-0.367, 0.091, 0.1, 0.046], [-0.294, 0.119, 0.12, 0.02],
 		[-0.11, 0.132, 0.135], [0.045, 0.121, 0.123], [0.098, 0.055, 0.057]],
 		cloth.darkened(0.06), 8)
 	m.band(Vector3(0, -0.327, 0.04), Vector3(0.115, 0.05, 0.12), LINEN, Vector3.ZERO, 8)
 	m.band(Vector3(0, -0.29, 0.04), Vector3(0.119, 0.021, 0.122), trim, Vector3.ZERO, 8)
-	m.bead(Vector3(0, -0.435, 0.065), Vector3(0.098, 0.111, 0.111), skin)
 
 
-static func _coat(m: Carving, cloth: Color, trim: Color) -> void:
-	m.profile(Vector3.ZERO, [[0.43, 0.288, 0.231], [0.475, 0.325, 0.255],
-		[0.705, 0.278, 0.213], [0.895, 0.302, 0.225],
-		[1.051, 0.297, 0.218], [1.134, 0.165, 0.144]], cloth, 12)
-	m.band(Vector3(0, 0.497, 0), Vector3(0.324, 0.026, 0.253), trim, Vector3.ZERO, 12)
-	m.band(Vector3(0, 0.675, 0), Vector3(0.302, 0.055, 0.231), WALNUT, Vector3.ZERO, 12)
-	m.band(Vector3(0, 0.675, 0.23), Vector3(0.076, 0.024, 0.065), BRASS, Vector3(PI / 2, 0, 0), 6)
-	for y in [0.82, 0.93]:
-		m.bead(Vector3(0, y, 0.224), Vector3(0.031, 0.031, 0.025), BRASS)
+static func _coat(m: Carving, cloth: Color, trim: Color, lifted: bool) -> void:
+	if lifted:
+		m.profile(Vector3.ZERO, [[0.836, 0.304, 0.236], [0.893, 0.32, 0.241],
+			[1.051, 0.297, 0.218], [1.134, 0.165, 0.144]], cloth, 12)
+		m.profile(Vector3(0, 0.85, 0), [[-0.04, 0.301, 0.233], [-0.018, 0.328, 0.253],
+			[0.022, 0.33, 0.254], [0.043, 0.31, 0.234]], trim, 12, Vector3(0, 0, 0.062))
+		m.bead(Vector3(0, 0.943, 0.235), Vector3(0.031, 0.031, 0.025), BRASS)
+	else:
+		m.profile(Vector3.ZERO, [[0.43, 0.288, 0.231], [0.475, 0.325, 0.255],
+			[0.705, 0.278, 0.213], [0.895, 0.302, 0.225],
+			[1.051, 0.297, 0.218], [1.134, 0.165, 0.144]], cloth, 12)
+		m.band(Vector3(0, 0.497, 0), Vector3(0.324, 0.026, 0.253), trim, Vector3.ZERO, 12)
+		m.band(Vector3(0, 0.675, 0), Vector3(0.302, 0.055, 0.231), WALNUT, Vector3.ZERO, 12)
+		m.band(Vector3(0, 0.675, 0.23), Vector3(0.076, 0.024, 0.065), BRASS, Vector3(PI / 2, 0, 0), 6)
+		for y in [0.82, 0.93]:
+			m.bead(Vector3(0, y, 0.224), Vector3(0.031, 0.031, 0.025), BRASS)
 	m.profile(Vector3.ZERO, [[1.024, 0.215, 0.235], [1.077, 0.353, 0.29],
 		[1.155, 0.357, 0.305], [1.226, 0.235, 0.203]], trim, 12)
 	m.bead(Vector3(-0.14, 1.092, 0.266), Vector3(0.096, 0.082, 0.059), trim.lightened(0.08))

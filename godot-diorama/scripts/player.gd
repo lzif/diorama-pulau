@@ -71,6 +71,10 @@ func set_face_identity(person_id: int) -> void:
 		(_tools[key] as Node3D).visible = key == _work_tool
 
 
+func set_outfit(state: int) -> bool:
+	return not _parts.is_empty() and Factory.set_outfit(_parts, state)
+
+
 func _build_tools() -> void:
 	var arm_r := _parts["arm_r"] as Node3D
 	for kind in ["kapak", "palu", "sekop"]:

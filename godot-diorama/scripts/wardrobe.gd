@@ -146,6 +146,10 @@ static func hat(m: Carving, job: String, trim: Color, hair: Color, style: int) -
 			m.band(Vector3(0, 0.362, -0.151), Vector3(0.19, 0.026, 0.223), BRASS)
 			if job == "penggembala":
 				_sprig(m, Vector3(0.34, 0.209, 0.197))
+	back_hair(m, hair, style)
+
+
+static func back_hair(m: Carving, hair: Color, style: int) -> void:
 	for i in (3 if style < 3 else 5):
 		var a := (i - (1 if style < 3 else 2)) * 0.4
 		m.bead(Vector3(0.35 * sin(a), -0.058, -0.329 * cos(a)),

@@ -110,7 +110,7 @@ func inlay(p: Vector3, contour: Array, depth: float, paint: Color,
 			side, side + 1, side + 2, side + 2, side + 1, side + 3]))
 
 
-func mount(parent: Node3D, skin: Skin = null) -> MeshInstance3D:
+func build_mesh(skinned: bool) -> ArrayMesh:
 	if _paint == null:
 		_paint = StandardMaterial3D.new()
 		_paint.vertex_color_use_as_albedo = true
@@ -123,7 +123,7 @@ func mount(parent: Node3D, skin: Skin = null) -> MeshInstance3D:
 	arrays[Mesh.ARRAY_NORMAL] = _normals
 	arrays[Mesh.ARRAY_COLOR] = _colors
 	arrays[Mesh.ARRAY_INDEX] = _indices
-	if skin != null:
+	if skinned:
 		var weights := PackedFloat32Array()
 		weights.resize(_bones.size())
 		for i in range(0, weights.size(), 4):
@@ -133,8 +133,12 @@ func mount(parent: Node3D, skin: Skin = null) -> MeshInstance3D:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, _paint)
+	return mesh
+
+
+func mount(parent: Node3D, skin: Skin = null) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
+	instance.mesh = build_mesh(skin != null)
 	if skin != null:
 		instance.skin = skin
 		instance.skeleton = NodePath("..")

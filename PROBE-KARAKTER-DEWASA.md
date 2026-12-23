@@ -14,7 +14,96 @@ chibi. Pada malam hari di kedua versi, lampu dan atap lebih menonjol
 daripada warga. Saya tidak akan mengandalkan proporsi tubuh untuk
 menyampaikan usia atau profesi pada zoom ini.
 
-## Perbandingan
+## Empat state pakaian dewasa
+
+Lanjutan dari `8a6b91d`. Urutan di gambar sama dengan baris tabel.
+Keempat pemain memakai ID yang sama dan berdiri bersama dalam satu frame.
+
+![Satu identitas dengan pakaian penuh, tersingkap, kain lilit dan nude](shots-karakter-dewasa/empat-state-berdampingan.png)
+
+| State | Karakter 08.00 | Karakter 21.00 | Dewa 08.00 | Dewa 21.00 |
+|---|---|---|---|---|
+| Pakaian penuh | [Pagi](shots-karakter-dewasa/penuh-karakter-pagi.png) | [Malam](shots-karakter-dewasa/penuh-karakter-malam.png) | [Pagi](shots-karakter-dewasa/penuh-dewa-pagi.png) | [Malam](shots-karakter-dewasa/penuh-dewa-malam.png) |
+| Outfit tersingkap | [Pagi](shots-karakter-dewasa/tersingkap-karakter-pagi.png) | [Malam](shots-karakter-dewasa/tersingkap-karakter-malam.png) | [Pagi](shots-karakter-dewasa/tersingkap-dewa-pagi.png) | [Malam](shots-karakter-dewasa/tersingkap-dewa-malam.png) |
+| Kain lilit | [Pagi](shots-karakter-dewasa/kain-lilit-karakter-pagi.png) | [Malam](shots-karakter-dewasa/kain-lilit-karakter-malam.png) | [Pagi](shots-karakter-dewasa/kain-lilit-dewa-pagi.png) | [Malam](shots-karakter-dewasa/kain-lilit-dewa-malam.png) |
+| Nude | [Pagi](shots-karakter-dewasa/nude-karakter-pagi.png) | [Malam](shots-karakter-dewasa/nude-karakter-malam.png) | [Pagi](shots-karakter-dewasa/nude-dewa-pagi.png) | [Malam](shots-karakter-dewasa/nude-dewa-malam.png) |
+
+- **FULL** adalah bawaan. Tunik, selendang, sepatu, penutup kepala dan perlengkapan mengikuti probe awal.
+- **LIFTED** menggulung tepi tunik ke atas pinggang. Celemek dan mantel profesi dilepas agar lipatan terbaca. Tudung atau topi, selendang, lengan baju, sabuk, celana dan sepatu tetap.
+- **WRAP** memakai kain pendek, simpul dan lis dengan warna tunik serta aksen masing-masing. Rambut dan kaki terlihat.
+- **NUDE** melepas seluruh busana. Tubuh berupa pahatan clay polos tanpa detail anatomi eksplisit. Alat aksi tetap mengikuti tangan. Tas dan lampu pemain hanya muncul pada FULL dan LIFTED.
+
+### Cara mengganti dan mereproduksi
+
+Panggil pada instance pemain atau warga setelah figur dibuat, misalnya
+`npc.set_outfit(Factory.Outfit.WRAP)` dengan `Factory` merujuk ke
+[`character_factory.gd`](godot-diorama/scripts/character_factory.gd).
+Pilihan berlaku sendiri-sendiri. State di luar rentang ditolak dan
+pengulangan state yang sama tidak membuat mesh baru. Chibi hanya menerima FULL.
+
+Factory mengikat hasil undian warna, gaya rambut, profesi dan ID saat
+figur dibuat. Setiap perubahan membangun satu `ArrayMesh` baru pada
+`MeshInstance3D` yang sama. Delapan sendi, `Skin`, pivot, ekspresi dan
+pose tidak direset. Pergantian profesi tetap memakai mekanisme lama yang
+membuat ulang figur, dengan pilihan pakaian dipertahankan untuk ID yang sama.
+Pergantian identitas memulai figur baru dengan pakaian penuh.
+
+Jalankan dari `godot-diorama` dengan Godot 4.8. Pada mesin tanpa layar
+gunakan Xvfb seperti di bawah.
+
+```sh
+XDG_DATA_HOME="$(mktemp -d)" xvfb-run -a godot --rendering-method mobile \
+  --rendering-driver vulkan --resolution 1280x720 --audio-driver Dummy \
+  --fixed-fps 60 -s tests/capture_outfits.gd -- "$PWD/../shots-karakter-dewasa"
+```
+
+[`capture_outfits.gd`](godot-diorama/tests/capture_outfits.gd) membekukan
+simulasi dengan seed 123 dan mengganti pakaian satu pemain serta 24 NPC
+pada 16 frame pembanding. Lima figur di depan sumur A memakai pose probe
+awal, termasuk gestur sapa. Alas diletakkan di permukaan ubin (+0,063).
+Kamera dekat berada 4,85 satuan dari pemain secara horizontal pada tinggi
+2,90 relatif terhadap kaki alas, yaw −0,74 rad. View dewa memakai preset
+pulau. Frame ke-17 memakai empat salinan pemain pada jarak kamera 2,95.
+
+### Biaya gambar empat state
+
+Angka per sel menunjukkan draw call / primitive seluruh adegan pada
+frame keempat setelah pergantian. Jumlah node tetap 706 di ke-16 kondisi.
+View dewa pagi dan malam menghasilkan hitungan yang sama. Biaya membangun
+ulang mesh saat berpindah state belum diukur pada perangkat sasaran.
+
+| State | Karakter pagi | Karakter malam | Dewa |
+|---|---:|---:|---:|
+| Penuh | 114 / 383768 | 91 / 336084 | 295 / 741578 |
+| Tersingkap | 114 / 382204 | 91 / 335348 | 295 / 736234 |
+| Kain lilit | 112 / 379464 | 89 / 332948 | 293 / 730934 |
+| Nude | 112 / 372156 | 89 / 328076 | 293 / 710634 |
+
+### Keterbacaan dan batas probe
+
+Seluruh scope probe dikerjakan. Saya membuka dan memeriksa 17 PNG akhir.
+Setelah koreksi tinggi alas, bahu, lis tunik dan simpul, saya tidak melihat
+bagian tubuh terputus atau menembus pakaian pada gambar tersebut. Pada
+pemeriksaan tambahan dari samping dan belakang, simpul tetap menempel saat
+melangkah dan mengayun kapak. Skrip sementara mengukur 120 fase untuk jalan,
+kapak, palu dan sekop per state, total 1.920 sampel. Titik terendah pasangan
+kaki berada di y 0,073–0,086 dengan sepatu dan 0,082–0,086 tanpa sepatu.
+Seperti pada probe awal, sol sedikit masuk ke alas pada sebagian fase.
+
+Di kamera dekat, lis terangkat dan bidang kulit di atas sabuk membedakan
+dua state pertama. Pada malam hari bagian depan pemain lebih gelap daripada
+pedagang di kanan. Di view dewa, cari sumur di desa kiri. Hilangnya topi
+lebih mudah dikenali daripada perbedaan pakaian penuh dan tersingkap.
+Ukuran figur di zoom ini tidak cukup untuk menilai usia atau memastikan
+keempat state secara andal.
+
+Keempat state tersedia lewat kode pada figur aktif. Probe ini tidak
+menambahkan menu atau penyimpanan state lintas sesi karena permintaan
+berfokus pada figur dan perbandingan visual. Pergantian berlangsung seketika.
+Pemeriksaan pose diam dan beberapa fase gerak belum mencakup setiap
+kemungkinan benturan saat beranimasi.
+
+## Perbandingan awal pada `8a6b91d`
 
 Setiap PNG memuat dua frame asli 1280 × 720, chibi di kiri dan dewasa
 di kanan. Label berada di luar frame. Klik gambar untuk memeriksa detail.
@@ -62,7 +151,7 @@ membuktikan seluruh transisi bebas geser atau benturan.
 
 ## Cara ukur dan biaya gambar
 
-Satu-satunya file kode yang berubah adalah
+Pada probe awal `8a6b91d`, satu-satunya file kode yang berubah adalah
 [`godot-diorama/scripts/character_factory.gd`](godot-diorama/scripts/character_factory.gd).
 `ADULT := true` memilih varian probe untuk pemain dan warga. Ubah ke
 `false` dan jalankan ulang untuk chibi. Keduanya berpakaian penuh.
@@ -111,9 +200,27 @@ sendi kayu kaku dan delapan profesi. Estimasi ini belum mencakup rig baru.
 | Gerak dan pegangan, 2–3 hari | `scripts/npc.gd`, `scripts/player.gd`, `scripts/hand_props.gd` | Sesuaikan pose pada sumbernya, periksa tangan terhadap keranjang dan mangkuk, jangkauan alat, fase kontak, pergantian gestur, langkah di lereng dan pose terbaring. |
 | Regresi dan ukur, 1–2 hari | `tests/test_figurines.gd`, `tests/test_models.gd`, `tests/capture_views.gd`, `tests/profile_lane_e.gd` | Otomatiskan batas sol dan jangkauan, ulangi matriks profesi, jam dan zoom serta ukur biaya pada perangkat sasaran. |
 
+### Tambahan biaya redesign untuk state pakaian
+
+Estimasi tambahan **2–3 hari-orang**, sehingga total redesign dengan
+empat state menjadi **7–11 hari-orang**. Ini perkiraan untuk mematangkan
+probe pada rig sekarang, di luar pembuatan rig baru.
+
+| Pekerjaan tambahan | Hari-orang |
+|---|---:|
+| Sesuaikan lipatan, simpul, rambut dan aksesori untuk delapan profesi pada rentang ukuran warga | 1–1,5 |
+| Uji gerak, pergantian saat membawa alat, identitas dan jabatan pada seluruh varian | 0,5–1 |
+| Ukur jeda saat mengganti banyak mesh sekaligus dan periksa matriks gambar pada perangkat sasaran | 0,5 |
+
 ## Tes headless
 
-**31 suite, 1.451 check lulus, 0 gagal.** Dari `godot-diorama`, jalankan
+**32 suite, 1.650 check lulus, 0 gagal.** Termasuk 199 pemeriksaan baru
+di [`test_outfits.gd`](godot-diorama/tests/test_outfits.gd) untuk pemain
+saat memakai kapak dan delapan profesi saat berjalan. Tes memeriksa
+perubahan mesh, wajah, rig, pose, RNG warga, lampu, alat, kemandirian antar
+figur, input tidak valid, pergantian profesi dan pemulihan mesh awal.
+
+Dari `godot-diorama`, jalankan
 `godot --headless -s tests/test_nama.gd` untuk setiap `test_*.gd` dengan
 `XDG_DATA_HOME` sementara terpisah. Semua skrip tes keluar dengan kode 0
 dan log bersih dari error. Hitungan mengikuti ringkasan tiap suite,
@@ -137,4 +244,4 @@ Pengulangan dan pengukuran sol di atas tidak menambah total.
 | `test_market` | 57 | `test_ux_0111` | 11 |
 | `test_market_stalls` | 25 | `test_workplaces` | 75 |
 | `test_market_ui` | 23 | `test_world_pick` | 29 |
-| `test_models` | 32 | | |
+| `test_models` | 32 | `test_outfits` | 199 |
