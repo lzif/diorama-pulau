@@ -22,7 +22,7 @@ Rasio depan membandingkan rentang luar rambut di Y 842 dengan lebar kulit
 pipi yang terlihat di Y 970. Ini mengukur volume atas. Lebar maksimum
 termasuk helai lepas dicatat terpisah. Jepit dibandingkan dengan lebar
 satu mata dari sudut dalam ke ujung garis atas. Band dibandingkan dengan
-lebar leher di Y 1055. Ukuran diperkirakan dari warna dan tepi piksel.
+lebar leher di Y 1055. Tebal band diambil di X 20, di luar bukaan V. Ukuran diperkirakan dari warna dan tepi piksel.
 Kedalaman profil adalah rentang rambut dari depan ke belakang di Y 842.
 
 | Iterasi | Rambut / pipi | Kedalaman profil | Jepit / mata | Band / leher | Hasil pemeriksaan |
@@ -35,11 +35,62 @@ Kedalaman profil adalah rentang rambut dari depan ke belakang di Y 842.
 | 04 | 1,65 | 247 | 0,60 | 0,11 | Belakang membentuk V, pelipis kembali tebal |
 | 05 | 1,60 | 247 | 0,60 | 0,11 | Telinga kanan terbuka, helai memotong mata |
 | 06 · rambut | 204/130 ≈ 1,57 | 247 | 32/53 ≈ 0,60 | 0,11 | Kedua iris terlihat, lebar maksimum 279 |
+| 07 | 1,57 | 247 | 0,60 | 0,11 | Dagu lebih bulat, kulit menembus helai pelipis |
+| 08 | 1,58 | 247 | 0,60 | 0,09 | Poni menutup celah, cuping terlalu bulat, pengait terpisah di profil |
+| 09 | 1,57 | 247 | 0,60 | 0,08 | Pengait menempel, pantulan kompas terbaca, tepi telinga berbintik |
+| 10 | 1,56 | 246 | 0,60 | 0,08 | Telinga satu permukaan, helai menutup sudut mata kanan |
+| 11 | 204/131 ≈ 1,56 | 247 | 32/53 ≈ 0,60 | 6,7/73 ≈ 0,09 | Iris kanan lebih terbuka, ujung pelipis masih dekat bulu mata |
 
-Checkpoint rambut memperkecil volume atas, memisahkan ujung poni, menggeser
-jepit ke belakang dan menata ulang lapisan teal. Ujung tengkuk masih lebih
-bersudut, celah helai kiri lebih lebar dan garis kilau lebih rata dari acuan.
-Wajah dan kerah masih sama dengan putaran 13. Android belum terverifikasi tanpa HP fisik.
+**Belum identik 1:1.** Checkpoint rambut `7f4ad98` dilanjutkan dengan koreksi
+wajah, poni di pelipis, anting dan kerah. Tangkapan berikut berasal dari
+Godot 4.8 stable, Vulkan Mobile, llvmpipe dan Xvfb.
+
+| Depan | Profil kiri | Profil kanan | Belakang |
+| --- | --- | --- | --- |
+| ![Depan](shots-kirana-kepala/head-front.png) | ![Kiri](shots-kirana-kepala/head-left.png) | ![Kanan](shots-kirana-kepala/head-right.png) | ![Belakang](shots-kirana-kepala/head-back.png) |
+| [Badan](shots-kirana-kepala/body-front.png) | [Badan](shots-kirana-kepala/body-left.png) | [Badan](shots-kirana-kepala/body-right.png) | [Badan](shots-kirana-kepala/body-back.png) |
+
+[Detail depan](shots-kirana-kepala/detail.png) dan [detail profil](shots-kirana-kepala/detail-side.png)
+memakai kamera ortografis pada 3 piksel per satuan pola, 780 × 1362 dan
+690 × 1020. Pasangan acuan dan render berada di `shots-kirana-kepala/lokal/`
+pada mesin kerja. Subfolder `awal/` menyimpan perbandingan awal.
+
+- **Depan.** Volume atas mendekati acuan. Rentang maksimum termasuk helai
+  lepas menjadi 281 satuan. Lengkungan helai lepas di kiri gambar masih
+  lebih renggang. Ujung poni tengah sudah terpisah, tetapi lebih kaku.
+  Di Y 1024 lebar rahang naik dari sekitar 72 ke 85 satuan, dekat acuan 85.
+  Ini mengurangi kesan runcing. Pipi di atasnya tetap tirus.
+- **Kedua profil.** Dagu lebih membulat dan iris emas tampak. Garis bawah
+  rahang masih lebih lurus. Iris samping terlihat lebih bulat dan sudut
+  luar mata lebih dekat ke rambut. Telinga dan helai di depan telinga
+  belum mengikuti lekuk acuan secara penuh.
+- **Belakang.** Ujung teal bersilang dengan panjang berbeda. Masih ada
+  tepi tumpang tindih di tengkuk, garis kilau lebih rata dan beberapa
+  ujung lebih bersudut. Panjang helai depan yang terlihat dari belakang
+  juga berbeda.
+- **Detail.** Bobot warna perona pipi turun dari 0,37 ke 0,117. Bulu mata
+  bawah lebih terpisah. Jepit lebih kecil dan mundur ke pelipis, tetapi
+  alur emas masih lebih sederhana. Di profil, garis dari ujung bawah
+  depan ke puncak jepit sekitar 33° terhadap horizontal, acuan sekitar 33°.
+  Panjang bagian tetes anting di bawah pengait turun dari sekitar 30
+  ke 25 satuan, dekat acuan 25. Kilau emas lebih terang. Diameter bingkai
+  kompas turun dari sekitar 49 ke 46 satuan, acuan sekitar 45. Band hitam
+  kini mengikuti bukaan V dan sedikit lebih tipis dari acuan. Sudut bukaan
+  dan bentuk tarikan ritsleting masih berbeda.
+
+[Naia dan Kirana berdampingan](shots-kirana-kepala/creator-naia-kirana.png)
+menyandingkan dua tangkapan studio 960 × 540 tanpa mengubah skala.
+[Naia](shots-kirana-kepala/creator-naia.png) dan [Kirana](shots-kirana-kepala/creator.png)
+juga tersedia terpisah. Regresi singkat memakai bagian preset dari
+`creator_review.gd` dengan profil sementara. Tiga peralihan lewat tombol
+Naia → Kirana → Naia → Kirana lulus, termasuk visibilitas
+rig dan kecocokan piksel pratinjau Naia saat kembali. Animasi dibekukan
+untuk pemeriksaan piksel. Percobaan 1280 × 720 terhenti dengan kode 143
+sebelum ada hasil. Ulangan 960 × 540 melaporkan 0 kegagalan.
+
+Hak bot tetap seperti putaran 13 karena selisih kepala belum tertutup.
+Tidak ada perubahan integrasi creator atau pengujian luas dalam ronde ini.
+**Android belum terverifikasi tanpa HP fisik.**
 
 ## Turnaround dari Godot · putaran 13
 
@@ -58,7 +109,7 @@ Wajah dan kerah masih sama dengan putaran 13. Android belum terverifikasi tanpa 
 `runway.tscn`, ekspresi Netral, tulang pada posisi istirahat, pandangan lurus,
 dan simpangan rambut serta rumbai nol. Kamera badan memakai 760 satuan pola
 vertikal. Kamera kepala memakai 400 satuan detail dengan skala 2,92 kali.
-Semua PNG dalam repo disimpan langsung dari viewport Godot.
+Semua gambar putaran 13 disimpan langsung dari viewport Godot.
 
 ## Penilaian terhadap acuan
 
@@ -123,8 +174,8 @@ belum diuji. Sisa weekly 72% awal, 70% saat 4.1, 67% saat 4.2 dan 66% saat
 
 [Generator](art/kirana/build.py) menyusun penampang anatomi, bukaan mata,
 helai rambut, jari dan panel busana sebagai permukaan 3D. [GLB](godot-diorama/naia/kirana/kirana.glb)
-berisi 17 tulang dan 27 bagian. Katalog berisi 289.056 segitiga, dengan 21
-bagian, 191.280 segitiga dan 36 target morph pada pilihan awal sebelum LOD dan
+berisi 17 tulang dan 27 bagian. Katalog berisi 292.556 segitiga, dengan 21
+bagian, 193.660 segitiga dan 36 target morph pada pilihan awal sebelum LOD dan
 outline. Warna, kilau, iris dan garis luar memakai [material per avatar](godot-diorama/naia/kirana/materials.gd).
 Pencahayaan Kirana dilukis di shader dan tidak mengikuti seluruh perubahan
 cahaya dunia.
@@ -150,7 +201,7 @@ pergelangan, belum punya tulang per ruas.
 [Idle](shots-karakter2/idle.png) · [Jalan](shots-karakter2/jalan.png) ·
 [Angkat](shots-karakter2/angkat.png) · [Senja](shots-karakter2/senja.png)
 
-## Hasil uji
+## Hasil uji terdahulu · sebelum ronde kepala
 
 Linux, Godot 4.8 stable, Vulkan Mobile, llvmpipe dan Xvfb. **Android belum
 terverifikasi tanpa HP fisik.** Mode potret menguji tata letak desktop
@@ -191,8 +242,8 @@ terverifikasi tanpa HP fisik.** Mode potret menguji tata letak desktop
 ## Reproduksi
 
 GLB dan thumbnail sudah tersedia di repo. Untuk membangun ulang GLB, jalankan
-`python3 -B art/kirana/build.py` dengan NumPy 2.4.1. SHA-256 GLB checkpoint rambut adalah
-`5b86c69c014a2831c72d9ff15aeca6140873ee3cc4d8daeeb7fac325bafb4ba0`.
+`python3 -B art/kirana/build.py` dengan NumPy 2.4.1. SHA-256 GLB ronde kepala adalah
+`09d8b241533725ae7f5bd39a78e34b9816895d021c3500e9001b6b1fa2a33a09`.
 Tidak perlu Blender untuk model ini. Gunakan profil sementara untuk uji
 album. [Skrip verifikasi](art/kirana/verify.sh) membuatnya otomatis.
 

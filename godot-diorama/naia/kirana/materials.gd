@@ -2,15 +2,17 @@ extends RefCounted
 
 # Shader region, palette entry (or constant sRGB) and outline width in mm.
 const FINISH := {
-	"Skin":[1,"ffe0d0",.66], "Ear":[10,"ffddc3",.55],
-	"Iris":[2,"iris"], "Ink":[0,"321e21"], "Umber":[0,"713d30"],
-	"Brow":[0,"403037"], "Blush":[0,"df917d"], "Rouge":[0,"d47d6a"],
-	"Coral":[3,"fcae93"], "Mouth":[4,"86392d"],
+	"Skin":[1,"ffdfcd",.66], "Ear":[10,"ffddc3",.55],
+	"Iris":[2,"iris"], "Ink":[0,"2a191b"], "Umber":[0,"713d30"],
+	"Brow":[0,"403037"], "Blush":[0,"ebb09b"], "Rouge":[0,"e28b73"],
+	"Coral":[3,"ffc2a8"], "Mouth":[4,"86392d"],
 	"Navy":[5,"base",.47], "Side":[6,"base",.44], "Lagoon":[7,"base",.42],
-	"Roots":[8,"base"], "Filigree":[19,"eda954",.45], "Gold":[9,"e8ba72",.37], "Gilt":[9,"ffe4a0"],
+	"Roots":[8,"base"], "Filigree":[19,"eda954",.45], "Pendant":[20,"e2b363",.38],
+	"Binding":[21,"d7ad77",.34], "Enamel":[22,"accent"],
+	"Gold":[9,"e8ba72",.37], "Gilt":[9,"ffe4a0"],
 	"Body":[11,"f6d2bd",.95], "Abdomen":[18,"f6d2bd",.82], "Glove":[12,"383342",.66], "Rubber":[12,"302831"],
 	"Porcelain":[13,"cloth",.75], "WrapCloth":[14,"fabric",.77], "Hide":[13,"leather",.74],
-	"Sole":[15,"24535c",.69], "Gem":[15,"accent"], "Tassel":[16,"accent",.54],
+	"Sole":[15,"24535c",.69], "Tassel":[16,"accent",.54],
 	"Braid":[13,"c89c55"], "Bronze":[9,"7a5339"], "Stitch":[13,"b6a39a"], "Zip":[17,"ffe69f"]
 }
 

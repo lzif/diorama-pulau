@@ -13,8 +13,8 @@ def badge(part, center, radius, facing, bind, morph, jewel=False):
     def point(x, y, z):
         return np.array(center)+radius*(vec(x, y, z) @ np.stack([e, f, n]))
 
-    for mat, rims in [("Gem" if jewel else "Bronze", [(1, -.32), (1, .05), (.8, .1), (.01, .1)]),
-                      ("Gold", [(.95, -.13), (1.05, 0), (.99, .22), (.84, .25), (.79, .13)])]:
+    for mat, rims in [("Enamel" if jewel else "Bronze", [(1, -.32), (1, .05), (.8, .1), (.01, .1)]),
+                      ("Binding" if jewel else "Gold", [(.95, -.13), (1.05, 0), (.99, .22), (.84, .25), (.79, .13)])]:
         u, v = grid(32, 7)
         r, z = curve(rims, v)
         p = point(r*np.sin(TAU*u), r*np.cos(TAU*u), z)
@@ -22,6 +22,9 @@ def badge(part, center, radius, facing, bind, morph, jewel=False):
     for i in range(8):
         a = i*TAU/8
         r = 1.29 if i%2 == 0 else .78
+        if jewel and i%2 == 0:
+            end = point(np.sin(a)*1.25, np.cos(a)*1.25, .24)
+            tube(part, "Binding", [point(0, 0, .35), end], bind, .42, steps=1, shapes=morph)
         for s in [-1, 1]:
             u, v = grid(1, 1)
             length = r*v
@@ -56,6 +59,10 @@ def blouse(part):
         z += smooth(.01, .64, f)*drape*(3.4*bell((abs(x)-22)/15)-2.2*bell(x/6))
         z += smooth(.2, .76, f)*.91*np.sin(y*.68+abs(x)*.27)*bell((y-196)/10)
         z -= smooth(.2, .78, -f)*.91*np.sin(y*.38-abs(x)*.21)*bell((y-207)/15)
+        # Higher at the nape, lower at the collar opening.
+        if compass:
+            x *= 1-.08*smooth(123, 108, y)
+            y = y+(.98+2.46*f+1.36*f*f)*smooth(127, 107, y)
         # Raise the binding over the shoulder bridge. This gives the armhole
         # a curved edge in profile, with skin below and fabric above it.
         y = y-4.3*bell((y-130)/10)*bell(f/.49)
@@ -68,9 +75,17 @@ def blouse(part):
         p = shell(t, y, lift)
         surface(part, mat, p, torso, tailored(p), flip=flip, uv=uv)
 
-    u, v = grid(64, 70)
-    y = (107 if compass else 123)+(hem-(107 if compass else 123))*v
-    panel("Porcelain", TAU*(u-.5), y)
+    def opening(y):
+        return (3.3-2.2*smooth(107, 116, y)-1.1*smooth(116, 119, y))/section(TOP, y)[0]
+
+    if compass:
+        u, v = grid(32, 70)
+        y = 107+(hem-107)*v
+        for s in (-1, 1):
+            panel("Porcelain", s*(opening(y)*(1-u)+np.pi*u), y, flip=s < 0)
+    else:
+        u, v = grid(64, 70)
+        panel("Porcelain", TAU*(u-.5), 123+(hem-123)*v)
     # Bind the sleeveless opening along the crest of the deltoid.
     u, v = grid(4, 44)
     for s in [-1, 1]:
@@ -98,21 +113,43 @@ def blouse(part):
         panel("Stitch", s*(np.pi-.34-.16*v+.022*u), 125+v*(hem-125), 1.21, s < 0)
         # Central zipper rails and contrasting teeth.
         u, v = grid(4, 55)
-        y = 107+(hem-107)*v if compass else 123+(hem-123)*v
+        y = 118+(hem-118)*v if compass else 123+(hem-123)*v
         w = section(TOP, y)[0]
-        gap = 4.1*(1-smooth(107, 120, y))
+        gap = opening(y)*w if compass else 0
         panel("Bronze", s*(gap+2.43*u)/w, y, .83, s < 0)
         panel("Gold", s*(gap+1.72+.72*u)/w, y, 1.15, s < 0)
         panel("Zip", s*(gap+1.3*u)/w, y, 1.22, s < 0, vec(u, y))
     u, v = grid(64, 3)
-    for mat, start, length in [("Glove", 107 if compass else 123, 2.6),
-                               ("Gold", 109.7 if compass else 125.7, 1.1),
-                               ("Gold", hem-1.6, 1.6), ("Gilt", hem-2.1, .55)]:
+    for mat, start, length in [("Gold", hem-1.6, 1.6), ("Gilt", hem-2.1, .55)]:
         panel(mat, TAU*(u-.5), start+v*length, 1.36)
-    if compass:
-        badge(part, (0, 134, 28.1), 7.9, [0, -.59, 1], torso, tailored, True)
-        tube(part, "Gold", [(-1, 113, 9), (-1.6, 118, 10), (0, 120, 11), (1.5, 118, 10),
-                             (1, 113, 9), (-1, 113, 9)], torso, .84, shapes=tailored)
+    if not compass:
+        panel("Glove", TAU*(u-.5), 123+v*2.6, 1.36)
+        panel("Gold", TAU*(u-.5), 125.7+v*1.1, 1.36)
+        return
+
+    # Two bands continue down the edges of the V towards the zipper.
+    # Join the mitres on the same curve as the opening of the blouse.
+    for s in (-1, 1):
+        for mat, start, width, bias in [("Glove", 0, 2.57, 1.2), ("Binding", 2.57, 1.62, 1.22)]:
+            u, v = grid(32, 3)
+            trim = start+v*width
+            y = 107+trim
+            corner = opening(y)+trim/section(TOP, y)[0]
+            panel(mat, s*(corner*(1-u)+np.pi*u), y, bias, s < 0)
+            u, v = grid(4, 18)
+            trim = start+u*width
+            y = 107+trim+(15-trim)*v
+            taper = 1-.35*smooth(116, 122, y)
+            panel(mat, s*(opening(y)+taper*trim/section(TOP, y)[0]), y, bias, s < 0)
+    badge(part, (0, 138, 30.3), 7.45, [0, -.51, 1], torso, tailored, True)
+    # Closed slider and pull tab anchored to the front seam.
+    tube(part, "Gold", [(0, 117, 6.9), (0, 117, 9.5), (0, 119.5, 10.1)],
+         torso, 1.18, shapes=tailored, axis=(1, 0, 0))
+    tube(part, "Binding", [(-.9, 117, 9.4), (-1.6, 123, 14.8), (0, 124.3, 16.4),
+                            (1.6, 123, 14.8), (.9, 117, 9.4), (-.9, 117, 9.4)],
+         torso, .74, shapes=tailored)
+    tube(part, "Gold", [(0, 124, 15.9), (0, 128, 22.4), (0, 132, 28.1)],
+         torso, .41, shapes=tailored)
 
 
 SKIRT = [(257, 47, 31, -2), (264, 51, 33, -2), (278, 56, 37, -3),
