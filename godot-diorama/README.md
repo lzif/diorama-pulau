@@ -84,6 +84,10 @@ tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
   Ukuran UI, suara, sensitivitas kamera dan tampilan FPS ada di Pengaturan.
   Waktu berjalan saat memilih lokasi bangunan. Seret bayangan lalu ketuk
   **Pasang** untuk membangun di titik itu. Jeda tetap tersedia.
+- Untuk **Pagar**, ketuk **Putar 90°** sebelum memasang. Geser ke ujung
+  pagar lain untuk menyambung lurus atau membentuk siku. Bayangan hijau
+  kebiruan berarti siap. Jika merah, periksa alasannya. **Batal** kembali
+  ke katalog. Dua kayu terpakai per segmen setelah pekerjaan berhasil.
 - Lihat [peta 42 aksi dan aturan sentuh](../DESAIN-UI-090.md)
   serta [status verifikasi](../PROGRESS.md).
 

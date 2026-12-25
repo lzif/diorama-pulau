@@ -16,6 +16,7 @@ var _marker_ring: MeshInstance3D
 var _marker_tip: MeshInstance3D
 var _player_ring: MeshInstance3D
 var _ghost: Node3D
+var _ghost_fence: MeshInstance3D
 var _ghost_box: MeshInstance3D
 var _ghost_ring: MeshInstance3D
 var _effects: Array = []
@@ -53,6 +54,11 @@ func _ready() -> void:
 	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_ghost_box.material_override = gm
+	var fence := Timber.new()
+	preload("res://scripts/dynamic_view.gd").fence(fence)
+	_ghost_fence = fence.mount(_ghost)
+	_ghost_fence.material_override = gm
+	_ghost_fence.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ghost_box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ghost.visible = false
 
@@ -103,7 +109,7 @@ func set_player_pos(pos: Vector3) -> void:
 
 ## Bayangan titik bangun, sama persis dengan titik eksekusi.
 func set_ghost(pos: Vector2, radius: float, valid: bool,
-		kind: String = "") -> void:
+		kind: String = "", vertical := false) -> void:
 	_ghost.visible = true
 	ghost_kind = kind
 	ghost_radius = radius
@@ -117,14 +123,17 @@ func set_ghost(pos: Vector2, radius: float, valid: bool,
 	var footprint = maxf(radius, 0.6) * 1.5
 	_ghost_box.scale = Vector3(footprint / 0.95, height / 0.9,
 		footprint / 0.8)
-	if kind == "pagar":
-		_ghost_box.scale = Vector3(1.9 / 0.95, 1.0 / 0.9, 0.35 / 0.8)
-	elif kind == "tembok":
+	_ghost_box.visible = kind != "pagar"
+	_ghost_fence.visible = kind == "pagar"
+	_ghost_fence.rotation.y = PI / 2 if vertical else 0.0
+	if kind == "tembok":
 		_ghost_box.scale = Vector3(2.6 / 0.95, 1.6 / 0.9, 0.6 / 0.8)
 	_ghost_box.position.y = height * 0.5
 	var color = Color(0.45, 0.95, 0.82) if valid else Color(0.98, 0.45, 0.38)
+	if kind == "pagar":
+		color = Color("05bba0") if valid else Color("ef4231")
 	(_ghost_box.material_override as StandardMaterial3D).albedo_color = \
-		Color(color, 0.35)
+		Color(color, 0.68 if kind == "pagar" else 0.35)
 	(_ghost_ring.mesh as TorusMesh).material.albedo_color = color
 	(_ghost_ring.mesh as TorusMesh).material.emission = color
 
