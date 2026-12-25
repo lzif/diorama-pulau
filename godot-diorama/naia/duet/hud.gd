@@ -4,9 +4,11 @@ const INK := Color("302238")
 const CREAM := Color("fff1da")
 const ROSE := Color("ffb396")
 const TEAL := Color("9fe6d4")
+const PLUM := Color("49354f")
 var scene
 var buttons := {}
-var bar: Panel
+var bar := Control.new()
+var header := Control.new()
 var footer := ColorRect.new()
 var hint: Label
 var touches := {}
@@ -28,9 +30,11 @@ func button(id: String, title: String, action: Callable, parent: Control, rect: 
 	b.name = id
 	b.text = title
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size",14)
+	b.add_theme_font_size_override("font_size",23 if id in ["slower","faster"] else 14)
 	for state in ["normal","hover","pressed"]:
-		b.add_theme_stylebox_override(state,style(ROSE if state=="pressed" else Color("47344d")))
+		b.add_theme_stylebox_override(state,style(ROSE if state=="pressed" else PLUM))
+	b.add_theme_stylebox_override("disabled",style(Color("37293f")))
+	b.add_theme_color_override("font_disabled_color",Color("967f92"))
 	b.add_theme_color_override("font_color",CREAM)
 	b.add_theme_color_override("font_hover_color",CREAM)
 	b.add_theme_color_override("font_pressed_color",INK)
@@ -45,24 +49,25 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(footer)
 	footer.color = Color("251a30")
-	bar = Panel.new()
+	add_child(header)
 	add_child(bar)
-	bar.add_theme_stylebox_override("panel",style(Color("251a30f7"),19))
-	bar.size = Vector2(344,184)
+	header.size = Vector2(344,102)
+	bar.size = Vector2(344,166)
+	button("exit","‹ Keluar",scene.finished.emit,header,Rect2(0,0,68,48))
+	for i in scene.SHOTS.size():
+		button("angle%d"%i,scene.SHOTS[i],scene.angle.bind(i),header,Rect2(74+i*69,0,63,48))
+	for i in scene.POSES.size():
+		button("pose%d"%i,scene.POSES[i],scene.switch_pose.bind(i),header,Rect2(i*87,54,83,48))
 	for i in scene.PHASES.size():
-		button("phase%d"%i,scene.PHASES[i],scene.choose.bind(i),bar,Rect2(10+110*i,10,104,48))
-	button("slower","−",scene.speed.bind(-.25),bar,Rect2(10,64,52,48))
-	button("tempo","",scene.speed.bind(0.),bar,Rect2(68,64,114,48))
-	button("faster","+",scene.speed.bind(.25),bar,Rect2(188,64,52,48))
-	button("pause","",scene.toggle_pause,bar,Rect2(246,64,88,48))
+		button("phase%d"%i,scene.PHASES[i],scene.choose.bind(i),bar,Rect2(116*i,0,112,50))
+	button("slower","−",scene.speed.bind(-.25),bar,Rect2(0,56,56,48))
+	button("tempo","",scene.speed.bind(0.),bar,Rect2(60,56,118,48))
+	button("faster","+",scene.speed.bind(.25),bar,Rect2(182,56,56,48))
+	button("pause","",scene.toggle_pause,bar,Rect2(244,56,100,48))
 	for i in 2:
-		button("dress%d"%i,"",scene.change.bind(i),bar,Rect2(10+i*165,118,159,56))
-	button("exit","‹  Keluar",scene.finished.emit,self,Rect2(0,0,88,48))
-	button("pose","",scene.switch_pose,self,Rect2(0,0,100,48))
-	button("angle","",scene.angle,self,Rect2(0,0,128,48))
+		button("dress%d"%i,"",scene.change.bind(i),bar,Rect2(i*175,110,169,56))
 	hint = Label.new()
 	add_child(hint)
-	hint.text = "Seret untuk memutar  ·  Cubit untuk zum"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size",13)
 	hint.add_theme_color_override("font_color",CREAM)
@@ -75,37 +80,57 @@ func _ready() -> void:
 
 
 func layout() -> void:
-	var area := get_viewport_rect().size
-	var portrait := area.x <= area.y or area.x < 540.
-	size = area
-	bar.position = Vector2((size.x-344.)*.5,size.y-196.) if portrait else Vector2(size.x-352.,100.)
-	buttons.exit.position = Vector2(12,12)
-	buttons.pose.position = Vector2(size.x*.5-70.,12) if portrait else Vector2(size.x-250.,12)
-	buttons.angle.position = Vector2(size.x-140.,12)
-	hint.position = bar.position - Vector2(0,28) if portrait else bar.position+Vector2(0,190)
-	stage = Rect2(0,64,size.x,size.y-292.) if portrait else Rect2(0,0,size.x-360.,size.y)
-	footer.visible = portrait
-	footer.position = Vector2(0,bar.position.y-30)
-	footer.size = Vector2(size.x,226)
+	size = get_viewport_rect().size
+	var portrait := size.x <= size.y or size.x < 540.
+	var left := (size.x-344.)*.5 if portrait else size.x-352.
+	header.position = Vector2(left,10. if portrait else (size.y-310.)*.5)
+	bar.position = Vector2(left,size.y-178. if portrait else header.position.y+144.)
+	hint.position = bar.position-Vector2(0,29)
+	if portrait:
+		stage = Rect2(0,118,size.x,size.y-326.)
+		footer.position = Vector2(0,stage.end.y)
+		footer.size = Vector2(size.x,208)
+	else:
+		stage = Rect2(0,0,size.x-360.,size.y)
+		footer.position = Vector2(stage.end.x,0)
+		footer.size = Vector2(360,size.y)
 	scene.frame()
 
 
+func mark(b: Button, active: bool, accent: Color) -> void:
+	var box := style(accent if active else PLUM)
+	for state in ["normal","hover"]:
+		b.add_theme_stylebox_override(state,box)
+		b.add_theme_color_override("font_color" if state=="normal" else "font_hover_color",INK if active else CREAM)
+
+
+func update_hint() -> void:
+	if scene.adjusted:
+		hint.text = "Ketuk %s untuk memulihkan sudut"%scene.SHOTS[scene.shot]
+	elif scene.tempo!=1.:
+		hint.text = "Ketuk angka tempo untuk kembali ke 1×"
+	else:
+		hint.text = "Seret untuk putar  ·  Cubit untuk zum"
+
+
 func refresh() -> void:
+	update_hint()
+	for i in scene.SHOTS.size():
+		mark(buttons["angle%d"%i],i==scene.shot,TEAL)
+	for i in scene.POSES.size():
+		mark(buttons["pose%d"%i],i==scene.pose_index,ROSE)
 	for i in scene.PHASES.size():
-		var b: Button = buttons["phase%d"%i]
-		var active: bool = i==scene.phase
-		for state in ["normal","hover"]:
-			b.add_theme_stylebox_override(state,style(ROSE if active else Color("47344d")))
-			b.add_theme_color_override("font_color" if state=="normal" else "font_hover_color",INK if active else CREAM)
+		mark(buttons["phase%d"%i],i==scene.phase,ROSE)
 	buttons.tempo.text = "Tempo  %s×"%str(scene.tempo).replace(".",",")
+	buttons.slower.disabled = scene.tempo<=.5
+	buttons.faster.disabled = scene.tempo>=2.
 	buttons.pause.text = "Lanjut" if scene.paused else "Jeda"
-	buttons.pose.text = scene.POSES[scene.pose_index]+"  ›"
-	buttons.angle.text = "Sudut  ·  "+scene.SHOTS[scene.shot]
+	mark(buttons.pause,scene.paused,TEAL)
 	for i in 2:
 		var actor = scene.pair[i].actor
 		var b: Button = buttons["dress%d"%i]
 		b.text = ("Naia" if i==0 else "Kirana")+"  ›\n"+actor.Design.CLOTHING[actor.data.clothing]
-		b.add_theme_color_override("font_color",TEAL)
+		mark(b,actor.data.clothing!="full",TEAL if actor.data.clothing=="underwear" else ROSE)
 
 
 func _input(event: InputEvent) -> void:

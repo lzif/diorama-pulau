@@ -31,6 +31,10 @@ func capture(label: String) -> void:
 
 
 func tap(id: String) -> void:
+	if id=="pose":
+		id += str((scene.pose_index+1)%scene.POSES.size())
+	elif id=="angle":
+		id += str((scene.shot+1)%scene.SHOTS.size())
 	Ui.tap(scene.hud.buttons[id])
 
 
@@ -96,7 +100,7 @@ func pose_review(gallery: bool) -> void:
 		await strip("alih",20)
 	else:
 		advance(100)
-	check(scene.meet==0. and scene.blend==1. and scene.hud.buttons.pose.text.begins_with("Rangkul"),"Rangkul")
+	check(scene.meet==0. and scene.blend==1. and scene.pose_index==1,"Rangkul")
 	var rangkul: Vector3 = scene.pair[1].joint("Hips")-scene.pair[0].joint("Hips")
 	check(rangkul.x-peluk.x>.18 and rangkul.z-peluk.z>.13,"Siluet kedua")
 	check(scene.pair[0].contacts.Right.distance_to(scene.pair[1].contacts.Left)<.015,"Telapak Rangkul")
@@ -126,11 +130,13 @@ func pose_review(gallery: bool) -> void:
 		await strip("alih-tatap",20)
 	else:
 		advance(100)
-	check(scene.meet==1. and scene.hud.buttons.pose.text.begins_with("Tatap"),"Tatap")
+	check(scene.meet==1. and scene.pose_index==2,"Tatap")
 	var naia = scene.pair[0]
 	var kirana = scene.pair[1]
 	check(naia.facing.z.dot(kirana.facing.z)<-.6,"Saling menghadap")
-	check(naia.contacts.Right.y>1.23 and naia.contacts.Right.distance_to(kirana.contacts.Left)<.008,"Telapak terangkat")
+	var stagger: Vector3 = kirana.contacts.Left-naia.contacts.Right
+	check(naia.contacts.Right.y>naia.joint("Hips").y+.38 and stagger.y>.02 and
+			Vector2(stagger.x,stagger.z).length()<.008,"Telapak terangkat")
 	await capture("tatap-rayu")
 	tap("phase1")
 	advance(60)
@@ -147,10 +153,33 @@ func pose_review(gallery: bool) -> void:
 	await capture("tatap-reda")
 	tap("pose")
 	if gallery:
-		await strip("alih-peluk",32)
+		await strip("alih-sangga",20)
 	else:
-		advance(160)
-	check(scene.blend==0. and scene.meet==0.,"Kembali ke Peluk")
+		advance(100)
+	check(scene.support==1. and scene.pose_index==3,"Sangga")
+	check(naia.joint("Head").x<naia.joint("Hips").x-.18,"Bersandar")
+	check(kirana.contacts.Left.distance_to(naia.contacts.Right)<.095,"Tangan di pinggang")
+	tap("phase0")
+	advance(60)
+	await capture("sangga-rayu")
+	tap("phase1")
+	advance(60)
+	await capture("sangga-gesek")
+	if gallery:
+		await strip("gerak-sangga",14)
+		for i in 4:
+			tap("angle")
+			if i<3:
+				await capture("sangga-"+scene.SHOTS[scene.shot].to_lower())
+	tap("phase2")
+	advance(60)
+	await capture("sangga-reda")
+	tap("pose0")
+	if gallery:
+		await strip("alih-peluk",44)
+	else:
+		advance(220)
+	check(scene.blend==0. and scene.meet==0. and scene.support==0.,"Kembali ke Peluk")
 	tap("phase1")
 	advance(60)
 	if gallery:
@@ -163,8 +192,8 @@ func pose_review(gallery: bool) -> void:
 	check(scene.turn==held and held>0. and held<1.,"Jeda di antara pose")
 	tap("pose")
 	advance(45)
-	tap("pose")
-	advance(160)
+	tap("pose0")
+	advance(220)
 	check(scene.blend==0. and scene.meet==0.,"Ganti tujuan saat melangkah")
 	if gallery:
 		tap("phase0")
@@ -173,9 +202,28 @@ func pose_review(gallery: bool) -> void:
 			await strip("fase-"+pose.to_lower(),24,true)
 			advance(30)
 			tap("pose")
-			advance(160)
+			advance(220)
 		tap("phase1")
 		advance(60)
+	# Interrupt a long dip as well as the return. A change of phase or
+	# destination must preserve the current frame and view.
+	tap("pose3")
+	advance(157)
+	check(scene.support>0. and scene.support<1.,"Mulai merendah")
+	tap("phase2")
+	tap("pose0")
+	advance(15)
+	tap("phase0")
+	tap("pose1")
+	advance(220)
+	tap("pose0")
+	advance(110)
+	# Every directed edge once, including non-neighbours and reversals.
+	for dest in [1,2,3,2,0,3,1,3,0,2,1,0]:
+		tap("pose%d"%dest)
+		advance(220)
+		check(scene.pose_index==dest and scene.turn==1. and
+				is_equal_approx(scene.blend+scene.meet+scene.support,float(dest)),"Pose langsung %d"%dest)
 	for i in 4:
 		tap("faster")
 	# Change outfits only between runs. Preserve the mixed pair through
@@ -186,7 +234,7 @@ func pose_review(gallery: bool) -> void:
 		tap("dress%d"%(i%2))
 		var outfits := [scene.pair[0].actor.data.clothing,scene.pair[1].actor.data.clothing]
 		tap("pose")
-		advance(160)
+		advance(220)
 		for j in 2:
 			check(scene.pair[j].actor.data.clothing==outfits[j],"Busana tetap")
 	print("DUET rotasi per 1/60 s maks=",rad_to_deg(max_spin)," derajat")
@@ -220,8 +268,10 @@ func run() -> void:
 	var bounds := root.get_visible_rect()
 	for b: Button in scene.hud.buttons.values():
 		check(bounds.encloses(b.get_global_rect()) and b.size.y>=48.,b.name)
-		if b!=scene.hud.buttons.pose:
-			check(not b.get_global_rect().intersects(scene.hud.buttons.pose.get_global_rect()),"Tombol pose")
+		check(b.size.x>=48. and not b.get_global_rect().intersects(scene.hud.stage),"Area sentuh "+b.name)
+		for other: Button in scene.hud.buttons.values():
+			if other!=b:
+				check(not b.get_global_rect().intersects(other.get_global_rect()),"Tumpang tindih "+b.name)
 	await capture("rayu")
 	var head: Vector3 = scene.pair[0].joint("Head")
 	tap("phase1")
@@ -277,8 +327,19 @@ func run() -> void:
 	drag(1,center-Vector2(85,0))
 	Ui.touch(root,center,false,1)
 	Ui.touch(root,center,false,0)
-	check(scene.zoom>1.2 and scene.hud.touches.is_empty(),"Cubit")
+	check(scene.adjusted and scene.zoom>1.2 and scene.hud.touches.is_empty(),"Cubit")
+	for partner in scene.pair:
+		var head_point: Vector2 = scene.camera.unproject_position(partner.joint("Head"))
+		check(scene.hud.stage.grow(-30.).has_point(head_point),"Wajah di dalam panggung saat zum")
 	await capture("jeda")
+	tap("angle3")
+	check(scene.shot==3 and not scene.adjusted and scene.yaw==0. and scene.zoom==1.,"Pulihkan sudut")
+	for i in 6:
+		tap("slower")
+	check(scene.tempo==.5 and scene.hud.buttons.slower.disabled,"Batas lambat")
+	tap("tempo")
+	tap("faster")
+	tap("faster")
 	tap("angle")
 	tap("slower")
 	check(scene.tempo==1.25,"Perlambat")
