@@ -12,7 +12,7 @@ var active: Node
 func _ready() -> void:
 	get_tree().quit_on_go_back = false
 	var choices := $Menu/Center/Choices
-	choices.get_node("Hint").text = "Tes %s   ·   Tombol Kembali untuk memilih mode" % ProjectSettings.get_setting("application/config/version")
+	choices.get_node("Hint").text = "Tes %s   ·   Tombol Kembali untuk memilih mode" % ProjectSettings.get_setting_with_override("application/config/version")
 	for title in MODES:
 		var button := Button.new()
 		button.text = title
