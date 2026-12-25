@@ -9,6 +9,8 @@ var failures := 0
 var previous := {}
 var max_jump := 0.
 var max_error := 0.
+var rotations := {}
+var max_spin := 0.
 
 
 func _initialize() -> void:
@@ -46,12 +48,17 @@ func advance(frames: int) -> void:
 		scene._process(1./60.)
 		for p in scene.pair:
 			for joint in ["LeftHand","RightHand","LeftLowerArm","RightLowerArm",
-					"LeftFoot","RightFoot","Head","Hips"]:
+					"LeftFoot","RightFoot","Head","Hips","LeftUpperArm","RightUpperArm",
+					"LeftLowerLeg","RightLowerLeg"]:
 				var key: String = str(p.rear)+joint
 				var pos: Vector3 = p.joint(joint)
 				max_jump = maxf(max_jump,pos.distance_to(previous.get(key,pos)))
 				previous[key] = pos
-			if scene.turn in [0.,1.]:
+				var basis: Basis = p.rig.get_bone_global_pose(p.joints[joint]).basis
+				var rot := basis.get_rotation_quaternion()
+				max_spin = maxf(max_spin,rot.angle_to(rotations.get(key,rot)))
+				rotations[key] = rot
+			if scene.turn==1.:
 				for side in ["Left","Right"]:
 					var hand: String = side+"Hand"
 					var basis: Basis = p.rig.get_bone_global_pose(p.joints[hand]).basis*p.rest[hand].basis.inverse()
@@ -61,9 +68,11 @@ func advance(frames: int) -> void:
 			check(p.actor.parts[p.actor.data.top].visible==(p.actor.data.clothing=="full"),"Atasan")
 
 
-func strip(label: String, stride: int) -> void:
+func strip(label: String, stride: int, phases := false) -> void:
 	var row: Image
 	for i in 6:
+		if phases and i in [1,3,5]:
+			tap({1:"phase1",3:"phase2",5:"phase0"}[i])
 		if i>0:
 			advance(stride)
 		await process_frame
@@ -87,9 +96,10 @@ func pose_review(gallery: bool) -> void:
 		await strip("alih",20)
 	else:
 		advance(100)
-	check(scene.blend==1. and scene.hud.buttons.pose.text.begins_with("Rangkul"),"Rangkul")
+	check(scene.meet==0. and scene.blend==1. and scene.hud.buttons.pose.text.begins_with("Rangkul"),"Rangkul")
 	var rangkul: Vector3 = scene.pair[1].joint("Hips")-scene.pair[0].joint("Hips")
 	check(rangkul.x-peluk.x>.18 and rangkul.z-peluk.z>.13,"Siluet kedua")
+	check(scene.pair[0].contacts.Right.distance_to(scene.pair[1].contacts.Left)<.015,"Telapak Rangkul")
 	await capture("rangkul-rayu")
 	tap("phase1")
 	for i in 5:
@@ -109,6 +119,42 @@ func pose_review(gallery: bool) -> void:
 	advance(60)
 	check(scene.ease==1. and scene.drive==0.,"Reda Rangkul")
 	await capture("rangkul-reda")
+	tap("phase0")
+	advance(60)
+	tap("pose")
+	if gallery:
+		await strip("alih-tatap",20)
+	else:
+		advance(100)
+	check(scene.meet==1. and scene.hud.buttons.pose.text.begins_with("Tatap"),"Tatap")
+	var naia = scene.pair[0]
+	var kirana = scene.pair[1]
+	check(naia.facing.z.dot(kirana.facing.z)<-.6,"Saling menghadap")
+	check(naia.contacts.Right.y>1.23 and naia.contacts.Right.distance_to(kirana.contacts.Left)<.008,"Telapak terangkat")
+	await capture("tatap-rayu")
+	tap("phase1")
+	advance(60)
+	await capture("tatap-gesek")
+	if gallery:
+		await strip("gerak-tatap",16)
+		for i in 4:
+			tap("angle")
+			if i<3:
+				await capture("tatap-"+scene.SHOTS[scene.shot].to_lower())
+	tap("phase2")
+	advance(60)
+	check(scene.ease==1. and scene.drive==0.,"Reda Tatap")
+	await capture("tatap-reda")
+	tap("pose")
+	if gallery:
+		await strip("alih-peluk",32)
+	else:
+		advance(160)
+	check(scene.blend==0. and scene.meet==0.,"Kembali ke Peluk")
+	tap("phase1")
+	advance(60)
+	if gallery:
+		await strip("gerak-peluk",14)
 	tap("pose")
 	advance(36)
 	tap("pause")
@@ -116,26 +162,35 @@ func pose_review(gallery: bool) -> void:
 	advance(3)
 	check(scene.turn==held and held>0. and held<1.,"Jeda di antara pose")
 	tap("pose")
-	advance(40)
-	check(scene.turn==1.,"Balik di tengah langkah")
+	advance(45)
 	tap("pose")
-	advance(100)
-	tap("phase1")
-	advance(60)
+	advance(160)
+	check(scene.blend==0. and scene.meet==0.,"Ganti tujuan saat melangkah")
 	if gallery:
-		await strip("gerak-peluk",14)
+		tap("phase0")
+		advance(60)
+		for pose in scene.POSES:
+			await strip("fase-"+pose.to_lower(),24,true)
+			advance(30)
+			tap("pose")
+			advance(160)
+		tap("phase1")
+		advance(60)
 	for i in 4:
 		tap("faster")
 	# Change outfits only between runs. Preserve the mixed pair through
 	# a complete transition at top speed, then test the remaining states.
-	for i in 4:
+	for i in 6:
 		previous.clear()
+		rotations.clear()
 		tap("dress%d"%(i%2))
 		var outfits := [scene.pair[0].actor.data.clothing,scene.pair[1].actor.data.clothing]
 		tap("pose")
-		advance(102)
+		advance(160)
 		for j in 2:
 			check(scene.pair[j].actor.data.clothing==outfits[j],"Busana tetap")
+	print("DUET rotasi per 1/60 s maks=",rad_to_deg(max_spin)," derajat")
+	check(max_spin<.35,"Rotasi sendi terlalu besar")
 	print("DUET posisi per 1/60 s maks=",max_jump," m, galat target telapak maks=",max_error," m")
 	check(max_jump<.035,"Langkah sendi terlalu besar")
 	check(max_error<.005,"Target telapak di luar jangkauan")

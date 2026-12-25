@@ -5,25 +5,47 @@ uniform bool kirana;
 uniform bool covered;
 uniform int region;
 
-// Only the duet sets curl on the separate Digits materials. UV.y is
-// the bind pattern coordinate (1 unit = 1.56 / 664 m), shared by both fits.
-// Integrate a bend along the phalanges, keeping the glove cuffs fixed.
-uniform float curl = 0.;
+// Only the duet sets these on Digits and Forearms. UV.y is the bind
+// pattern coordinate (1 unit = 1.56 / 664 m), shared by both fits.
+uniform float left_curl;
+uniform float right_curl;
+uniform float left_knuckle;
+uniform float right_knuckle;
 uniform vec3 left_axis;
 uniform vec3 right_axis;
 uniform vec3 left_down;
 uniform vec3 right_down;
+uniform vec4 left_elbow;
+uniform vec4 right_elbow;
 
 void vertex() {
-	if (curl > 0.) {
-		vec3 outwards = UV.x > 0. ? left_axis : right_axis;
-		vec3 down = UV.x > 0. ? left_down : right_down;
-		float u = clamp((UV.y-373.)/30.,0.,1.);
-		float angle = curl*u;
-		float radius = .07048/curl;
+	bool is_left = UV.x > 0.;
+	vec4 elbow = is_left ? left_elbow : right_elbow;
+	if (elbow.w > 0. && abs(UV.y-230.) < 23.) {
+		// Restore some of the volume lost to linear skinning at flexion.
+		vec3 radial = VERTEX-elbow.xyz;
+		float w = (1.-smoothstep(2.,23.,abs(UV.y-230.)))*elbow.w*.46;
+		vec3 dir = normalize(radial+NORMAL*.008);
+		VERTEX += dir*max(0.,.032-length(radial))*w;
+		NORMAL = normalize(mix(NORMAL,dir,w*.68));
+	}
+	float curl = is_left ? left_curl : right_curl;
+	if (curl > 0. && UV.y > 372.) {
+		vec3 outwards = is_left ? left_axis : right_axis;
+		vec3 down = is_left ? left_down : right_down;
+		vec3 across = cross(down,outwards)*(is_left ? 1. : -1.);
+		// Measure across the posed palm. Index leads, little finger curls
+		// further. Let the pads and nails travel together past the last joint.
+		float lateral = dot(VERTEX,across)-(is_left ? left_knuckle : right_knuckle);
+		float digit = clamp(-lateral/.018, -1.,2.);
+		float bend = curl*(.85+.25*digit);
+		float u = clamp((UV.y-372.)/31.,0.,1.);
+		float angle = bend*u;
+		float radius = .07283/bend;
 		float c = cos(angle);
 		float s = sin(angle);
 		VERTEX += radius*((s-angle)*down+(c-1.)*outwards);
+		VERTEX -= across*digit*.004*u;
 		float x = dot(NORMAL,outwards);
 		float y = dot(NORMAL,down);
 		NORMAL += ((c-1.)*x-s*y)*outwards + ((c-1.)*y+s*x)*down;

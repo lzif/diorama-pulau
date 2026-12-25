@@ -49,7 +49,12 @@ func reach(side: String, arm: bool, goal: Vector3, pole: Vector3, tip_basis: Bas
 	var a: Vector3 = rest[lower].origin - rest[upper].origin
 	var b: Vector3 = rest[tip].origin - rest[lower].origin
 	var line := goal - joint(upper)
-	var d := clampf(line.length(),absf(a.length()-b.length())+.0001,a.length()+b.length()-.0001)
+	var limit := a.length()+b.length()-.0001
+	var d := clampf(line.length(),absf(a.length()-b.length())+.0001,limit)
+	# Approach extension gradually while reaching around a moving partner.
+	# The square root in the IK solution otherwise snaps the elbow straight.
+	if arm and line.length()>limit-.022:
+		d = limit-.022*exp((limit-.022-line.length())/.022)
 	var along := (a.length_squared()-b.length_squared()+d*d)/(2.*d)
 	var dir := line.normalized()
 	var elbow := dir*along + pole.slide(dir).normalized()*sqrt(maxf(0.,a.length_squared()-along*along))
@@ -58,7 +63,7 @@ func reach(side: String, arm: bool, goal: Vector3, pole: Vector3, tip_basis: Bas
 	orient(tip,tip_basis)
 
 
-func pose(beat: float, time: float, drive: float, ease: float, gap: float, blend: float) -> void:
+func pose(beat: float, time: float, drive: float, ease: float, gap: float, blend: float, meet: float) -> void:
 	var t := beat - (.42 if rear else 0.)
 	var wave := sin(t)
 	var breath := sin(time*1.81 + (1.6 if rear else 0.) + drive*.38*wave)
@@ -72,22 +77,32 @@ func pose(beat: float, time: float, drive: float, ease: float, gap: float, blend
 	var start := Vector3(.064,-.019,-gap) if rear else Vector3(-.025,-.012,0)
 	var finish := Vector3(.183,-.014,-.05) if rear else Vector3(-.183,-.012,.016)
 	center += start.lerp(finish,blend) + Vector3(.077 if rear else -.039,0,.044 if rear else 0.)*arc
+	# The near hands rise together as the hips turn. The two torsos
+	# follow slightly different beats while the far arms stay wrapped.
+	var opposite := Vector3(sign_x*(.180-.009*wave*drive),-.016,-.025*sign_x)
+	var rock := Vector3(.013*cos(t),.837+dip+.004*breath,push*.53)
+	center = center.lerp(opposite+rock,meet)
+	center.x += .035*sign_x*sin(PI*meet)
 	rig.set_bone_pose_position(joints.Hips,center)
-	facing = Basis(Vector3.UP,lerpf(.11 if rear else .19,-.33 if rear else .26,blend))
+	var heading := lerpf(.11 if rear else .19,-.33 if rear else .26,blend)
+	facing = Basis(Vector3.UP,lerpf(heading,-sign_x*1.25,meet))
 	var tilt := (.035+.042*drive)*sin(t-.54)
 	if not rear:
 		tilt -= .134
-		actor.shape("Wrap","Stride",1.04+.4*arc+.12*drive)
-		actor.shape("Wrap","HipWidth",1.+arc)
+		actor.shape("Wrap","Stride",1.04+.4*arc+.12*drive+.39*meet)
+		actor.shape("Wrap","HipWidth",1.+arc+.75*meet)
 	orient("Hips",facing*Basis.from_euler(Vector3(tilt,.042*cos(t),-.042*wave)))
 	var lean := lerpf(.036 if rear else .196,.064,blend)
-	lean += .019*breath + drive*.063*sin(t-1.05)
-	orient("Spine",facing*Basis.from_euler(Vector3(lean,0,.026*wave+.08*sign_x*blend)))
-	orient("Chest",facing*Basis.from_euler(Vector3(lean*.73,0,.027*cos(t)+.08*sign_x*blend)))
+	lean = lerpf(lean,.146+.013*wave,meet)
+	lean += .019*breath + drive*(.063-.029*meet)*sin(t-1.05)
+	orient("Spine",facing*Basis.from_euler(Vector3(lean,0,.026*wave+.08*sign_x*blend*(1.-meet))))
+	orient("Chest",facing*Basis.from_euler(Vector3(lean*.73,0,.027*cos(t)+.08*sign_x*blend*(1.-meet))))
 	rig.set_bone_pose_position(joints.Chest,Vector3.UP*(rest.Chest.origin.y-rest.Spine.origin.y+.005*breath))
 	var turn := lerpf(.69 if rear else .86,(-.52 if rear else .51),blend)
+	turn = lerpf(turn,-sign_x*(.73+.074*wave),meet)
 	var nod := (.064 if rear else -.055)+.05*breath+.068*drive*sin(t-.8)
-	var roll := sign_x*lerpf(.105,.14,blend)+.043*wave
+	nod += sign_x*.025*meet
+	var roll := sign_x*(lerpf(.105,.14,blend)+meet*.036*breath)+.043*wave
 	var head := Vector3(nod,turn+.075*cos(t-.38)-.046*ease,roll)
 	orient("Neck",facing.slerp(Basis.from_euler(head),.45))
 	orient("Head",Basis.from_euler(head))
@@ -107,8 +122,12 @@ func pose(beat: float, time: float, drive: float, ease: float, gap: float, blend
 			landing += Vector3(.028,0,-.031)
 			knee = knee.lerp(Vector3(.17,0,1),blend)
 		foot = foot.lerp(landing,step)+Vector3.UP*.038*sin(PI*step)
+		var pivot := smoothstep(0.,.82,meet) if leading else smoothstep(.20,1.,meet)
+		var step_out := Vector3(sign_x*(.233+.045*s*sign_x),foot.y,.14*sign_x*s-.018*sign_x)
+		foot = foot.lerp(step_out,pivot)+Vector3.UP*.031*sin(PI*pivot)
+		knee = knee.lerp(Vector3(-sign_x*.85,0,s*sign_x*(.67 if rear else .26)),meet)
 		reach(side,false,foot,knee,facing*Basis(Vector3.UP,s*.13))
-	face(t,time,drive,ease,breath)
+	face(t,time,drive,ease,breath,blend,meet)
 
 
 # Outward normal of the contact surface and direction towards the fingertips.
@@ -124,7 +143,7 @@ func palm_offset(s: float) -> Vector3:
 	return Vector3(-.010*s,-.054,.005) if rear else Vector3(-.014*s,-.054,.008)
 
 
-func arms(pair: Array, beat: float, drive: float, ease: float, blend: float) -> void:
+func arms(pair: Array, beat: float, drive: float, ease: float, blend: float, meet: float) -> void:
 	var naia = pair[0]
 	var kirana = pair[1]
 	var hip: Vector3 = naia.joint("Hips")
@@ -144,16 +163,16 @@ func arms(pair: Array, beat: float, drive: float, ease: float, blend: float) -> 
 				touch += waist*Vector3(.035,.012,.014)
 				hand = waist*palm_basis(s,Vector3(1,.25,.41),Vector3(0,-.44,1))
 			else:
-				touch = joint("Chest")+facing*Vector3(-.073,.176+lift*.4,.086)
-				hand = facing*palm_basis(s,Vector3(-.25,.43,1),Vector3(.7,1,0))
+				touch = joint("Chest")+facing*Vector3(-.071,.155+lift*.4,.122 if full else .107)
+				hand = facing*palm_basis(s,Vector3(-.30,.31,1),Vector3(1,.49,-.08))
 				pole = Vector3(-.52,-1.,.62)
 
-		var target := clasp + Vector3(0,.004*s,.002*s)
+		var target := clasp + Vector3(0,.005*s,.003*s)
 		var grip := palm_basis(s,Vector3(0,s,.64*s),Vector3(-s,.09*s,.21*s))
 		var bend := Vector3(s*.75,-1.,.31)
 		var arc := Vector3(s*.14,.065,.165)
 		if rear and s<0:
-			target = naia.joint("RightUpperArm")+waist*Vector3(.019,.021,-.003)
+			target = naia.joint("RightUpperArm")+waist*Vector3(.011,.027,.004)
 			grip = waist*palm_basis(s,Vector3(-.19,1,.23),Vector3(-.27,-.45,1))
 			bend = Vector3(-.18,-.52,-1.)
 			arc = Vector3(-.039,.05,-.15)
@@ -171,27 +190,62 @@ func arms(pair: Array, beat: float, drive: float, ease: float, blend: float) -> 
 			progress = smoothstep(.17,1.,blend)
 		var wrist := hand.slerp(grip,progress)
 		var contact := touch.lerp(target,progress)+arc*sin(PI*progress)
+		# Near palms meet in a vertical plane. Keep the far elbow behind
+		# each back and slide along the partner's shoulder or ribs.
+		var high := hip.lerp(kirana.joint("Hips"),.5)
+		high += Vector3(.001*s+.016*pulse,.453+lift-.017*ease,.292+.012*cos(beat))
+		var upright := palm_basis(s,Vector3(s,.079,0),Vector3(0,1.,.12))
+		var sweep := Vector3(s*.081,.023*s,.023)
+		var pivot_pole := Vector3(s*.54,-1.,.38)
+		if rear and s<0:
+			high = naia.joint("LeftUpperArm")+waist*Vector3(-.015,.014,-.039)
+			upright = waist*palm_basis(s,Vector3(.48,.75,-.75),Vector3(.78,-.57,0))
+			sweep = waist*Vector3(.035,.016,-.107)
+			pivot_pole = Vector3(.19,-.48,-1.)
+		elif not rear and s>0:
+			high = kirana.joint("Hips")+kirana.facing*Vector3(-.083,.221+lift*.6,-.074)
+			upright = kirana.facing*palm_basis(s,Vector3(-.65,.21,-1.),Vector3(1,-.32,-.38))
+			sweep = kirana.facing*Vector3(.028,0,-.104)
+			pivot_pole = Vector3(-.13,-.67,-1.)
+		wrist = wrist.slerp(upright,meet)
+		contact = contact.lerp(high,meet)+sweep*sin(PI*meet)
+		elbow = elbow.lerp(pivot_pole,meet)
 		contacts[side] = contact
 		reach(side,true,contact-wrist*palm_offset(s),elbow,wrist)
+		var key := "left_" if s>0 else "right_"
+		var knuckle := joint(side+"Hand").dot(wrist.z)+(.007 if rear else .010)
+		var curl := .57+.17*drive+.095*pulse-.13*ease
+		if rear == (s>0):
+			curl = lerpf(curl,lerpf(.22,.105,meet)+.026*pulse,blend)
+		else:
+			curl += .18*blend
 		for mat in digits:
-			mat.set_shader_parameter("left_axis" if s>0 else "right_axis",wrist.x*s)
-			mat.set_shader_parameter("left_down" if s>0 else "right_down",-wrist.y)
-	for mat in digits:
-		mat.set_shader_parameter("curl",.47+.20*drive+.055*pulse-.12*ease+.10*blend)
+			mat.set_shader_parameter(key+"axis",wrist.x*s)
+			mat.set_shader_parameter(key+"knuckle",knuckle)
+			mat.set_shader_parameter(key+"curl",curl)
+			mat.set_shader_parameter(key+"down",-wrist.y)
+		var upper := joint(side+"UpperArm")
+		var lower := joint(side+"LowerArm")
+		var flex := (lower-upper).normalized().dot((joint(side+"Hand")-lower).normalized())
+		actor.parts.Forearms.get_active_material(0).set_shader_parameter(key+"elbow",Vector4(lower.x,lower.y,lower.z,1.-flex))
 
 
-func face(t: float, time: float, drive: float, ease: float, breath: float) -> void:
+func face(t: float, time: float, drive: float, ease: float, breath: float, blend: float, meet: float) -> void:
 	var pulse := .5+.5*sin(t-.73)
 	var blink := 1.-smoothstep(.014,.12,absf(fposmod(time,3.77 if rear else 4.2)-1.5))
-	var lids := maxf(blink,clampf(.09+drive*(.23+.66*pulse)+ease*.71,0,1))
+	# Soften the gaze as the foreheads draw close, then look up again.
+	var soften := meet*.18*smoothstep(.42,1.,pulse)
+	var lids := maxf(blink,clampf(.09+soften+drive*(.23+.66*pulse)+ease*.71,0,1))
 	actor.shape("Eyes","Blink",lids)
 	actor.eyes.set_instance_shader_parameter("blink",lids)
-	actor.eyes.set_instance_shader_parameter("gaze",(-.35 if rear else .45)+.09*breath)
+	actor.eyes.set_instance_shader_parameter("gaze",(-.35 if rear else .45)*(1.+.39*meet)+.09*breath)
 	for part in ["Face","Features"]:
 		actor.shape(part,"Relax",.12+.78*drive*pulse+.42*ease)
 	var surprise := drive*(1.-lids)*(.2+.17*breath)
 	for part in ["Eyes","Features"]:
 		actor.shape(part,"Surprise",surprise)
 		actor.parts[part].set_instance_shader_parameter("surprise",surprise)
+	if not rear:
+		actor.parts[actor.data.bangs].set_instance_shader_parameter("tuck",.076-.033*blend)
 	for hair in [actor.data.back, actor.data.bangs]:
 		actor.parts[hair].set_instance_shader_parameter("drift",.28*sin(t-.89)+.12*breath)
