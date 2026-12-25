@@ -2,6 +2,8 @@ extends Node3D
 ## Efek hasil aksi dan penanda sasaran. Node dipakai ulang,
 ## jumlah terbatas supaya draw call tidak meledak.
 
+const DynamicView = preload("res://scripts/dynamic_view.gd")
+const Sandbox = preload("res://scripts/sim/sim_sandbox.gd")
 const Timber = preload("res://scripts/timber.gd")
 const Geo = preload("res://scripts/geo.gd")
 const HandProps = preload("res://scripts/hand_props.gd")
@@ -20,6 +22,10 @@ var _ghost_fence: MeshInstance3D
 var _fence_meshes := {}
 var _locked_rails: Array[MeshInstance3D] = []
 var _locked_stakes := PackedVector2Array()
+var _model: Node3D
+var _model_kind := ""
+var _tint := ShaderMaterial.new()
+var _outline := StandardMaterial3D.new()
 var _ghost_box: MeshInstance3D
 var _ghost_ring: MeshInstance3D
 var _ghost_end: MeshInstance3D
@@ -92,13 +98,15 @@ func _flat_ring(parent: Node3D, radius: float, color: Color) -> MeshInstance3D:
 
 ## Penanda di badan atau struktur sasaran terkunci.
 func set_marker(pos: Vector2, radius: float, color: Color,
-		tip_height: float = 2.35) -> void:
+		tip_height: float = 2.35, above_obstacle := false) -> void:
 	_marker.visible = true
 	_marker.position = Vector3(pos.x, _ground_y(pos.x, pos.y) + 0.06, pos.y)
 	var s = maxf(radius, 0.55) / 0.62
 	_marker_ring.scale = Vector3(s, 1.0, s)
-	(_marker_ring.mesh as TorusMesh).material.albedo_color = color
-	(_marker_ring.mesh as TorusMesh).material.emission = color
+	var ring := (_marker_ring.mesh as TorusMesh).material as StandardMaterial3D
+	ring.no_depth_test = above_obstacle
+	ring.albedo_color = color
+	ring.emission = color
 	_tip_base = tip_height
 	_marker_tip.position.y = tip_height
 	_marker_tip.visible = radius < 2.0 and tip_height > 0.0
@@ -116,7 +124,7 @@ func set_player_pos(pos: Vector3) -> void:
 ## Bayangan titik bangun, sama persis dengan titik eksekusi.
 func set_ghost(pos: Vector2, radius: float, valid: bool,
 		kind: String = "", vertical := false, span := Vector2.ZERO, points := false,
-		stakes := PackedVector2Array()) -> void:
+		stakes := PackedVector2Array(), turns := 0) -> void:
 	_ghost.visible = true
 	ghost_kind = kind
 	ghost_radius = radius
@@ -130,7 +138,11 @@ func set_ghost(pos: Vector2, radius: float, valid: bool,
 	var footprint = maxf(radius, 0.6) * 1.5
 	_ghost_box.scale = Vector3(footprint / 0.95, height / 0.9,
 		footprint / 0.8)
-	_ghost_box.visible = kind != "pagar"
+	var structure := Sandbox.rotatable(kind)
+	_ghost_box.visible = kind != "pagar" and not structure
+	_ghost_ring.visible = not structure
+	if _model != null:
+		_model.visible = structure
 	_ghost_fence.visible = kind == "pagar" and (not points or span.length() > 0.04)
 	var orientation := -span.angle() if points else (PI / 2 if vertical else 0.0)
 	_ghost.position.y = _fit_rail(_ghost_fence, pos, span, orientation, points)
@@ -142,18 +154,61 @@ func set_ghost(pos: Vector2, radius: float, valid: bool,
 		for ring in [_ghost_ring, _ghost_end]:
 			var tip := pos + span * (-0.5 if ring == _ghost_ring else 0.5)
 			ring.position = Vector3(tip.x, _ground_y(tip.x, tip.y) + 0.13, tip.y) - _ghost.position
-	if kind == "tembok":
-		_ghost_box.scale = Vector3(2.6 / 0.95, 1.6 / 0.9, 0.6 / 0.8)
 	_ghost_box.position.y = height * 0.5
 	var color = Color(0.45, 0.95, 0.82) if valid else Color(0.98, 0.45, 0.38)
-	if kind == "pagar":
+	if kind == "pagar" or structure:
 		color = Color("05bba0") if valid else Color("ef4231")
+	if structure:
+		# Di laut, tampilkan seluruh rancangan yang ditolak di atas air.
+		_ghost.position.y = maxf(0.35, _ghost.position.y)
+		_show_model(kind, turns, Color(color, 0.76 if valid else 0.18))
 	(_ghost_box.material_override as StandardMaterial3D).albedo_color = \
 		Color(color, 0.68 if kind == "pagar" else 0.35)
 	(_ghost_end.mesh as TorusMesh).material.albedo_color = color
 	(_ghost_end.mesh as TorusMesh).material.emission = color
 	(_ghost_ring.mesh as TorusMesh).material.albedo_color = color
 	(_ghost_ring.mesh as TorusMesh).material.emission = color
+
+
+# Satu model tanpa fisika. Seret dan putar hanya memindahkan induknya.
+func _show_model(kind: String, turns: int, color: Color) -> void:
+	if _tint.shader == null:
+		_tint.shader = preload("res://scripts/build_preview.gdshader")
+		_outline.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_outline.no_depth_test = true
+		_outline.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_outline.render_priority = 1
+	if kind != _model_kind:
+		if _model != null:
+			_model.hide()
+			_model.queue_free()
+		_model_kind = kind
+		var record := Sandbox.record_name(kind)
+		_model = DynamicView.build_node(record, 100.0, Vector2.ZERO, true)
+		_ghost.add_child(_model)
+		for part in _model.find_children("*", "MeshInstance3D", true, false):
+			part.material_override = _tint
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var half := Sandbox.BuildingRecord.half_size(record, 0)
+		var frame := Timber.new()
+		for side in [-1.0, 1.0]:
+			frame.board(Vector3(half.x * side, 0.04, 0), Vector3(0.06, 0.04, half.y * 2), Color.WHITE)
+			frame.board(Vector3(0, 0.04, half.y * side), Vector3(half.x * 2, 0.04, 0.06), Color.WHITE)
+		frame.mount(_model, _outline).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var arrow := Timber.new()
+		var x := -0.7 if kind == "rumah" else 0.0
+		for side in [-1.0, 1.0]:
+			arrow.beam(Vector3(x + 0.36 * side, 0.07, half.y + 0.31),
+				Vector3(x, 0.07, half.y + 0.68), 0.14, 0.14, Color.WHITE)
+		var tip := _outline.duplicate() as StandardMaterial3D
+		tip.albedo_color = Color("fff6cf")
+		tip.render_priority = 2
+		arrow.mount(_model, tip).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_model.rotation.y = turns * PI / 2
+	var border := Color(color.darkened(0.35), 1.0)
+	if _outline.albedo_color != border:
+		_outline.albedo_color = border
+		_tint.set_shader_parameter("tint", color)
 
 
 func _fit_rail(rail: MeshInstance3D, pos: Vector2, span: Vector2, orientation: float, points: bool) -> float:

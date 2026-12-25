@@ -139,6 +139,8 @@ func _build_proxy() -> void:
 			25.0 if kind == "pohon" else 100.0, cfg.get("fence_span", Vector2.ZERO))
 		if kind == "pagar" and cfg.get("fence_vertical", false):
 			_proxy.rotation.y = PI / 2
+		elif cfg.has("turns"):
+			_proxy.rotation.y = cfg.turns * PI / 2
 		_proxy.position = Vector3(at.x, _ground_y(at), at.y)
 		if kind == "pagar" and cfg.get("fence_span", Vector2.ZERO) != Vector2.ZERO:
 			DynamicView.fit_fence(_proxy, _world_data, at, cfg.fence_span)
@@ -158,8 +160,8 @@ func _build_proxy() -> void:
 		_proxy_pivot = Node3D.new()
 		_proxy_pivot.position = _proxy.position
 		add_child(_proxy_pivot)
+		_proxy_pivot.rotation.y = _proxy.rotation.y
 		if kind == "pagar":
-			_proxy_pivot.rotation.y = _proxy.rotation.y
 			_proxy_pivot.scale.x = maxf(1.0, cfg.get("fence_span", Vector2.ZERO).length() / 1.9)
 		_scaffold(kind)
 	elif action in ["tanah-naik", "tanah-turun"]:

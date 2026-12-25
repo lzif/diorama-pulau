@@ -241,6 +241,8 @@ func _sync_modal() -> void:
 	if not paused:
 		if _sheet_open == "Bangun":
 			_camera_rig.frame_build(_facing())
+			if _engine.sandbox.rotatable(_ghost_build_kind):
+				_camera_rig.clear_frame()
 		return
 	if _sheet_open == "Kuasa":
 		_camera_rig.frame_bottom_sheet()
@@ -526,6 +528,8 @@ func _lock_person(person) -> void:
 	_lock_person_id = person.person_id
 	_lock_building_id = -1
 	_lock_label = "%s · %s" % [person.display_name, person.job]
+	if _engine.nav.detours.has(person.person_id):
+		_lock_label = "%s · Akses tertutup" % person.display_name
 
 
 func _lock_building(building) -> void:
@@ -541,7 +545,10 @@ func _lock_building(building) -> void:
 		_:
 			_lock_kind = "struktur"
 	_lock_label = _engine.resolver.building_name(building)
-	if building.kind != "pohon":
+	var site = _engine.nav.sites.get(building)
+	if site != null and building.kind != "tembok" and _engine.nav.is_solid_at(site.door):
+		_lock_label += " · Akses tertutup"
+	elif building.kind != "pohon":
 		_lock_label += " · Desa " + building.village
 
 
@@ -653,6 +660,7 @@ func _on_hud_action(action: String, person_id: int, building_id: int,
 			or (_sheet_open == "Bangun" and not now.spot.is_equal_approx(prev.at)) \
 			or now.get("market_wood", 0) != prev.get("market_wood", 0) \
 			or now.get("market_help", 0) != prev.get("market_help", 0) \
+			or now.get("turns", 0) != prev.get("turns", 0) \
 			or (action == "bangun-pagar" and (prev.fence_vertical != _engine.sandbox.fence_vertical \
 				or prev.fence_span != _engine.sandbox.fence_span \
 				or prev.stakes != _engine.sandbox.stakes)) \
@@ -736,6 +744,8 @@ func _on_game_action(action: String, person_id: int = -1,
 		"approved_building_id": int(resolved.get("building_id", -1))}
 	if action == "bangun-pagar":
 		cfg.merge(_engine.sandbox.fence_plan())
+	elif resolved.has("turns"):
+		cfg.turns = resolved.turns
 	_work.begin(cfg, _builder, _world_data, shake_node)
 	_player.start_work(WorkAction.tool_for(action, target_kind), at)
 	_hud.set_work_progress(label + " · gerak untuk batal", 0.0)
@@ -801,11 +811,15 @@ func _update_work(delta: float) -> void:
 	var sb = _engine.sandbox
 	var fence: bool = cfg.action == "bangun-pagar"
 	var preview: Dictionary = sb.fence_plan() if fence else {}
+	var preview_turns: int = sb.turns
 	if fence:
 		sb.load_plan(cfg)
+	elif cfg.has("turns"):
+		sb.turns = cfg.turns
 	_commit_action(String(cfg["action"]), int(cfg["person_id"]),
 		int(cfg["building_id"]), String(cfg["village"]),
 		cfg["facing"], cfg["at"] if cfg["action"].begins_with("bangun-") or cfg["action"].begins_with("tanah-") else Vector2.INF)
+	sb.turns = preview_turns
 	_work.cleanup(not bool(_engine.last_result.get("ok", false)))
 	if fence:
 		if cfg.two_points and _engine.last_result.ok and _ghost_build_kind == "pagar":
@@ -926,16 +940,22 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenDrag or event is InputEventMouseMotion:
 		if _sheet_open == "Bangun" and id == _tap_pointer \
 				and _can_tap(event.position):
-			# Rangkaian maksimal 30 Hz saat diseret. Lepas selalu presisi.
-			if _engine.sandbox.stakes.size() > 1:
+			# Maksimal 30 Hz saat diseret. Lepas selalu presisi.
+			if _engine.sandbox.stakes.size() > 1 or _engine.sandbox.rotatable(_ghost_build_kind):
 				if Time.get_ticks_msec() < _next_run_drag:
 					return
 				_next_run_drag = Time.get_ticks_msec() + 34
 			if _engine.sandbox.two_points and _engine.sandbox.anchor == Vector2.INF:
 				_engine.sandbox.place_point(WorldPick.ground_at(self, _tap_pos))
 			_engine.sandbox.place_point(WorldPick.ground_at(self, event.position))
-			_refresh_lock_context(_sim.player())
-			_hud._refresh_open_sheet()
+			if _engine.sandbox.rotatable(_ghost_build_kind):
+				var action := "bangun-" + _ghost_build_kind
+				_last_previews = _last_previews.duplicate()
+				_last_previews[action] = SimPreview.one(_engine, action, _lock_person_id, _lock_building_id, _facing())
+				_hud.set_action_previews(_last_previews)
+			else:
+				_refresh_lock_context(_sim.player())
+				_hud._refresh_open_sheet()
 			return
 		if id == _tap_pointer and event.position.distance_to(_tap_pos) >= 28.0:
 			_clear_tap()

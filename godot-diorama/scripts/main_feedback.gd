@@ -267,7 +267,18 @@ static func bind_placement(owner) -> void:
 	var hud = owner._hud
 	var sb = owner._engine.sandbox
 	hud.build_kind_hover.connect(func(kind: String) -> void:
+		# Panel konfirmasi lebih pendek dari katalog. Kembalikan ruang
+		# di atas atap tanpa mengubah jarak kamera atau arah pemain.
+		if hud._sheet_open == "Bangun" and not owner._panel_open:
+			if sb.rotatable(kind):
+				owner._camera_rig.clear_frame()
+			elif sb.rotatable(owner._ghost_build_kind):
+				owner._camera_rig.frame_bottom_sheet()
 		owner._ghost_build_kind = kind
+		if kind == "" and sb.turns != 0:
+			sb.turns = 0
+			if hud._sheet_open == "Bangun":
+				owner._refresh_lock_context(owner._sim.player())
 		if kind == "" and (sb.fence_vertical or sb.two_points):
 			if sb.two_points and owner._work.active:
 				owner._cancel_work("Batal, tidak ada biaya.")
@@ -284,9 +295,13 @@ static func bind_placement(owner) -> void:
 		owner._refresh_lock_context(owner._sim.player())
 		owner._update_marker_and_ghost())
 	hud.rotate_fence.connect(func() -> void:
-		if owner._ghost_build_kind != "pagar" or owner._panel_open or owner._work.active:
+		if owner._panel_open or owner._work.active:
 			return
-		if not sb.two_points:
+		if sb.rotatable(owner._ghost_build_kind):
+			sb.turns = (sb.turns + 1) % 4
+		elif owner._ghost_build_kind != "pagar":
+			return
+		elif not sb.two_points:
 			sb.fence_vertical = not sb.fence_vertical
 		elif sb.stakes.is_empty():
 			sb.reset_fence()
@@ -315,8 +330,15 @@ static func update_marker_and_ghost(owner) -> void:
 	elif owner._lock_building_id > 0:
 		var b = owner._sim.building_by_id(owner._lock_building_id)
 		if b != null:
-			owner._fx.set_marker(b.pos, minf(b.radius + 0.35, 2.6),
-				Color(1.0, 0.78, 0.38), 0.0)
+			var nav = owner._engine.nav
+			var site = nav.sites.get(b)
+			if site != null and b.kind != "tembok":
+				var blocked: bool = nav.is_solid_at(site.door)
+				var color := Color("ef503b") if blocked else Color("ffc24c")
+				owner._fx.set_marker(site.door, 0.48, color, 0.0 if blocked else 0.62, blocked)
+			else:
+				owner._fx.set_marker(b.pos, minf(b.radius + 0.35, 2.6),
+					Color(1.0, 0.78, 0.38), 0.0)
 	elif owner._lock_kind == "makhluk" and owner._sim.creature_alive:
 		owner._fx.set_marker(owner._engine.creature_pos(), 3.4,
 			Color(0.98, 0.62, 0.30), 0.0)
@@ -341,9 +363,9 @@ static func update_marker_and_ghost(owner) -> void:
 			owner._fx.set_ghost(sb.anchor + sb.fence_span * 0.5, sb.build_radius(kind),
 				prev.ok or (prev.can_position and sb.stakes.size() == 1 and sb.fence_span == Vector2.ZERO), kind, false, sb.fence_span, true, sb.stakes)
 			return
-		var plan = owner._engine.resolver.resolve("bangun-" + kind, -1, -1, owner._facing())
-		owner._fx.set_ghost(plan.spot, sb.build_radius(kind), plan.ok, kind,
-			sb.fence_vertical, sb.fence_span, sb.two_points)
+		var plan = owner._last_previews["bangun-" + kind]
+		owner._fx.set_ghost(plan.at, sb.build_radius(kind), plan.ok, kind,
+			sb.fence_vertical, sb.fence_span, sb.two_points, PackedVector2Array(), plan.get("turns", 0))
 
 
 static func on_debug_action(owner, action: String) -> void:

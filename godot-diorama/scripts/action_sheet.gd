@@ -143,7 +143,7 @@ func _build_confirmation() -> void:
 	controls.add_child(cancel_btn)
 	rotate_btn = _hud.wood_button("Putar 90°", 136, 68, "teal")
 	rotate_btn.pressed.connect(func() -> void:
-		if confirming == "bangun-pagar" and not _hud.action_held():
+		if rotate_btn.visible and not _hud.action_held():
 			_hud.rotate_fence.emit())
 	controls.add_child(rotate_btn)
 	points_btn = _hud.wood_button("2 titik", 108, 68, "teal")
@@ -314,7 +314,10 @@ func _update_card(action: String, card: Button) -> void:
 			desc = "Lihat bayangan · lelah +8"
 	if not ok and prev.get("can_position", false):
 		ok = true
-		desc = "Geser ke lahan kosong"
+		if not prev.has("turns"):
+			desc = "Geser ke lahan kosong"
+		elif wood >= prev.cost_resources.kayu:
+			desc = "Lihat bayangan"
 	var cost := String(prev.get("cost", info[2]))
 	var danger := HudData.requires_hold(action) or bool(prev.get("danger", false))
 	var accent := ActionGrid.accent_for(action, danger, ok)
@@ -393,8 +396,8 @@ func _refresh_confirmation() -> void:
 	_build_cost.add_theme_font_size_override("font_size", 24 if _portrait() else 20)
 	finish_run = false
 	cancel_btn.text = "Batal"
-	rotate_btn.visible = confirming == "bangun-pagar"
-	points_btn.visible = rotate_btn.visible
+	points_btn.visible = confirming == "bangun-pagar"
+	rotate_btn.visible = points_btn.visible or prev.has("turns")
 	confirm_btn.custom_minimum_size.x = 130 if rotate_btn.visible else 240
 	_build_detail.add_theme_font_size_override("font_size", 24 if _portrait() else 19)
 	_build_detail.add_theme_color_override("font_color", _hud.CREAM if ok else Color("ffab91"))
@@ -402,8 +405,19 @@ func _refresh_confirmation() -> void:
 	confirm_btn.set_meta("action", confirming)
 	confirm_btn.set_meta("preview", prev)
 	confirm_btn.disabled = not ok
-	if rotate_btn.visible:
+	if points_btn.visible:
 		_refresh_fence(prev, ok)
+	elif prev.has("turns"):
+		rotate_btn.text = "Putar 90°"
+		rotate_btn.disabled = false
+		_build_title.text = "%s  ·  %d°  ·  Tas %d kayu" % [
+			String(prev.label).trim_prefix("Bangun "), prev.turns * 90, wood]
+		_build_cost.text += "  ·  lelah +8"
+		if ok:
+			_build_detail.text = "Siap. Ketuk atau seret untuk menggeser."
+			_build_detail.add_theme_color_override("font_color", TEAL)
+		elif wood < prev.cost_resources.kayu:
+			_build_detail.text = "Kurang %d kayu. Tebang pohon dulu." % (prev.cost_resources.kayu - wood)
 
 
 func _refresh_fence(prev: Dictionary, ok: bool) -> void:

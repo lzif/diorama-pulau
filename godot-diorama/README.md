@@ -105,6 +105,16 @@ tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
   Ukuran UI, suara, sensitivitas kamera dan tampilan FPS ada di Pengaturan.
   Waktu berjalan saat memilih lokasi bangunan. Seret bayangan lalu ketuk
   **Pasang** untuk membangun di titik itu. Jeda tetap tersedia.
+- Untuk rumah, gudang, menara, tembok, mesin uap, tambang dan alat,
+  ketuk tanah atau seret lalu pilih **Putar 90°**. Panah menunjukkan sisi
+  depan. Periksa sudut, isi tas, biaya dan lelah sebelum **Pasang**.
+  Hijau kebiruan berarti siap. Jika merah, baca alasannya dan geser
+  sampai seluruh tapak bebas. **Batal** kembali ke katalog tanpa biaya.
+  Jika ada orang masuk sebelum kerja selesai, bahan dan waktu kerja tetap utuh.
+- Pilih rumah untuk melihat cincin emas di depan pintu. Jika tembok
+  menutup ambang, cincin menjadi merah dan muncul **Akses tertutup**.
+  Warga mencari tempat di pelataran atau dekat pusat desa. Singkirkan
+  penghalang agar mereka bisa kembali ke pintu.
 - Untuk **Pagar**, pakai **Putar 90°** untuk segmen biasa atau **2 titik**
   untuk menarik pagar ke arah bebas. Ketuk awal lalu akhir, atau seret
   dari awal ke akhir. Kedua titik bisa menempel ke ujung pagar yang ada.

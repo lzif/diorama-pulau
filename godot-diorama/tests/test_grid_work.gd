@@ -424,7 +424,7 @@ func _test_exact_person_and_ghost() -> void:
 	_check("ghost Bangun rumah radius 2,2 bukan peti",
 		main._fx.ghost_kind == "rumah"
 		and absf(main._fx.ghost_radius - 2.2) < 0.001
-		and main._fx._ghost_box.scale.x > 3.0)
+		and main._fx._model.visible and not main._fx._ghost_box.visible)
 	main._ghost_build_kind = "tanah-naik"
 	main._lock_kind = "lahan"
 	main._update_marker_and_ghost()
