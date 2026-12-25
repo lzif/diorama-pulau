@@ -122,7 +122,63 @@ func _run() -> void:
 		and Building.from_dict({"kind": "pagar"}).span() == Vector2(1.9, 0)
 		and Building.from_dict({"kind": "pagar", "fence_vertical": true}).span() == Vector2(0, 1.9),
 		"save dua titik dan kedua format lama")
-	sb.reset_fence(true)
+	_check(hud._sheet_open == "Bangun" and sheet.confirming == "bangun-pagar"
+		and sheet.cancel_btn.text == "Selesai" and sb.anchor.distance_to(b) < 0.02,
+		"selesai kerja tetap di Bangun dan siap dari ujung terakhir")
+	var c := b + Vector2(0.5, -1.6)
+	var d := c + Vector2(-0.8, -1.25)
+	Ui.touch(root, end, true)
+	drag.position = _screen(game, c)
+	drag.relative = drag.position - end
+	root.push_input(drag, true)
+	Ui.touch(root, drag.position, false)
+	Ui.tap(sheet.points_btn)
+	await _settle()
+	_check(sb.anchor.distance_to(c) < 0.02 and sheet.points_btn.disabled
+		and not sheet.confirm_btn.disabled and "2 kayu" in sheet._build_cost.text,
+		"seret dari pagar jadi, kunci ruas dan Pasang tanpa ujung semu")
+	Ui.touch(root, end, true)
+	Ui.touch(root, end, false)
+	_check(sheet.confirm_btn.disabled and "bertabrakan" in sheet._build_detail.text,
+		"sambungan lipat mematikan Pasang")
+	Ui.tap(sheet.rotate_btn)
+	_check(sb.anchor.distance_to(c) < 0.02 and sb.fence_span == Vector2.ZERO,
+		"Urung hanya menghapus ruas yang ditolak")
+	var last := _screen(game, d)
+	Ui.touch(root, last, true)
+	Ui.touch(root, last, false)
+	game._update_marker_and_ghost()
+	_check(not sheet.confirm_btn.disabled and "4 kayu" in sheet._build_cost.text
+		and "60 mnt" in sheet._build_cost.text and "+16" in sheet._build_cost.text
+		and game._fx._locked_rails[0].visible, "biaya, waktu dan tenaga dua ruas terlihat")
+	Ui.tap(hud._pause_btn)
+	await _settle()
+	hud._close_panel()
+	await _settle()
+	_check(sb.run_count() == 2 and sheet.confirming == "bangun-pagar",
+		"Jeda mempertahankan semua titik")
+	Ui.tap(sheet.confirm_btn)
+	game._update_work(0.3)
+	_check(game._work.active and sheet.confirm_btn.disabled and sheet.rotate_btn.disabled
+		and sheet.points_btn.disabled and not hud._work_panel.visible and "Memasang" in sheet._build_detail.text,
+		"kerja membekukan rencana dan tidak menutupi tombol")
+	var first = sim.persons[1]
+	var old: Vector2 = first.pos
+	first.pos = (b + c) * 0.5
+	game._update_work(4)
+	_check(not game._engine.last_result.ok and me.wood == 8 and sim.world.buildings.size() == count + 1
+		and sb.run_count() == 2 and sheet.confirm_btn.disabled, "warga melintas, draf utuh tanpa biaya")
+	first.pos = old
+	game._refresh_lock_context(me)
+	Ui.tap(sheet.confirm_btn)
+	Ui.tap(sheet.cancel_btn)
+	game._update_work(4)
+	_check(not game._work.active and sb.stakes.is_empty() and me.wood == 8
+		and sim.world.buildings.size() == count + 1, "Batal saat kerja membuang rencana gratis")
+	await _settle()
+	Ui.tap(Ui.cell(hud, "bangun-pagar"))
+	await _settle()
+	Ui.tap(sheet.points_btn)
 	sb.place_point(b + Vector2(0.2, 0.1))
 	sb.place_point(b + Vector2(0.5, -1.6))
 	_check(sb.anchor.distance_to(b) < 0.02 and sb.build_blocker("pagar",
@@ -149,6 +205,21 @@ func _run() -> void:
 	game._update_work(4)
 	_check(not game._engine.last_result.ok and me.wood == 8 and sim.tick_count == before
 		and sim.world.buildings.size() == count + 1, "warga masuk saat kerja membatalkan biaya dan waktu")
+	first.pos = old
+	sb.reset_fence(true)
+	sb.place_point(b)
+	sb.place_point(c)
+	sb.extend_fence()
+	sb.place_point(d)
+	game._refresh_lock_context(me)
+	Ui.tap(sheet.confirm_btn)
+	game._update_work(4)
+	_check(game._engine.last_result.ok and me.wood == 4 and sim.world.buildings.size() == count + 3
+		and sb.anchor.distance_to(d) < 0.02 and "2 ruas terpasang" in sheet._build_title.text,
+		"dua ruas jadi, biaya sesuai dan ujung terakhir siap disambung")
+	Ui.tap(sheet.cancel_btn)
+	_check(hud._sheet_open == "" and sb.stakes.is_empty() and me.wood == 4,
+		"Selesai kembali bermain tanpa menghapus pagar")
 	await Ui.release_scene(game)
 	print("DIAGONAL: %d PASS %d FAIL" % [passes, failures])
 	quit(1 if failures else 0)

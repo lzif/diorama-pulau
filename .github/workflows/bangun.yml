@@ -1,0 +1,57 @@
+name: Bangun dan navigasi
+on:
+  push:
+    branches: [main, 'lane/d-*']
+    paths:
+      - '.github/workflows/bangun.yml'
+      - 'godot-diorama/scripts/action_sheet.gd'
+      - 'godot-diorama/scripts/fx_layer.gd'
+      - 'godot-diorama/scripts/hud.gd'
+      - 'godot-diorama/scripts/main.gd'
+      - 'godot-diorama/scripts/main_feedback.gd'
+      - 'godot-diorama/scripts/work_action.gd'
+      - 'godot-diorama/scripts/sim/building_record.gd'
+      - 'godot-diorama/scripts/sim/nav_grid.gd'
+      - 'godot-diorama/scripts/sim/sim_preview.gd'
+      - 'godot-diorama/scripts/sim/sim_resolve.gd'
+      - 'godot-diorama/scripts/sim/sim_sandbox.gd'
+      - 'godot-diorama/tests/test_action_sheet.gd'
+      - 'godot-diorama/tests/test_audit_0130.gd'
+      - 'godot-diorama/tests/test_diagonal.gd'
+      - 'godot-diorama/tests/test_fence_nav.gd'
+      - 'godot-diorama/tests/test_fence_run.gd'
+      - 'godot-diorama/tests/test_grid_work.gd'
+
+permissions:
+  contents: read
+
+jobs:
+  bangun:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: godot-diorama
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Siapkan Godot 4.8
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          zip=Godot_v4.8-stable_linux.x86_64.zip
+          curl -fsSL --retry 3 "https://github.com/godotengine/godot/releases/download/4.8-stable/$zip" -o "$RUNNER_TEMP/$zip"
+          echo "df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  $RUNNER_TEMP/$zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/$zip" -d "$RUNNER_TEMP"
+          echo "GODOT=$RUNNER_TEMP/${zip%.zip}" >> "$GITHUB_ENV"
+      - name: Uji penempatan, sentuhan, save dan rute
+        run: |
+          "$GODOT" --headless --import
+          for suite in fence_run diagonal fence_nav action_sheet audit_0130 grid_work; do
+            echo "::group::$suite"
+            log="$RUNNER_TEMP/$suite.log"
+            XDG_DATA_HOME="$(mktemp -d)" timeout 120 "$GODOT" --headless --script "tests/test_$suite.gd" 2>&1 | tee "$log"
+            if grep -Eq 'SCRIPT ERROR|^ERROR:|^FAIL:' "$log"; then exit 1; fi
+            echo "::endgroup::"
+          done

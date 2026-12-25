@@ -90,14 +90,24 @@ tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
 - Untuk **Pagar**, pakai **Putar 90°** untuk segmen biasa atau **2 titik**
   untuk menarik pagar ke arah bebas. Ketuk awal lalu akhir, atau seret
   dari awal ke akhir. Kedua titik bisa menempel ke ujung pagar yang ada.
-  Geser lagi untuk mengubah titik akhir. **Ulang** memilih awal baru,
-  **Sumbu** kembali ke pagar mendatar dan **Batal** kembali ke katalog.
-- Cek jarak, sudut, stok dan biaya sebelum **Pasang**. Bayangan hijau
-  kebiruan berarti siap. Bayangan merah disertai alasan penolakan.
-  Panjang dua titik 0,6–5,7 m, kedua ujung dalam 7 m dari pemain.
-  Setiap 1,9 m atau bagiannya memakai 2 kayu dan 30 menit. Misalnya,
-  3 m memakai 4 kayu dan 60 menit. Lelah bertambah 8 sekali per pemasangan.
-  Biaya baru berlaku setelah kerja selesai. Satu pemasangan dibongkar utuh.
+  Geser lagi untuk mengubah titik akhir. Sebelum memilih awal,
+  **Sumbu** kembali ke pagar mendatar.
+- Untuk membuat belokan, ketuk **+ Ruas**. Ruas yang terkunci menjadi
+  emas. Ketuk atau seret ke ujung berikutnya. **Urung** menghapus satu
+  ruas terakhir atau titik awal yang tersisa. **Batal** membuang draf
+  dan kembali ke katalog. Pagar yang sudah terpasang tetap ada.
+- Cek panjang dan sudut ruas aktif, stok dan total sebelum **Pasang**.
+  Hijau kebiruan menandai ujung aktif. Jika ada masalah, lihat alasan
+  di bawah judul. Pasang terkunci sampai seluruh jalur sah.
+  Tiap ruas 0,6–5,7 m, semua ujung dalam 7 m dari pemain.
+  Setiap 1,9 m atau bagiannya memakai 2 kayu dan 30 menit. Pembulatan
+  berlaku per ruas. Lelah bertambah 8 per ruas. Contoh dua ruas sepanjang
+  3 m dan 1 m memakai 6 kayu, 90 menit dan lelah +16.
+- Pasang hingga empat ruas sekaligus. Biaya baru berlaku setelah kerja
+  selesai. Jika warga menghalangi satu ruas, seluruh draf tetap bisa
+  diedit. Setelah berhasil, lanjutkan dari tiang terakhir, pilih
+  **Awal baru** atau kembali bermain lewat **Selesai**. Setiap ruas
+  tersimpan dan bisa dibongkar sendiri. Draf hanya berlaku selama sesi.
 - Warga memutari tiang dan bisa melewati celah sempit. Sisakan paling
   tidak 1,2 m di antara dua ujung pagar agar ada ruang untuk lewat.
 - Lihat [peta 42 aksi dan aturan sentuh](../DESAIN-UI-090.md)

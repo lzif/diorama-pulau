@@ -103,7 +103,9 @@ func begin(cfg_v: Dictionary, builder: Node3D,
 	if _shake_node != null:
 		_shake_base_rot = _shake_node.rotation
 		_shake_base_pos = _shake_node.position
-	_build_proxy()
+	# Rangkaian tetap ditampilkan utuh oleh pratinjau selama bekerja.
+	if not cfg.get("two_points", false):
+		_build_proxy()
 	_update_visual(0.0)
 
 
