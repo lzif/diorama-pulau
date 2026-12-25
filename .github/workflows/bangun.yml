@@ -15,7 +15,12 @@ on:
       - 'godot-diorama/scripts/main_feedback.gd'
       - 'godot-diorama/scripts/work_action.gd'
       - 'godot-diorama/scripts/sim/building_record.gd'
+      - 'godot-diorama/scripts/sim/building_access.gd'
+      - 'godot-diorama/scripts/sim/sim_engine.gd'
       - 'godot-diorama/scripts/sim/nav_grid.gd'
+      - 'godot-diorama/tests/test_access.gd'
+      - 'godot-diorama/tests/test_dialogue.gd'
+      - 'godot-diorama/tests/test_workplaces.gd'
       - 'godot-diorama/scripts/sim/sim_preview.gd'
       - 'godot-diorama/scripts/sim/sim_resolve.gd'
       - 'godot-diorama/scripts/sim/sim_sandbox.gd'
@@ -52,7 +57,7 @@ jobs:
       - name: Uji penempatan, sentuhan, save dan rute
         run: |
           "$GODOT" --headless --import
-          for suite in placement fence_run diagonal fence_nav action_sheet audit_0130 grid_work; do
+          for suite in access dialogue workplaces placement fence_run diagonal fence_nav action_sheet audit_0130 grid_work; do
             echo "::group::$suite"
             log="$RUNNER_TEMP/$suite.log"
             XDG_DATA_HOME="$(mktemp -d)" timeout 120 "$GODOT" --headless --script "tests/test_$suite.gd" 2>&1 | tee "$log"

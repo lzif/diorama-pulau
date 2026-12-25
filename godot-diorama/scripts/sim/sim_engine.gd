@@ -21,6 +21,7 @@ var state: RefCounted
 var nav = NavGrid.new()
 var _stagger = 0
 var _workplaces := {}
+var _destination_site: NavGrid.Access
 var economy: RefCounted
 var death: RefCounted
 var actions: RefCounted
@@ -47,7 +48,7 @@ var _held_person_id: int = -1
 func _init(state_v: RefCounted) -> void:
 	state = state_v
 	nav.build(state.world)
-	nav.recheck_fence_paths(state.persons)
+	nav.recheck_paths(state.persons)
 	economy = SimEconomy.new(self)
 	death = SimDeath.new(self)
 	actions = SimActions.new(self)
@@ -280,19 +281,27 @@ func _person_offset(p, dist: float) -> Vector2:
 	return Vector2(cos(ang), sin(ang)) * (dist + float(p.person_id % 3) * 0.7)
 
 
+func _arrival(p, building) -> Vector2:
+	_destination_site = nav.sites.get(building)
+	if _destination_site == null:
+		return building.pos + _person_offset(p, building.radius + 1.6)
+	return _destination_site.arrival(p.person_id)
+
+
 func _schedule_target(p) -> Vector2:
+	_destination_site = null
 	var hour = state.minute_of_day / 60.0
 	var center = Geo.VILLAGE_A if p.village == "A" else Geo.VILLAGE_B
 	if hour >= 21.5 or hour < 5.5:
 		p.activity = "tidur"
 		var home = state.building_by_id(p.home_building_id)
-		# Tidur di dekat rumahnya sendiri, sisi berbeda per orang.
+		# Tidur di ambang rumahnya sendiri, bergeser per penghuni.
 		# Alamat hilang, roboh, bukan rumah, atau beda desa jatuh
 		# ke tujuan cadangan di pusat, bukan tidur di puing.
 		if home != null and home.condition > 0.0 \
 				and home.kind in ["rumah", "rumah-pemain"] \
 				and home.village == p.village:
-			return home.pos + _person_offset(p, home.radius + 0.9)
+			return _arrival(p, home)
 		return center + _person_offset(p, 3.0)
 	if hour < 7.0:
 		p.activity = "sarapan"
@@ -309,7 +318,7 @@ func _schedule_target(p) -> Vector2:
 			by_kind[kind] = state.world.nearest(center, [kind], 80.0)
 		var b = by_kind[kind]
 		if b != null:
-			return b.pos + _person_offset(p, b.radius + 1.6)
+			return _arrival(p, b)
 		return center + _person_offset(p, 3.0)
 	if hour < 13.0:
 		p.activity = "makan siang"
@@ -324,8 +333,36 @@ func _schedule_target(p) -> Vector2:
 		var temple = state.world.nearest(center, ["kuil"], 80.0)
 		if temple != null:
 			p.activity = "kumpul di kuil"
-			return temple.pos + _person_offset(p, temple.radius + 1.8)
+			return _arrival(p, temple)
 	return center + _person_offset(p, 3.2)
+
+
+# Bila ambang tertutup, coba pelataran di depan, lalu tempat berkumpul.
+# Simpan tujuan asli agar perubahan jadwal atau grid langsung membatalkan pengalihan.
+func _route(p, dest: Vector2) -> void:
+	p.target = dest
+	nav.detours.erase(p.person_id)
+	nav.retry_at.erase(p.person_id)
+	p.path = nav.find_path(p.pos, dest)
+	if not p.path.is_empty() and p.path.back() == dest:
+		return
+	if _destination_site != null:
+		nav.detours[p.person_id] = true
+		var site := _destination_site
+		var side := 1.0 if p.person_id % 2 else -1.0
+		for point in [site.door + site.front * 1.5 + site.right * side,
+				site.door + site.front * 1.5 - site.right * side,
+				(Geo.VILLAGE_A if p.village == "A" else Geo.VILLAGE_B) + _person_offset(p, 4.0)]:
+			if nav.is_solid_at(point):
+				continue
+			if p.pos.is_equal_approx(point):
+				p.path.clear()
+				break
+			var route := nav.find_path(p.pos, point)
+			if route.back() == point:
+				p.path = route
+				break
+	nav.retry_at[p.person_id] = state.tick_count + 45
 
 
 func _move_person(p) -> void:
@@ -340,22 +377,27 @@ func _move_person(p) -> void:
 	var me = state.player()
 	if me != null and p.pos.distance_to(me.pos) < 3.2 \
 			and state.memory_score(p, me.person_id) < -2.0:
-		var away = (p.pos - me.pos)
-		var step: Vector2 = away.normalized() * 0.7
-		if away.length() > 0.01 and not nav.crosses_fence(p.pos, p.pos + step):
-			p.pos += step
+		# Bila lurus membentur dinding, geser menyamping. Bahkan langkah
+		# tangensial menambah jarak tanpa menembus tapak atau pagar.
+		var away: Vector2 = me.pos.direction_to(p.pos) * 0.7
+		for angle in [0.0, PI / 3, -PI / 3, PI / 2, -PI / 2]:
+			var next: Vector2 = p.pos + away.rotated(angle)
+			if next.distance_squared_to(me.pos) <= p.pos.distance_squared_to(me.pos) \
+					or nav.blocked_step(p.pos, next) or state.world.height_at(next.x, next.y) < 0.35:
+				continue
+			p.path.clear()
+			p.pos = next
 			p.activity = "menghindar"
 			return
-	# Target jadwal diperbarui berkala, bukan tiap tick. Warga yang
-	# sudah tiba tidak menghitung ulang A star tiap tick: repath
-	# hanya kalau tujuan jadwal berubah jauh, atau jalur kosong
-	# padahal badan masih jauh dari tujuan.
+	# Selama berjalan cek jadwal berkala. Saat tiba cek tujuan tanpa
+	# A* baru. Tunggu 45 tick untuk jalur buntu, kecuali grid berubah.
 	if (state.tick_count + p.person_id) % 45 == 0 or p.path.is_empty():
 		var dest = _schedule_target(p)
-		if dest.distance_to(p.target) > 2.5 \
-				or (p.path.is_empty() and p.pos.distance_to(dest) > 1.0):
-			p.target = dest
-			p.path = nav.find_path(p.pos, dest)
+		var changed := not dest.is_equal_approx(p.target)
+		var retry := int(nav.retry_at.get(p.person_id, 0))
+		if changed or (p.path.is_empty() and state.tick_count >= retry \
+				and not p.pos.is_equal_approx(dest)):
+			_route(p, dest)
 	if p.path.is_empty():
 		return
 	# Habiskan jatah langkah pada beberapa ruas pendek agar sel rapat
@@ -363,10 +405,17 @@ func _move_person(p) -> void:
 	var origin: Vector2 = p.pos
 	var remaining := (0.78 + float(p.person_id % 5) * 0.055) \
 		if not p.coarse else 0.62
+	var replanned := false
 	while remaining > 0.001 and not p.path.is_empty():
 		var next: Vector2 = p.path[0]
 		var step: Vector2 = p.pos.move_toward(next, remaining)
-		if nav.crosses_fence(origin, step):
+		if nav.blocked_step(origin, step):
+			if origin == p.pos and not replanned:
+				# Posisi lama dapat tersimpan di dalam tapak, misalnya sumur.
+				# Cari sisi keluar terdekat sekali sebelum melepas sisa langkah.
+				replanned = true
+				_route(p, _schedule_target(p))
+				continue
 			if origin == p.pos:
 				p.path.clear()
 			break
@@ -652,7 +701,7 @@ func do_action(action: String, target_person_id: int = -1,
 			near.health = clampf(near.health - 12.0, 20.0, 100.0)
 			near.fatigue = clampf(near.fatigue + 8.0, 0.0, 100.0)
 			var pushed: Vector2 = near.pos + (near.pos - me.pos).normalized() * 1.2
-			if not nav.crosses_fence(near.pos, pushed):
+			if not nav.blocked_step(near.pos, pushed):
 				near.pos = pushed
 			near.path.clear()
 			state.add_reputation(near.faction, me.person_id,

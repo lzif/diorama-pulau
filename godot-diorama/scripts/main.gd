@@ -523,6 +523,8 @@ func _lock_person(person) -> void:
 	_lock_person_id = person.person_id
 	_lock_building_id = -1
 	_lock_label = "%s · %s" % [person.display_name, person.job]
+	if _engine.nav.detours.has(person.person_id):
+		_lock_label = "%s · Akses tertutup" % person.display_name
 
 
 func _lock_building(building) -> void:
@@ -538,7 +540,10 @@ func _lock_building(building) -> void:
 		_:
 			_lock_kind = "struktur"
 	_lock_label = _engine.resolver.building_name(building)
-	if building.kind != "pohon":
+	var site = _engine.nav.sites.get(building)
+	if site != null and building.kind != "tembok" and _engine.nav.is_solid_at(site.door):
+		_lock_label += " · Akses tertutup"
+	elif building.kind != "pohon":
 		_lock_label += " · Desa " + building.village
 
 

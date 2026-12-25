@@ -321,8 +321,14 @@ static func update_marker_and_ghost(owner) -> void:
 	elif owner._lock_building_id > 0:
 		var b = owner._sim.building_by_id(owner._lock_building_id)
 		if b != null:
-			owner._fx.set_marker(b.pos, minf(b.radius + 0.35, 2.6),
-				Color(1.0, 0.78, 0.38), 0.0)
+			var nav = owner._engine.nav
+			var site = nav.sites.get(b)
+			if site != null and b.kind != "tembok":
+				var color := Color("ef503b") if nav.is_solid_at(site.door) else Color("ffc24c")
+				owner._fx.set_marker(site.door, 0.48, color, 0.62)
+			else:
+				owner._fx.set_marker(b.pos, minf(b.radius + 0.35, 2.6),
+					Color(1.0, 0.78, 0.38), 0.0)
 	elif owner._lock_kind == "makhluk" and owner._sim.creature_alive:
 		owner._fx.set_marker(owner._engine.creature_pos(), 3.4,
 			Color(0.98, 0.62, 0.30), 0.0)

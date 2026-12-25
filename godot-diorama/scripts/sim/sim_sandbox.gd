@@ -388,8 +388,8 @@ func _build_structure(action: String, me, facing: Vector2 = Vector2.DOWN, spot :
 	else:
 		rec = _add_structure(kind, record_kind, me, spot, fence_span)
 	e.nav.build(state.world)
-	if kind == "pagar":
-		e.nav.recheck_fence_paths(state.persons)
+	if kind == "pagar" or rotatable(kind):
+		e.nav.recheck_paths(state.persons)
 	var label: String = "%d ruas pagar" % count if count > 1 else kind
 	state.witness(spot, "bangun", me.person_id, 1.8, "Pendatang membangun %s." % label)
 	state.emit("build", "Kamu membangun %s." % label, me.person_id, spot)
