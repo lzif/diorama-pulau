@@ -1,7 +1,7 @@
 name: Godot Mobile · Studio dan Pulau
 on:
   push:
-    branches: [lane/e-integrasi-sistem, lane/e-poles-badan-apk, lane/e-iki-overhaul, lane/e-adegan-ronde2, lane/e-adegan-ronde3]
+    branches: [lane/e-integrasi-sistem, lane/e-poles-badan-apk, lane/e-iki-overhaul, lane/e-adegan-ronde2, lane/e-adegan-ronde3, lane/e-adegan-ronde4]
 permissions:
   contents: read
 jobs:
@@ -69,7 +69,7 @@ jobs:
           if grep 'ERROR:' "$RUNNER_TEMP/export.log"; then exit 1; fi
           aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
           "$aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging"
-          grep -F "package: name='id.luki.dioramapulau.poles' versionCode='39' versionName='0.16.0'" "$RUNNER_TEMP/badging"
+          grep -F "package: name='id.luki.dioramapulau.poles' versionCode='40' versionName='0.17.0'" "$RUNNER_TEMP/badging"
           grep -Fx "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging"
           if grep 'application-debuggable' "$RUNNER_TEMP/badging"; then exit 1; fi
           icon=res/mipmap-anydpi-v26/icon.xml

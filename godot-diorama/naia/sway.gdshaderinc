@@ -6,6 +6,9 @@ vec3 sway(vec3 local) {
 	local.x += loose * drift * (.017 + .006*sin(local.x*36.));
 	local.z -= loose * .009 * drift;
 	local.z += clearance * (1.-smoothstep(1.30,1.43,local.y));
-	local.y += tuck * (1.-smoothstep(1.22,1.43,local.y));
+	float ends = tuck * (1.-smoothstep(1.21,1.48,local.y));
+	local.y += ends;
+	local.z -= .17 * ends;
+	local.x -= .19 * ends;
 	return local;
 }

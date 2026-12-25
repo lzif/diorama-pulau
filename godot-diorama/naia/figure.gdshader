@@ -38,14 +38,14 @@ void vertex() {
 		// further. Let the pads and nails travel together past the last joint.
 		float lateral = dot(VERTEX,across)-(is_left ? left_knuckle : right_knuckle);
 		float digit = clamp(-lateral/.018, -1.,2.);
-		float bend = curl*(.85+.25*digit);
+		float bend = curl*(.84+.31*digit);
 		float u = clamp((UV.y-372.)/31.,0.,1.);
 		float angle = bend*u;
 		float radius = .07283/bend;
 		float c = cos(angle);
 		float s = sin(angle);
 		VERTEX += radius*((s-angle)*down+(c-1.)*outwards);
-		VERTEX -= across*digit*.004*u;
+		VERTEX += across*digit*.0016*u;
 		float x = dot(NORMAL,outwards);
 		float y = dot(NORMAL,down);
 		NORMAL += ((c-1.)*x-s*y)*outwards + ((c-1.)*y+s*x)*down;
