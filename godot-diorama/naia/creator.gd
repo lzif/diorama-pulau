@@ -56,6 +56,7 @@ func box(color: Color, radius := 14, margin := 9) -> StyleBoxFlat:
 
 
 func _ready() -> void:
+	actor.studio_pose=true
 	var skin := Theme.new()
 	skin.default_font_size = 19
 	skin.set_color("font_color","Label",INK)
@@ -503,11 +504,13 @@ func frame() -> void:
 	# cancels the entire height slider in the empty studio.
 	if page=="body" and focus==2 and Design.has_body(actor.data):
 		eye = 1.59
-	var height: float = [.62,1.10,eye*(1.342 if hidden_ui else 1.402)][focus]/zoom
-	var target: float = [eye-.075,eye-.286,eye*(.555 if hidden_ui else .505)][focus]
+	var height: float = [.62,1.10,eye*(1.26 if hidden_ui else 1.373)][focus]/zoom
+	var target: float = [eye-.075,eye-.286,eye*(.555 if hidden_ui else .484)][focus]
 	var distance := height/(2.*tan(deg_to_rad(camera.fov*.5)))
 	var center := Vector3(0,target,0)
 	var azimuth := yaw
+	if focus==2 and not plaza and Design.has_body(actor.data):
+		azimuth+=.43
 	if plaza and focus==2:
 		pitch=clampf(pitch,-.38,.24)
 	if plaza:
@@ -515,7 +518,7 @@ func frame() -> void:
 		azimuth+=plaza.YAW
 	camera.position=center+Vector3(0,0,distance).rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,azimuth)
 	camera.look_at(center)
-	$Preview/View/Backdrop/Paper.material.set_shader_parameter("ground",.414 if hidden_ui else .362)
+	$Preview/View/Backdrop/Paper.material.set_shader_parameter("ground",.438 if hidden_ui else .352)
 	$Preview/View/Backdrop/Paper.material.set_shader_parameter("floor_visible",focus==2 and is_equal_approx(zoom,1.) and absf(pitch)<.02)
 
 

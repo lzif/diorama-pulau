@@ -17,7 +17,10 @@ def fit(p):
     width = (.20*bell((y-143)/34) + .11*bell((y-241)/51))*smooth(350,310,y)
     # Give the VRM's long front strands clearance over the upper cup.
     depth = 12*neck+6*bell((y-146)/22)-6*bell((y-231)/45)*smooth(350,310,y)
-    depth -= 9.3*smooth(0,29,z)*bell((y-162)/23)
+    depth -= 11.8*smooth(0,29,z)*bell((y-160)/23)
+    # Naia carries more volume at the hip, Kirana higher on the ribs.
+    width += .069*smooth(239,315,y)*smooth(470,355,y)
+    depth += .046*z*smooth(248,312,y)*smooth(465,355,y)
     return {"NaiaFit": vec(x*width,5*neck,depth)}
 
 
@@ -25,8 +28,8 @@ def tucked(p):
     # The VRM wrap narrows at its waistband. Fit the hidden hip and seat
     # inside it, tapering to zero before the visible portion of the thighs.
     x,y,z = np.moveaxis(p,-1,0)
-    w = smooth(459,393,y)+.42*smooth(332,298,y)
-    return {"Tucked":vec(-.25*x*w,0,-.46*z*w)}
+    w = smooth(470,408,y)+.52*smooth(332,298,y)
+    return {"Tucked":vec(-.343*x*w,0,-.49*z*w)}
 
 
 def armhole(p):
@@ -47,10 +50,10 @@ def trunk_shapes(p):
 RIBS = [
     (87,14,4,-24), (103,13,1,-27), (116,15,2,-30), (122,25,6,-29),
     (127,36,9,-28), (132,49,11,-28), (139,54,14,-29), (146,49,17,-30),
-    (154,44,21,-31), (168,42,24,-31), (178,41,26,-30), (192,39,28,-27),
-    (207,35.5,30,-23), (220,33.6,31,-21), (231,33.5,32,-20),
-    (241,36,33,-21), (252,41,34,-23), (262,46,35,-26),
-    (276,51,35,-31), (285,54,35,-35), (297,58,35,-41)
+    (154,46,21,-31), (168,47,24,-32), (178,47,26,-31), (192,43,28,-28),
+    (207,37,30,-24), (220,34,31,-22), (231,34,32,-21),
+    (241,36.5,33,-22), (252,42,34,-25), (262,48,36,-29),
+    (276,55,37,-34), (285,59,37,-38), (297,64,36,-43)
 ]
 
 
@@ -65,18 +68,18 @@ def chest(t, y, cloth=False):
     relief -= 1.8*bell(x/5)*bell((y-135)/4)
     z += smooth(.0,.48,-f)*(2.2*bell(x/4)*smooth(123,158,y)
                             - 2*bell((a-24)/11)*bell((y-154)/20))
-    dx = (np.sqrt(x*x+12)-20.6)/21
-    dy = (y-175.5)/np.where(y<175.5, 28., 20.)
-    dome = np.exp(-1.25*(dx**2+dy**2)**1.39)
-    relief += (23+5*dx)*dome
-    relief -= 2.8*bell((y-196+5*dx*dx)/3.2)*bell(dx/.92)
+    dx = (np.sqrt(x*x+23)-22.)/24.5
+    dy = (y-177)/np.where(y<177, 32., 22.5)
+    dome = np.exp(-1.19*(dx**2+dy**2)**1.24)
+    relief += (34+7*dx)*dome
+    relief -= 2.25*bell((y-200+6*dx*dx)/4.4)*bell(dx/.92)
     relief -= 1.0*bell(x/2.5)*bell((y-234)/24)
     relief += 1.3*bell((a-21)/8)*bell((y-263)/7)
     relief -= 2.6*bell(x/1.65)*bell((y-250)/3.2)
     if cloth:
-        relief += 7*bell(x/10)*bell(dy)+2*bell((y-195)/6)+3.6*dome
+        relief += 10*bell(x/12)*bell(dy)+3*bell((y-198)/7)+4.4*dome
         z += 1.85*f
-        x *= 1.047
+        x *= 1.037
     else:
         # Rounded areolar mound and a narrower raised papilla in the mesh.
         r2 = ((a-21.8)*1.05)**2 + (y-176.5)**2
@@ -135,6 +138,9 @@ def contours():
         [355, 0,0, 4,16, 17,30, 36,35, 54,29, 65,16, 68,-3,
          65,-22, 54,-37, 36,-45, 18,-41, 5,-25, 0,0],
     ])
+    # Carry the flare from the iliac crest through to the thigh seam.
+    for row in rows[2:]:
+        row[1:] = (np.array(row[1:]).reshape(-1,2)*[1.105,1.075]).ravel()
     return rows
 
 
@@ -196,7 +202,7 @@ def underwear():
         a = abs(t)
         if upper:
             top = 171 - 24*bell((a-.72)/.53) + 6*bell((a-2.8)/1.2)
-            bottom = 205 + 2*np.cos(2*t)
+            bottom = 208 + 2*np.cos(2*t)
             p = chest(t,top+(bottom-top)*v,True)
             name,bind = "Bra",torso
         else:
@@ -225,6 +231,11 @@ def arms(side,s):
         u,v = grid(n,(len(rows)-1)*3)
         y,rx,rz,z,x = curve(rows,v)
         t = TAU*(u-.5)
+        if name=="Forearms":
+            # Round the deltoid, forearm and wrist without scaling joint centres.
+            fill = 1.12+.13*bell((y-193)/42)+.19*bell((y-271)/46)+.08*bell((y-324)/22)
+            rx *= fill
+            rz *= 1+.72*(fill-1)
         p = vec(s*(x+rx*np.sin(t)),y,z+rz*np.cos(t))
         # Match the VRM elbow, palm and wrist jewellery without moving
         # Kirana's glove cuffs. The bind weights follow the original joints.
@@ -241,21 +252,21 @@ def arms(side,s):
         (271, 10.7, 12.6, -11, 94), (283, 9.6, 11, -10, 98), (303, 8, 10.1, -7, 107),
         (318, 7, 8.5, -5, 112), (329, 6.7, 8.3, -3, 114),
         (340, 7.5, 10.2, -2, 115), (352, 8.1, 13.5, -1, 118),
-        (364, 6.7, 14.6, -1, 121), (369, 4.9, 12.5, -2, 122),
+        (364, 7.1, 15.2, -1, 121), (369, 5.3, 13.8, -1, 122),
         (372, .3, 8, -2, 122)], 28)
     # Four tapered fingers with separate knuckles, pads and nails.
     for i, (z, end) in enumerate([(10, 399), (2.3, 403), (-5.4, 400), (-12.3, 393)]):
-        x = 119.8+1.86*i
-        y = 369-abs(i-1)*1.8
-        r = 3.16-.19*max(i-1, 0)
+        x = 119.8+1.4*i
+        y = 369-abs(i-1)*.85
+        r = 3.74-.23*max(i-1, 0)
         hand("Digits", [
-            (y-10, .45, .45, z*.68, x-4), (y-4, r, r, z*.91, x-1.6),
-            (y, r, r, z, x), (y+7, r, r, z, x+.7), (y+12, r*.9, r*.96, z, x+.7),
-            (end-9, r*.84, r*.9, z+.16*(1-i), x-.4), (end-3, r*.74, r*.77, z, x-2.1),
-            (end-1, r*.63, r*.65, z, x-2.8), (end, .28, .32, z, x-3.2)],
+            (y-10, .45, .45, z*.68, x-4), (y-4, r*1.22, r*1.19, z*.91, x-1.6),
+            (y, r*1.13, r*1.08, z, x), (y+7, r, r, z, x+.5), (y+12, r*.96, r*.96, z, x+.25),
+            (end-9, r*.84, r*.9, z+.16*(1-i), x-1.6), (end-3, r*.81, r*.81, z, x-3.5),
+            (end-1, r*.63, r*.65, z, x-4.1), (end, .28, .32, z, x-4.5)],
             14)
-        hand("Digits",[(end-7,.1,.4,z,x+r*.50),(end-4,.26,1.63,z,x+r*.22),
-                       (end-1.6,.12,1.1,z,x-.55)],10,"Nail")
+        hand("Digits",[(end-7,.1,.4,z,x+.95),(end-4,.26,1.8,z,x+.11),
+                       (end-1.6,.12,1.1,z,x-1.4)],10,"Nail")
     hand("Digits",[(342,3.8,4,5,114),(352,5.3,5.3,9,112),
                    (358,4,4.2,13,111),(367,3.8,4.2,15,111),
                    (376,3.1,3.5,15.6,112),(380,2.8,2.9,15,113),
@@ -265,8 +276,8 @@ def arms(side,s):
 
 
 LEG = [
-    (355, 33, 40, -3, 36), (378, 30.7, 39.6, -3, 36), (396, 29.6, 37.2, -2, 37),
-    (418, 26.2, 33, 0, 37), (444, 22, 28.3, 2, 36), (468, 18.7, 24, 4, 36),
+    (355, 33, 40, -3, 36), (378, 35.5, 42.7, -3, 38), (396, 33.6, 39.9, -2, 38),
+    (418, 28.7, 34.6, 0, 38), (444, 22.8, 28.8, 2, 36), (468, 18.7, 24, 4, 36),
     (482, 18.1, 22.6, 5, 36), (492, 17.7, 21.7, 5.8, 36), (504, 17.5, 20, 3.4, 37),
     (517, 18, 20.5, -2, 41), (538, 20.4, 23.5, -9, 45),
     (559, 21.2, 24.5, -11, 47), (579, 19.3, 23, -12, 48),
@@ -288,9 +299,9 @@ def legs(side,s):
         # at the same floor height as the shoes on both rigs.
         k = smooth(355,478,y)
         d = smooth(493,575,y)
-        dx = -s*9*d
+        dx = -s*9*d + .069*x*smooth(470,355,y)
         dy = 42*k*smooth(707,488,y)
-        dz = 4*d
+        dz = 4*d + .046*z*smooth(465,355,y)
         shapes = {"NaiaFit":vec(dx,dy,dz)}
         if name=="Thighs":
             shapes.update(hips(p) | tucked(p))
