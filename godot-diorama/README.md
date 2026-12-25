@@ -1,8 +1,8 @@
 # Diorama Pulau — Godot 4 Android
 
-## Android Tes 0.22.0 · Code 45
+## Android Tes 0.23.0 · Code 46
 
-**Pembaruan dari v0.21.0** bisa dipasang langsung. Pengguna v0.20.0
+**Pembaruan dari v0.21.0 atau v0.22.0** bisa dipasang langsung. Pengguna v0.20.0
 perlu membaca [batas migrasi progres](#pembaruan-apk-tes-dan-progres)
 sebelum memasang.
 
@@ -154,6 +154,19 @@ tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
   Langkah baru menghapus kesempatan mengulangi.
   Riwayat berakhir juga saat berganti hari, terjadi kematian, dunia
   berubah di luar aksi atau permainan dimuat ulang.
+- **Bangun → Salin peta** bisa dipakai tanpa riwayat. Ketuk sebuah
+  bangunan dari katalog atau pagar yang sudah berdiri. Untuk pagar,
+  ketuk ruas yang menyambung di ujung pilihan hingga empat ruas.
+  Cincin emas menandai pilihan. **Ulang** mengosongkan pilihan.
+  Tekan **Salin**, geser bayangan dan putar. Periksa total sebelum
+  **Pasang**. Satu ruas terhalang membatalkan biaya seluruh rangkaian.
+- Pilih **Simpan** pada pratinjau pagar atau bangunan. Beri nama unik
+  hingga 24 karakter. **Bangun → Pustaka** menampung 24 template.
+  Ketuk nama untuk menempatkan salinannya, atau **Hapus** lalu
+  konfirmasi untuk membuang template tanpa membongkar bangunan.
+  Pustaka lokal di `user://build-templates-v1.json` terpisah dari
+  save pulau. Hanya bentuk dan arah yang dipakai ulang. Biaya dan
+  kelayakan tapak diperiksa lagi. Entri rusak dilewati.
 - **Salin** (Ctrl+C) mengambil pemasangan terakhir yang masih berdiri
   dalam sesi ini. Geser salinan atau ketuk lokasi baru. Untuk rangkaian,
   tiang pertama menjadi pusat putaran. Pilih **Putar 90°** bila perlu.

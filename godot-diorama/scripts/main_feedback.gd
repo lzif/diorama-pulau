@@ -276,6 +276,8 @@ static func bind_placement(owner) -> void:
 				owner._camera_rig.frame_bottom_sheet()
 		owner._ghost_build_kind = kind
 		if kind == "":
+			if sb.copying:
+				sb.has_spot_override = false
 			sb.copying = false
 		if kind == "" and sb.turns != 0:
 			sb.turns = 0
@@ -319,8 +321,14 @@ static func update_marker_and_ghost(owner) -> void:
 	if owner._sim == null:
 		return
 	var me = owner._sim.player()
+	var templates = owner._hud._actions.templates
+	owner._fx.mark_rails(templates.library.points)
 	if owner._sheet_open == "Bangun":
-		owner._fx.hide_marker()
+		var source = templates.source
+		if source != null and source.kind != "pagar":
+			owner._fx.set_marker(source.pos, source.radius + 0.2, Color("ffc24c"), 1.6, true)
+		else:
+			owner._fx.hide_marker()
 	elif owner._lock_person_id > 0:
 		var node = owner._npc_nodes.get(owner._lock_person_id, null)
 		if node != null and is_instance_valid(node):

@@ -31,6 +31,10 @@ func _screen(game, p: Vector2) -> Vector2:
 
 
 func _run() -> void:
+	if FileAccess.file_exists(preload("res://scripts/sim/build_templates.gd").PATH):
+		print("FAIL: jalankan dengan XDG_DATA_HOME kosong")
+		quit(1)
+		return
 	root.size = Vector2i(390, 844)
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
@@ -265,6 +269,57 @@ func _run() -> void:
 	Ui.tap(sheet.cancel_btn)
 	_check(hud._sheet_open == "" and sb.stakes.is_empty() and me.wood == 4,
 		"Selesai kembali bermain tanpa menghapus pagar")
+	hud._toggle_sheet("Bangun")
+	rig.yaw = 0.0
+	rig.pitch_extra = 0.35
+	rig._process(1)
+	await _settle()
+	Ui.tap(sheet.select_btn)
+	await _settle()
+	var templates = sheet.templates
+	var chosen = sim.world.buildings[count]
+	var picked_node = game._dynamic_nodes[chosen.building_id]
+	var hit = rig._camera.unproject_position(picked_node.global_position + Vector3.UP * 0.6)
+	Ui.touch(root, hit, true)
+	Ui.touch(root, hit, false)
+	await _settle()
+	_check(templates.source == chosen and templates.library.points.size() == 2
+		and sheet.panel.get_global_rect().size.y < root.get_visible_rect().size.y * 0.3,
+		"pilih pagar dari peta tanpa riwayat, pulau tetap terlihat")
+	Ui.tap(templates.select_btn)
+	await _settle()
+	_check(sb.copying and sb.fence_span.is_equal_approx(chosen.span())
+		and sheet.confirming == "bangun-pagar", "salin hasil ketuk sebagai draf")
+	Ui.tap(sheet.rotate_btn)
+	var rotated = sb.fence_span
+	Ui.tap(sheet.save_btn)
+	await _settle()
+	_check(templates.mode == "name", "beri nama sebelum Pasang")
+	templates._name.text = "Pagar diagonal"
+	Ui.tap(templates.get_child(-1).get_child(-1))
+	await _settle()
+	Ui.tap(sheet.cancel_btn)
+	await _settle()
+	Ui.tap(sheet.library_btn)
+	await _settle()
+	_check(templates.mode == "list" and templates.library.entries.size() == 1,
+		"pustaka membaca template yang disimpan")
+	Ui.tap(templates.get_child(1).get_child(0))
+	await _settle()
+	_check(sb.copying and sb.fence_span.is_equal_approx(rotated) and sim.to_dict(0) == after,
+		"gunakan ulang arah pilihan tanpa debit")
+	Ui.tap(sheet.cancel_btn)
+	await _settle()
+	Ui.tap(sheet.library_btn)
+	await _settle()
+	Ui.tap(templates.get_child(1).get_child(1))
+	await _settle()
+	_check(templates.mode == "delete" and templates.library.entries.size() == 1,
+		"hapus menunggu konfirmasi")
+	Ui.tap(templates.get_child(-1).get_child(-1))
+	await _settle()
+	_check(templates.library.entries.is_empty() and sim.world.buildings.size() == count + 3,
+		"hapus tidak membongkar pagar")
 	await Ui.release_scene(game)
 	print("DIAGONAL: %d PASS %d FAIL" % [passes, failures])
 	quit(1 if failures else 0)

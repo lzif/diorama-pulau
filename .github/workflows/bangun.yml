@@ -6,6 +6,9 @@ on:
       - '.github/workflows/bangun.yml'
       - '.github/workflows/poles.yml'
       - 'godot-diorama/scripts/action_sheet.gd'
+      - 'godot-diorama/scripts/template_panel.gd'
+      - 'godot-diorama/scripts/sim/build_templates.gd'
+      - 'godot-diorama/tests/test_build_templates.gd'
       - 'godot-diorama/scripts/build_preview.gdshader'
       - 'godot-diorama/scripts/dynamic_view.gd'
       - 'godot-diorama/scripts/world_sync.gd'
@@ -62,7 +65,7 @@ jobs:
       - name: Uji penempatan, sentuhan, save dan rute
         run: |
           "$GODOT" --headless --import
-          for suite in build_history access dialogue followers workplaces placement fence_run diagonal fence_nav action_sheet audit_0130 grid_work; do
+          for suite in build_templates build_history access dialogue followers workplaces placement fence_run diagonal fence_nav action_sheet audit_0130 grid_work; do
             echo "::group::$suite"
             log="$RUNNER_TEMP/$suite.log"
             XDG_DATA_HOME="$(mktemp -d)" timeout 120 "$GODOT" --headless --script "tests/test_$suite.gd" 2>&1 | tee "$log"

@@ -13,6 +13,7 @@ const HandProps = preload("res://scripts/hand_props.gd")
 static var _transfer_meshes := {}
 
 var world_data: RefCounted = null
+var _picks: Array[MeshInstance3D] = []
 var _marker: Node3D
 var _marker_ring: MeshInstance3D
 var _marker_tip: MeshInstance3D
@@ -112,6 +113,19 @@ func set_marker(pos: Vector2, radius: float, color: Color,
 	_marker_tip.visible = radius < 2.0 and tip_height > 0.0
 
 
+func mark_rails(points: PackedVector2Array) -> void:
+	while _picks.size() < points.size() - 1:
+		var ring := _flat_ring(self, 0.68, Color("ffb328"))
+		ring.mesh.material.no_depth_test = true
+		_picks.append(ring)
+	for i in _picks.size():
+		var ring := _picks[i]
+		ring.visible = i + 1 < points.size()
+		if ring.visible:
+			var mid := (points[i] + points[i + 1]) * 0.5
+			ring.position = Vector3(mid.x, _ground_y(mid.x, mid.y) + 0.18, mid.y)
+
+
 func hide_marker() -> void:
 	_marker.visible = false
 
@@ -166,7 +180,7 @@ func set_ghost(pos: Vector2, radius: float, valid: bool,
 	if structure:
 		# Di laut, tampilkan seluruh rancangan yang ditolak di atas air.
 		_ghost.position.y = maxf(0.35, _ghost.position.y)
-		_show_model(kind, turns, Color("007aadeb") if valid else Color("d63022a6"))
+		_show_model(kind, turns, Color("008cca") if valid else Color("ed3926"))
 	(_ghost_box.material_override as StandardMaterial3D).albedo_color = \
 		Color(color, 0.68 if kind == "pagar" else 0.35)
 	(_ghost_end.mesh as TorusMesh).material.albedo_color = color

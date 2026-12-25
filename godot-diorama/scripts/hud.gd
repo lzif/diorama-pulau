@@ -887,6 +887,8 @@ func _back() -> void:
 			_close_panel()
 		else:
 			_open_panel()
+	elif _actions.templates.visible:
+		_actions.templates.back()
 	elif _actions.confirming != "":
 		_actions.cancel_btn.pressed.emit()
 	elif _sheet_open != "":
