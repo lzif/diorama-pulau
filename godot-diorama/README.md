@@ -1,6 +1,10 @@
 # Diorama Pulau — Godot 4 Android
 
-## Android Tes 0.21.0 · Code 44
+## Android Tes 0.22.0 · Code 45
+
+**Pembaruan dari v0.21.0** bisa dipasang langsung. Pengguna v0.20.0
+perlu membaca [batas migrasi progres](#pembaruan-apk-tes-dan-progres)
+sebelum memasang.
 
 APK **Diorama Tes** memakai paket terpisah `id.luki.dioramapulau.poles`.
 Pilih **Studio dan Plaza** untuk membuka creator. Di **Gaya**, pilih Naia
@@ -136,14 +140,20 @@ tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
   diedit. Setelah berhasil, lanjutkan dari tiang terakhir, pilih
   **Awal baru** atau kembali bermain lewat **Selesai**. Setiap ruas
   tersimpan dan bisa dibongkar sendiri. Draf hanya berlaku selama sesi.
-- Sesudah memasang pagar atau salah satu dari tujuh bangunan, gunakan
+- Bayangan bangunan biru menandakan tapak valid. Merah menandakan
+  penolakan. Baca alasannya di panel sebelum menggeser bangunan.
+- Sesudah memasang pagar atau bangunan, menanam pohon, atau
+  menyelesaikan **Hancurkan** (termasuk menebang), gunakan
   **Urungkan** (Ctrl+Z) atau **Ulangi** (Ctrl+Shift+Z atau Ctrl+Y).
   Satu langkah mencakup semua ruas dalam satu pemasangan, termasuk kayu,
   waktu, lelah dan akibatnya bagi warga. Waktu alami dijeda selama
   riwayat aktif. **Selesai** atau berjalan menutup riwayat. Batasnya
-  delapan pemasangan. Pemasangan baru menghapus kesempatan mengulangi.
+  delapan langkah per sesi. Tanam dan bongkar masing-masing membuka
+  satu langkah tanpa Salin. Mengurungkan bongkar menarik kembali kayu
+  yang didapat dan memulihkan bangunan serta dampaknya bagi warga.
+  Langkah baru menghapus kesempatan mengulangi.
   Riwayat berakhir juga saat berganti hari, terjadi kematian, dunia
-  berubah di luar pemasangan atau permainan dimuat ulang.
+  berubah di luar aksi atau permainan dimuat ulang.
 - **Salin** (Ctrl+C) mengambil pemasangan terakhir yang masih berdiri
   dalam sesi ini. Geser salinan atau ketuk lokasi baru. Untuk rangkaian,
   tiang pertama menjadi pusat putaran. Pilih **Putar 90°** bila perlu.

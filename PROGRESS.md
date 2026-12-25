@@ -1,5 +1,19 @@
 # Diorama Pulau · 0.13.0 (code 36)
 
+## Android Tes 0.22.0 (45) · 25 Desember 2026
+
+- [Rilis dan migrasi](godot-diorama/README.md#pembaruan-apk-tes-dan-progres)
+  memakai sertifikat Tes v0.21.0 lewat dispatch workflow Mobile pada main.
+  Verifikasi lokal menghasilkan APK v0.21.0 identik dari artefak unsigned.
+  Jalur v0.20.0 berbeda sertifikat dan belum punya migrasi save.
+- Panel riwayat potret 390×844 memuat lima tombol setinggi 53 piksel
+  dengan sela sekitar 9 piksel. Petunjuk keyboard disembunyikan di
+  potret dan layar sentuh. Tapak valid biru, penolakan merah.
+- Urungkan dan Ulangi mencakup tanam, tebang dan bongkar. Skema save
+  tetap 10. Godot 4.8 Linux lulus 38 pemeriksaan penempatan, 49 kerja,
+  35 diagonal dan 106 kelanjutan save. Uji pembaruan di atas v0.21.0,
+  retensi progres, sentuh dan render pada Android fisik masih terbuka.
+
 ## Riwayat dan salinan Bangun · 25 Desember 2026
 
 - Android Tes 0.21.0 (44) menambahkan Urungkan, Ulangi dan Salin
