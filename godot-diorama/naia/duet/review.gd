@@ -91,6 +91,16 @@ func strip(label: String, stride: int, phases := false) -> void:
 
 
 func check_sangga() -> void:
+	var naia = scene.pair[0]
+	var kirana = scene.pair[1]
+	var across: Vector3 = scene.camera.global_basis.x
+	check(across.dot(naia.contacts.Left-kirana.joint("Head")) > .09,
+		"Tangan di bahu luar Kirana")
+	check(naia.contacts.Left.distance_to(kirana.joint("LeftUpperArm")) < .055,
+		"Telapak dekat bahu")
+	for p in scene.pair:
+		var face: Vector2 = scene.camera.unproject_position(p.joint("Head"))
+		check(scene.hud.stage.grow(-28).has_point(face),"Ruang wajah Sangga")
 	var knees: Array[Vector3] = []
 	var feet: Array[Vector3] = []
 	for p in scene.pair:
@@ -190,6 +200,11 @@ func pose_review(gallery: bool) -> void:
 	check(glove.length()<.1 and glove.dot(across)<-.025,"Sarung tangan di luar bahu")
 	check_sangga()
 	await capture("sangga-gesek")
+	for degrees in [-30,30]:
+		scene.yaw = deg_to_rad(degrees)
+		scene.frame()
+		await capture("sangga-orbit%d"%degrees)
+	scene.angle(0)
 	if gallery:
 		await strip("gerak-sangga",14)
 		for i in 4:

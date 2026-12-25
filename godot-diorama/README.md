@@ -1,8 +1,8 @@
 # Diorama Pulau — Godot 4 Android
 
-## Android Tes 0.25.0 · Code 48
+## Android Tes 0.26.0 · Code 49
 
-**Pembaruan dari v0.21.0 sampai v0.24.0** bisa dipasang langsung. Pengguna v0.20.0
+**Pembaruan dari v0.21.0 sampai v0.25.0** bisa dipasang langsung. Pengguna v0.20.0
 perlu membaca [batas migrasi progres](#pembaruan-apk-tes-dan-progres)
 sebelum memasang.
 
@@ -18,7 +18,15 @@ dan bekal di tas. Selama panduan aktif, Jejak di pulau juga menunjukkan
 langkah yang tercatat dan saran berikutnya. Geser isi buku untuk membaca
 lebih jauh. Tombol bawah berpindah ke **Kronik** (terbaru di atas),
 **Gelar** (milik tokoh sekarang dan syarat berikutnya) atau **Faksi**.
-Gelar yang sudah didapat tetap terbuka saat reputasi turun.
+Gelar yang sudah didapat tetap terbuka saat reputasi turun. Gelar berikutnya
+dipilih dari perbandingan nilai sekarang terhadap ambang tiap gelar.
+
+**Kisah** mencatat siapa yang diajak Bicara hari ini sejak versi 0.26.0.
+**Kronik** merangkum stok dan kebutuhan kedua desa saat buku dibuka.
+**Faksi → Denganmu** menunjukkan percakapan hari ini, pengikut dan kesan
+warga dari jumlah kekuatan ingatan yang belum hilang. Contoh yang tampil
+adalah ingatan terkuat. **Antarwarga** memperlihatkan arah ingatan,
+panutan dan kelompok keluarga. **Reputasi** memuat empat nilai per faksi.
 
 [Perbandingan visual dan tangkapan mode](../shots-poles/) direkam di
 Godot Mobile Linux. Di panel berlabel, gambar kiri berasal dari `ee09821`,

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode ambient_light_disabled, cull_disabled;
 
 uniform int region;
+instance uniform vec2 wrap_lift : instance_index(6) = vec2(0.);
 instance uniform float surprise : instance_index(3) = 0.;
 instance uniform float blink : instance_index(0) = 0.0;
 #include "res://naia/sway.gdshaderinc"
@@ -13,7 +14,11 @@ varying vec3 local;
 
 void vertex() {
 	local = VERTEX;
-	if (region == 4) {
+	if (wrap_lift.x > 0.) {
+		// Gather the lower folds as the hips sink, keeping the waistband fixed.
+		float fold = smoothstep(.015, .37, wrap_lift.y-local.y);
+		VERTEX.y += wrap_lift.x * fold;
+	} else if (region == 4) {
 		VERTEX = sway(local);
 	} else if (region == 6) {
 		float loose = 1.-smoothstep(.94,1.31,local.y);

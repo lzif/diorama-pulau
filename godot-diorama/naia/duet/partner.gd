@@ -96,8 +96,9 @@ func pose(beat: float, time: float, drive: float, ease: float, gap: float, blend
 	var tilt := (.035+.042*drive)*sin(t-.54)
 	if not rear:
 		tilt -= .134
-		actor.shape("Wrap","Stride",1.04+.4*arc+.12*drive+.39*meet+.42*support)
-		actor.shape("Wrap","HipWidth",1.+arc+.75*meet+.36*support)
+		actor.shape("Wrap","Stride",1.04+.4*arc+.12*drive+.39*meet-.38*support)
+		actor.shape("Wrap","HipWidth",1.+arc+.75*meet-.36*support)
+		actor.parts.Wrap.set_instance_shader_parameter("wrap_lift",Vector2(support*(.152+.29*sink),center.y))
 	else:
 		for part in [actor.data.bottom,"Trim"]:
 			actor.shape(part,"Stride",support*1.45)
@@ -240,17 +241,17 @@ func arms(pair: Array, beat: float, drive: float, ease: float, blend: float, mee
 			var palm: Basis
 			var support_pole: Vector3
 			if rear and s<0:
-				hold = naia.joint("RightUpperArm")+Vector3(-.046,-.025,-.064)
+				hold = naia.joint("RightUpperArm")+Vector3(-.043,-.049,-.067)
 				palm = palm_basis(s,Vector3(-1.,.05,.22),Vector3(.22,-.29,1.))
-				support_pole = Vector3(-.26,-.81,-1.)
+				support_pole = Vector3(-.17,-1.,-.29)
 			elif rear:
 				hold = hip+Vector3(-.041,.192+lift*.45,.094)
 				palm = palm_basis(s,Vector3(.08,.15,1.),Vector3(-1,-.25+.11*pulse,0))
 				support_pole = Vector3(.68,-.81,.65)
 			elif s>0:
-				hold = kirana.joint("RightUpperArm")+Vector3(-.012,.032,-.005)
-				palm = palm_basis(s,Vector3(-.21,1.,.08),Vector3(.54,-.3,-1.))
-				support_pole = Vector3(-.24,-.65,-1.)
+				hold = kirana.joint("LeftUpperArm")+Vector3(.014,.028,-.009)
+				palm = palm_basis(s,Vector3(.45,1.,.24),Vector3(.48,-.68,1.))
+				support_pole = Vector3(-.12,.12,-1.)
 			else:
 				hold = hip+Vector3(.020,.168+lift*.45,.132)
 				palm = palm_basis(s,Vector3(.18,.40,1.),Vector3(1,.12+.09*pulse,0))

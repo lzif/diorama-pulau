@@ -14,6 +14,8 @@ var scroll: ScrollContainer
 var body: RichTextLabel
 var _heading := HBoxContainer.new()
 var _pages := HBoxContainer.new()
+var _social := HBoxContainer.new()
+var social_tab := "Denganmu"
 var _controls := HBoxContainer.new()
 var _resume: Button
 const PAGES := ["Kronik", "Kisah", "Gelar", "Faksi"]
@@ -108,6 +110,16 @@ func update_camera(dewa: bool) -> void:
 
 
 func _build_notebook(box: VBoxContainer) -> void:
+	_social.add_theme_constant_override("separation", 10)
+	box.add_child(_social)
+	_social.hide()
+	for key in ["Denganmu", "Antarwarga", "Reputasi"]:
+		var button: Button = _hud.wood_button(key, 0, 72)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_color_override("font_disabled_color", Color("8fe5cb"))
+		button.add_theme_font_size_override("font_size", 23)
+		button.pressed.connect(_select_social.bind(key))
+		_social.add_child(button)
 	_paper = PanelContainer.new()
 	_paper.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var style := StyleBoxFlat.new()
@@ -203,8 +215,16 @@ func promote(keys: Array) -> void:
 	_promoted = keys
 
 
+func _select_social(key: String) -> void:
+	social_tab = key
+	for button in _social.get_children():
+		button.disabled = button.text == key
+	scroll.scroll_vertical = 0
+	_hud.panel_requested.emit("Faksi")
+
+
 func show_tab(tab: String) -> void:
-	title.text = {"Kronik": "Kronik Pulau", "Kisah": "Kisahmu", "Gelar": "Gelar pribadi"}.get(tab, tab)
+	title.text = {"Kronik": "Kronik Pulau", "Kisah": "Kisahmu", "Gelar": "Gelar pribadi", "Faksi": "Faksi dan relasi"}.get(tab, tab)
 	_back.visible = tab != "Jeda"
 	_home.visible = tab in ["Jeda", "Semua fitur"]
 	if _home.visible:
@@ -220,6 +240,9 @@ func show_tab(tab: String) -> void:
 		_stats.visible = not full
 	_paper.visible = tab in PAGES
 	_pages.visible = _paper.visible
+	_social.visible = tab == "Faksi"
+	for button in _social.get_children():
+		button.disabled = button.text == social_tab
 	for b in _pages.get_children():
 		b.disabled = b.text == tab
 	settings_panel.visible = tab == "Pengaturan"
