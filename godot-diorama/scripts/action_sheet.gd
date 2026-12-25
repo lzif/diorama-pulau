@@ -412,6 +412,7 @@ func _apply(card: Button) -> void:
 func _refresh_confirmation() -> void:
 	var prev: Dictionary = _hud._previews.get(confirming, {})
 	var ok := bool(prev.get("ok", false))
+	var changed := undo_btn.visible != receipt
 	for btn in [undo_btn, redo_btn, copy_btn]:
 		btn.visible = receipt
 	confirm_btn.visible = not receipt
@@ -428,6 +429,10 @@ func _refresh_confirmation() -> void:
 			_build_detail.text = "Waktu dijeda. Ketuk tanah untuk menyambung.\nGerak mengakhiri riwayat."
 		_build_detail.add_theme_color_override("font_color", TEAL)
 		_build_cost.text = "Ctrl+Z  Urungkan    Ctrl+Shift+Z  Ulangi"
+		# Tombol baru mulai di (0,0). Susun sebelum input berikutnya
+		# agar ketukan Selesai pada frame yang sama tidak memilih Salin.
+		if changed:
+			cancel_btn.get_parent().notification(Container.NOTIFICATION_SORT_CHILDREN)
 		return
 	var info: Array = HudData.VERBS[confirming]
 	_build_title.text = prev.get("label", info[0])

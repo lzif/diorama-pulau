@@ -335,6 +335,10 @@ func test_placement() -> void:
 	game._update_work(4.0)
 	check(sim.world.buildings.back().pos.is_equal_approx(approved) and me.wood == 8,
 		"T11 hasil akhir tepat pada bayangan")
+	await settle()
+	Ui.tap(hud._actions.cancel_btn)
+	check(hud._sheet_open == "" and game._history.states.is_empty() and me.wood == 8,
+		"T11 Selesai mengunci hasil pagar satu sumbu")
 
 
 func test_fence_rotation() -> void:
