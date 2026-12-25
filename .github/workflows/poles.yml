@@ -1,7 +1,7 @@
 name: Godot Mobile · Studio dan Pulau
 on:
   push:
-    branches: [main, lane/e-polish-ronde6, lane/e-merge-main, lane/e-integrasi-sistem, lane/e-poles-badan-apk, lane/e-iki-overhaul, lane/e-adegan-ronde2, lane/e-adegan-ronde3, lane/e-adegan-ronde4, lane/e-integrasi-main]
+    branches: [main, lane/d-feature-ronde5, lane/e-polish-ronde6, lane/e-merge-main, lane/e-integrasi-sistem, lane/e-poles-badan-apk, lane/e-iki-overhaul, lane/e-adegan-ronde2, lane/e-adegan-ronde3, lane/e-adegan-ronde4, lane/e-integrasi-main]
 permissions:
   contents: read
 jobs:
@@ -82,7 +82,7 @@ jobs:
           done
           sha256sum "$apk"
       - uses: actions/upload-artifact@v4
-        if: ${{ !startsWith(github.ref_name, 'lane/e-adegan-ronde') && github.ref_name != 'lane/e-iki-overhaul' && github.ref_name != 'lane/e-integrasi-main' && github.ref_name != 'lane/e-polish-ronde6' && github.ref_name != 'lane/e-merge-main' && github.ref_name != 'main' }}
+        if: ${{ !startsWith(github.ref_name, 'lane/e-adegan-ronde') && github.ref_name != 'lane/e-iki-overhaul' && github.ref_name != 'lane/e-integrasi-main' && github.ref_name != 'lane/e-polish-ronde6' && github.ref_name != 'lane/e-merge-main' && github.ref_name != 'lane/d-feature-ronde5' && github.ref_name != 'main' }}
         with:
           name: diorama-tes-arm64-unsigned
           path: ${{ runner.temp }}/diorama-tes-arm64-unsigned.apk

@@ -1,5 +1,20 @@
 # Diorama Pulau · 0.13.0 (code 36)
 
+## Penempatan dan akses bangunan · 25 Desember 2026
+
+- **Bangun** menampilkan model tujuh struktur, arah depan, tapak,
+  sudut, stok dan biaya. Ketuk atau seret, putar 90° lalu pasang.
+  Konfirmasi dan akhir kerja memeriksa tapak lagi. Save skema 10
+  menyimpan putaran nonnol saja. Bangunan lama menghadap arah semula.
+- A* mengantar warga ke sisi masuk rumah, bengkel, pasar, kuil dan
+  sumur. Saat terhalang, warga beralih ke pelataran atau pusat desa
+  dan mencoba lagi setelah 45 tick. Langkah menghindar bisa menyamping.
+- Godot 4.8 Linux meluluskan 25 pemeriksaan penempatan, 16 akses,
+  60 dialog, 51 pengikut dan 106 pemulihan. [Audit 390×844](UIUX-POLISH-AUDIT.md#ronde-kelima)
+  dan [kendali](godot-diorama/README.md#kendali) mencatat hasil dan cara mencoba.
+  Versi Tes 0.20.0 dari main tetap. Uji Android fisik dan perbaikan
+  jurnal, cerita serta gelar masih terbuka.
+
 ## Rangkaian pagar · 25 Desember 2026
 
 - Di **Bangun → Pagar → 2 titik**, pilih **+ Ruas** untuk mengunci

@@ -239,15 +239,17 @@ func _test_natural_bekal() -> void:
 	me.hunger = 85.0
 	me.food = 0
 	follower.pos = me.pos + Vector2(2.0, 0)
+	# Setelah enam hari, warga lain bisa lewat lebih dekat ke sumur.
+	# Kunci pengikut yang tasnya diuji, seperti saat namanya diketuk.
 	var food_before = follower.food
-	var msg = engine.do_action("minta-bekal")
-	check(msg.contains("memberimu")
+	var msg = engine.do_action("minta-bekal", follower.person_id)
+	check(engine.last_result.person_id == follower.person_id and msg.contains("memberimu")
 			and follower.food == food_before - 1,
 		"bekal alami bisa diminta nyata: " + msg)
 	me.hunger = 85.0
 	me.food = 0
 	follower.pos = me.pos + Vector2(2.0, 0)
-	msg = engine.do_action("minta-bekal")
+	msg = engine.do_action("minta-bekal", follower.person_id)
 	check(msg.contains("sudah memberimu"),
 		"bekal alami tetap sekali sehari")
 	# Lantai stok dan krisis menahan isi ulang, cadangan aman.

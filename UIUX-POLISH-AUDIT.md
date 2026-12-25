@@ -144,3 +144,29 @@ dimajukan sekaligus. Uji `test_fence_run.gd` untuk biaya, geometri dan
 save, `test_diagonal.gd` untuk sentuhan dan pembatalan saat kerja.
 Teks status lama di kiri atas masih kecil. Verifikasi keterbacaan,
 sentuhan, inset dan waktu frame di Android fisik masih terbuka.
+
+## Ronde kelima
+
+Pada 390×844, kotak lama menyamarkan arah rumah. Orang yang berdiri
+di tapak dan lereng curam masih bisa lolos. Cincin besar mengelilingi
+rumah tanpa menunjukkan sisi yang dituju warga.
+
+- **Bangun → Rumah** menampilkan model hijau kebiruan, batas tapak
+  dan panah depan. Coba **Putar 90°** empat kali. Sudut di judul dan
+  arah panah kembali ke awal. Saat katalog berganti ke konfirmasi,
+  bingkai memberi ruang untuk puncak menara di bawah jam.
+- Seret ke bengkel, ke pemain atau ke lereng. Warna merah lebih
+  transparan agar penghalang terlihat. Alasan, biaya dan stok tetap
+  terbaca, **Pasang** terkunci. Coba lagi dengan 3 kayu untuk melihat
+  kekurangan 9 kayu. Batal lalu pilih kembali dengan 12 kayu.
+- Pilih rumah saat warga pulang. Cincin emas ada di ambang. Jika
+  tertutup tembok, cincin merah tetap terlihat di atas penghalang.
+  Pilih warga untuk membaca **Akses tertutup** saat ia dialihkan.
+  Saat hanya rute yang buntu, ambang bisa tetap kosong dan berwarna emas.
+
+Pratinjau saat diam memakai siklus HUD 4 Hz. Selama seret, hanya aksi
+terpilih yang diperiksa setiap 34 ms atau lebih. Angkat jari untuk
+pemeriksaan langsung. Uji sentuhan, biaya dan save di `test_placement.gd`.
+Uji keempat arah, dua desa, tembok dan pagar tertutup di `test_access.gd`.
+Hasil pengamatan di Linux dengan renderer Mobile belum mengukur kinerja
+atau keterbacaan pada ponsel Android fisik.
