@@ -1,11 +1,14 @@
 extends SceneTree
 ## Run on a real renderer. Arguments after -- give the output directory and
-## optionally "all" to also open the existing Studio and island modes.
+## "gallery" for motion strips or "all" to also open Studio and island modes.
 const Ui = preload("res://tests/ui_tools.gd")
 var menu
 var scene
 var out: String
 var failures := 0
+var previous := {}
+var max_jump := 0.
+var max_error := 0.
 
 
 func _initialize() -> void:
@@ -36,6 +39,108 @@ func drag(index: int, point: Vector2) -> void:
 	root.push_input(event,true)
 
 
+# Check motion at a fixed step independently of renderer speed. The palm
+# error is to the authored anchor, not a mesh penetration measurement.
+func advance(frames: int) -> void:
+	for i in frames:
+		scene._process(1./60.)
+		for p in scene.pair:
+			for joint in ["LeftHand","RightHand","LeftLowerArm","RightLowerArm",
+					"LeftFoot","RightFoot","Head","Hips"]:
+				var key: String = str(p.rear)+joint
+				var pos: Vector3 = p.joint(joint)
+				max_jump = maxf(max_jump,pos.distance_to(previous.get(key,pos)))
+				previous[key] = pos
+			if scene.turn in [0.,1.]:
+				for side in ["Left","Right"]:
+					var hand: String = side+"Hand"
+					var basis: Basis = p.rig.get_bone_global_pose(p.joints[hand]).basis*p.rest[hand].basis.inverse()
+					var palm: Vector3 = p.joint(hand)+basis*p.palm_offset(1. if side=="Left" else -1.)
+					max_error = maxf(max_error,palm.distance_to(p.contacts[side]))
+			check(p.actor.parts.Bra.visible==(p.actor.data.clothing=="underwear"),"Lapisan dalam")
+			check(p.actor.parts[p.actor.data.top].visible==(p.actor.data.clothing=="full"),"Atasan")
+
+
+func strip(label: String, stride: int) -> void:
+	var row: Image
+	for i in 6:
+		if i>0:
+			advance(stride)
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var shot := root.get_texture().get_image()
+		var scale: Vector2 = Vector2(shot.get_size())/scene.hud.size
+		var rect := Rect2i(scene.hud.stage.position*scale,scene.hud.stage.size*scale)
+		if not row:
+			row = Image.create_empty(rect.size.x*6,rect.size.y,false,shot.get_format())
+		row.blit_rect(shot,rect,Vector2i(i*rect.size.x,0))
+	check(row.save_png(out.path_join(label+".png"))==OK,label)
+
+
+func pose_review(gallery: bool) -> void:
+	var peluk: Vector3 = scene.pair[1].joint("Hips")-scene.pair[0].joint("Hips")
+	tap("phase0")
+	advance(60)
+	tap("pose")
+	check(scene.pose_index==1 and scene.turn==0.,"Mulai tanpa loncatan")
+	if gallery:
+		await strip("alih",20)
+	else:
+		advance(100)
+	check(scene.blend==1. and scene.hud.buttons.pose.text.begins_with("Rangkul"),"Rangkul")
+	var rangkul: Vector3 = scene.pair[1].joint("Hips")-scene.pair[0].joint("Hips")
+	check(rangkul.x-peluk.x>.18 and rangkul.z-peluk.z>.13,"Siluet kedua")
+	await capture("rangkul-rayu")
+	tap("phase1")
+	for i in 5:
+		tap("faster")
+	advance(60)
+	check(scene.drive==1. and scene.tempo==2.,"Batas cepat Rangkul")
+	await capture("rangkul-gesek")
+	if gallery:
+		await strip("gerak-rangkul",10)
+	for angle in 4:
+		tap("angle")
+		check(scene.shot==(angle+1)%4,"Sudut Rangkul")
+		if gallery and angle<3:
+			await capture("rangkul-"+scene.SHOTS[scene.shot].to_lower())
+	tap("phase2")
+	tap("tempo")
+	advance(60)
+	check(scene.ease==1. and scene.drive==0.,"Reda Rangkul")
+	await capture("rangkul-reda")
+	tap("pose")
+	advance(36)
+	tap("pause")
+	var held: float = scene.turn
+	advance(3)
+	check(scene.turn==held and held>0. and held<1.,"Jeda di antara pose")
+	tap("pose")
+	advance(40)
+	check(scene.turn==1.,"Balik di tengah langkah")
+	tap("pose")
+	advance(100)
+	tap("phase1")
+	advance(60)
+	if gallery:
+		await strip("gerak-peluk",14)
+	for i in 4:
+		tap("faster")
+	# Change outfits only between runs. Preserve the mixed pair through
+	# a complete transition at top speed, then test the remaining states.
+	for i in 4:
+		previous.clear()
+		tap("dress%d"%(i%2))
+		var outfits := [scene.pair[0].actor.data.clothing,scene.pair[1].actor.data.clothing]
+		tap("pose")
+		advance(102)
+		for j in 2:
+			check(scene.pair[j].actor.data.clothing==outfits[j],"Busana tetap")
+	print("DUET posisi per 1/60 s maks=",max_jump," m, galat target telapak maks=",max_error," m")
+	check(max_jump<.035,"Langkah sendi terlalu besar")
+	check(max_error<.005,"Target telapak di luar jangkauan")
+
+
 func run() -> void:
 	var args := OS.get_cmdline_user_args()
 	out = args[0]
@@ -60,6 +165,8 @@ func run() -> void:
 	var bounds := root.get_visible_rect()
 	for b: Button in scene.hud.buttons.values():
 		check(bounds.encloses(b.get_global_rect()) and b.size.y>=48.,b.name)
+		if b!=scene.hud.buttons.pose:
+			check(not b.get_global_rect().intersects(scene.hud.buttons.pose.get_global_rect()),"Tombol pose")
 	await capture("rayu")
 	var head: Vector3 = scene.pair[0].joint("Head")
 	tap("phase1")
@@ -129,6 +236,7 @@ func run() -> void:
 	for i in 2:
 		tap("dress%d"%i)
 		check(scene.pair[i].actor.data.clothing=="full","Lengkap")
+	await pose_review(args.has("gallery"))
 	tap("exit")
 	await process_frame
 	check(menu.active==null and menu.get_node("Menu").visible,"Keluar")

@@ -16,7 +16,7 @@ func _init(avatar: Avatar, behind: bool) -> void:
 	actor = avatar
 	rear = behind
 	actor.running = false
-	actor.apply_design({"model":"Kirana"} if rear else {"back":"Bob"})
+	actor.apply_design({"model":"Kirana","bangs":"Split"} if rear else {"back":"Bob"})
 	rig = actor.rig
 	for i in actor.parts.Digits.mesh.get_surface_count():
 		digits.append(actor.parts.Digits.get_active_material(i))
@@ -101,8 +101,13 @@ func pose(beat: float, time: float, drive: float, ease: float, gap: float, blend
 		if not leading:
 			step = smoothstep(.29,1.,blend) if rear else smoothstep(.16,.91,blend)
 		var landing := Vector3(finish.x+s*.116,foot.y,finish.z+.068+s*sign_x*.047)
+		var knee := facing*Vector3(s*(.28 if rear else .13),0,1)
+		if rear and s<0:
+			# Keep Kirana's inside knee outside the flared hem of Naia's wrap.
+			landing += Vector3(.028,0,-.031)
+			knee = knee.lerp(Vector3(.17,0,1),blend)
 		foot = foot.lerp(landing,step)+Vector3.UP*.038*sin(PI*step)
-		reach(side,false,foot,facing*Vector3(s*(.28 if rear else .13),0,1),facing*Basis(Vector3.UP,s*.13))
+		reach(side,false,foot,knee,facing*Basis(Vector3.UP,s*.13))
 	face(t,time,drive,ease,breath)
 
 
@@ -139,7 +144,7 @@ func arms(pair: Array, beat: float, drive: float, ease: float, blend: float) -> 
 				touch += waist*Vector3(.035,.012,.014)
 				hand = waist*palm_basis(s,Vector3(1,.25,.41),Vector3(0,-.44,1))
 			else:
-				touch = joint("Chest")+facing*Vector3(-.087,.179+lift*.4,.088)
+				touch = joint("Chest")+facing*Vector3(-.073,.176+lift*.4,.086)
 				hand = facing*palm_basis(s,Vector3(-.25,.43,1),Vector3(.7,1,0))
 				pole = Vector3(-.52,-1.,.62)
 

@@ -112,7 +112,7 @@ func frame() -> void:
 	var area := hud.size
 	var window := hud.stage
 	camera.size = maxf(1.87/window.size.y,1.15/window.size.x)*area.y/zoom
-	var base := lerpf([.98,1.04,1.04,-1.46][shot],[.06,.12,.04,-.69][shot],blend)
+	var base := lerpf([.98,1.04,1.04,1.53][shot],[.06,.12,.04,.72][shot],blend)
 	camera.rotation = Vector3(-pitch,base+yaw,0)
 	var offset := (area*.5-window.get_center())*camera.size/area.y
 	camera.position = Vector3(.025*(1.-blend),focus,lerpf(-.10,.015,blend))+camera.basis*Vector3(offset.x,-offset.y,4.)
