@@ -834,7 +834,7 @@ func _resolve_build(r: Dictionary, me, action: String,
 	if me.wood < cost:
 		return _fail(r, "Butuh %d kayu untuk bangun %s, tasmu %d kayu." % [
 			cost, kind, me.wood])
-	if me.fatigue >= 92.0:
+	if e.sandbox.too_tired(me, kind):
 		return _fail(r, "Terlalu lelah untuk membangun, tidur dulu.")
 	if kind == "pagar":
 		r["can_position"] = true
