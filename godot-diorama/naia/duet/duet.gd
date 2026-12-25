@@ -49,10 +49,10 @@ func _process(delta: float) -> void:
 
 
 func perform() -> void:
-	var gap := .238 + .017*(1.-drive) + .014*ease + .009*cos(beat)
+	var gap := .225 + .012*(1.-drive) + .010*ease + .009*cos(beat)
 	for partner in pair:
 		if partner.actor.data.clothing == "full":
-			gap += .026
+			gap += .019
 	for partner in pair:
 		partner.pose(beat,time,drive,ease,gap,blend)
 	for partner in pair:
@@ -92,7 +92,7 @@ func angle() -> void:
 	shot = (shot+1)%SHOTS.size()
 	yaw = 0.
 	pitch = [.095,.105,.02,.09][shot]
-	zoom = [1.,1.56,2.04,1.][shot]
+	zoom = [1.,1.45,1.96,1.][shot]
 	focus = [.86,1.17,1.43,.86][shot]
 	frame()
 
