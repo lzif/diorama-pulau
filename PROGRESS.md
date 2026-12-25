@@ -1,5 +1,19 @@
 # Diorama Pulau · 0.13.0 (code 36)
 
+## Android Tes 0.23.0 (46) · 25 Desember 2026
+
+- [Bangun](godot-diorama/README.md#kendali) bisa menyalin lewat ketuk
+  satu bangunan atau hingga empat ruas pagar tersambung. Pustaka lokal
+  menyimpan 24 bentuk bernama, terpisah dari save skema 10.
+  Pratinjau membedakan sirap, pintu, jendela dan kusen saat valid
+  maupun terhalang. Panel menyebut alasan penolakan.
+- Godot 4.8 Linux lulus 15 pemeriksaan template, 42 diagonal,
+  40 penempatan, 22 lembar aksi, 13 riwayat, 13 rangkaian pagar,
+  49 kerja, 8 menu Pulau, 106 kelanjutan save dan 72 audit. Sebelas tangkapan
+  Vulkan Mobile 390×844 diperiksa. Seleksi area belum tersedia.
+  Uji instalasi, keyboard, sentuhan dan retensi progres di Android
+  fisik masih terbuka.
+
 ## Android Tes 0.22.0 (45) · 25 Desember 2026
 
 - [Rilis dan migrasi](godot-diorama/README.md#pembaruan-apk-tes-dan-progres)
