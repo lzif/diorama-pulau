@@ -36,9 +36,18 @@ func direct_good_memory(person, leader_id: int) -> float:
 			continue
 		if String(m.get("origin_kind", "langsung")) != "langsung":
 			continue
-		if String(m.get("kind", "")) not in ["beri", "sembuh"]:
-			continue
-		best = maxf(best, float(m.get("strength", 0.0)))
+		var strength := float(m.get("strength", 0.0))
+		if m.get("kind") in ["beri", "sembuh"]:
+			best = maxf(best, strength)
+		# Janji menguatkan ingatan selama serah terimanya juga diingat.
+		elif m.get("kind") == "janji" and strength > best and m.has("day"):
+			for gift in person.memories:
+				if gift.get("kind") == "beri" and gift.get("day") == m.day \
+						and int(gift.get("actor", -1)) == leader_id \
+						and gift.get("origin_kind", "langsung") == "langsung" \
+						and float(gift.get("strength", 0)) > 0:
+					best = strength
+					break
 	return best
 
 

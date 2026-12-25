@@ -96,14 +96,19 @@ func delivered(me, near) -> String:
 		tick_check()
 		return ""
 	state.food_promise = null
-	state.add_reputation(near.faction, me.person_id, 0, 1.0, 0, 0,
-		"Bonus janji untuk " + near.display_name)
+	# Gabungkan pemberian dan bonus agar penyebab terakhir memuat
+	# seluruh perubahan sesudah batas reputasi diterapkan.
+	var key: String = near.faction + ":" + str(me.person_id)
+	var before: float = state.reputation.get(key, [0, 0, 0, 0])[1]
+	state.add_reputation(near.faction, me.person_id, 0, 2.0, 2.0, -1.0,
+		"Bonus janji + bekal untuk " + near.display_name)
 	state.remember(near, "janji", me.person_id, 3.0,
 		"%s menepati janji seporsi bekal kepadaku." % me.display_name)
 	state.add_chronicle("janji",
 		"%s menepati janji seporsi bekal untuk %s di desa %s." % [
 			me.display_name, near.display_name, near.village])
-	return " Janji ditepati; hormat +1."
+	var gained := snappedf(state.reputation[key][1] - before, 0.01)
+	return " Janji ditepati. " + ("Hormat +%s." % str(gained).replace(".", ",") if gained > 0 else "Hormat sudah penuh.")
 
 
 func tick_check() -> void:

@@ -65,13 +65,31 @@ func pending(person, actor_id: int) -> Dictionary:
 	return first
 
 
+# Hanya pemilik bisa mengonfirmasi penggantian. Saksi yang absen
+# dan pembawa kabar baru mengubah ingatannya saat diajak bicara.
+func confirmation(person, actor_id: int) -> Dictionary:
+	var accusation := accusation_for(person, actor_id)
+	var event := int(accusation.get("rumor_id", -1))
+	if event < 0:
+		return {}
+	for owner in state.persons:
+		if not owner.alive or owner == person:
+			continue
+		for note in owner.memories:
+			if note.get("kind") == "damai" and int(note.get("actor", -1)) == actor_id \
+					and int(note.get("settled_event", -1)) == event:
+				return {"owner": owner, "memory": accusation.memory}
+	return {}
+
+
 func repair_hint(person, actor_id: int) -> String:
 	var paid := pending(person, actor_id)
 	if not paid.is_empty():
 		return "Bicara untuk berdamai" if state.day > paid.repaid_day else "Bicara besok untuk berdamai"
 	var owed := outstanding(person, actor_id)
 	if owed.is_empty():
-		return ""
+		var proof := confirmation(person, actor_id)
+		return "" if proof.is_empty() else "Bicara · kabar damai dari " + proof.owner.display_name
 	if owed.kind == "janji":
 		return "Janji lewat · Beri Pangan"
 	return "Ganti dengan Beri " + ("Kayu" if owed.loss == "kayu" else "Pangan")
@@ -103,6 +121,12 @@ func greeting(person, me) -> String:
 	if not paid.is_empty() and state.day > paid.repaid_day:
 		var cause := "janji yang terlambat" if paid.kind == "janji" else "barang yang diambil"
 		var note := "%s dan %s berdamai soal %s." % [me.display_name, person.display_name, cause]
+		var event := int(paid.get("rumor_id", -1))
+		if paid.kind == "ambil" and paid.has("loss") and event >= 0:
+			paid.settled_event = event
+			var source := _source_by_id(event)
+			if int(source.get("subject", -1)) == me.person_id and source.get("kind") == "ambil":
+				state.rumors.erase(source)
 		paid.erase("repaid_day")
 		paid.erase("loss")
 		paid.kind = "damai"
@@ -119,6 +143,18 @@ func greeting(person, me) -> String:
 		if owed.kind == "janji":
 			return "Kau terlambat. Aku masih menunggu seporsi pangan."
 		return "Tolong ganti %s yang kau ambil dariku." % ("kayu" if owed.loss == "kayu" else "pangan")
+	var proof := confirmation(person, me.person_id)
+	if not proof.is_empty():
+		var memory: Dictionary = proof.memory
+		memory.kind = "klarifikasi"
+		memory.day = state.day
+		memory.strength *= 0.5
+		memory.text = "%s sudah berdamai dengan %s." % [proof.owner.display_name, me.display_name]
+		state.add_chronicle("klarifikasi", "%s menerima kabar damai dari %s soal pengambilan oleh %s." % [
+			person.display_name, proof.owner.display_name, me.display_name])
+		var ready: bool = person.follows_id < 0 and e.followers.can_follow(person, me)
+		return "Kau sudah berdamai dengan %s.%s" % [proof.owner.display_name,
+			" Aku mau ikut." if ready else " Tuduhanku kucabut."]
 	var mem: Dictionary = state.strongest_memory(person, me.person_id)
 	if mem.is_empty():
 		return ""
@@ -131,6 +167,7 @@ func greeting(person, me) -> String:
 		"beri": return "Pemberianmu waktu itu sangat membantu."
 		"sembuh": return "Terima kasih sudah merawatku."
 		"bantu": return "Pekerjaanku lebih ringan berkatmu."
+		"klarifikasi": return "Aku ingat kalian sudah berdamai."
 		"damai": return "Senang kita sudah berdamai."
 	return "Aku ingat. " + String(mem.get("text", ""))
 

@@ -202,7 +202,7 @@ static func _bool_dict_ok(d: Dictionary, key: String) -> bool:
 static func _memory_ok(m) -> bool:
 	if not (m is Dictionary):
 		return false
-	return _fields_ok(m, ["actor", "strength", "day", "rumor_id", "repaid_day"],
+	return _fields_ok(m, ["actor", "strength", "day", "rumor_id", "repaid_day", "settled_event"],
 		["kind", "text", "origin_kind", "event_kind", "loss"], [])
 
 

@@ -87,12 +87,12 @@ func pose(beat: float, time: float, drive: float, ease: float, gap: float, blend
 	# weight shift a fraction later than Naia's bent knee.
 	var depth := .5+.5*sin(t-.63)
 	var sink := (.025+.042*drive)*depth+.018*ease
-	var brace := Vector3(.144,.790-sink*.55,-.070) if rear else Vector3(-.112,.754-sink*.63,.064)
+	var brace := Vector3(.134,.782-sink*.65,-.070) if rear else Vector3(-.122,.767-sink*.68,.064)
 	center = center.lerp(brace+Vector3(.016*wave,.005*breath,push*.41),support)
 	rig.set_bone_pose_position(joints.Hips,center)
 	var heading := lerpf(.11 if rear else .19,-.33 if rear else .26,blend)
 	heading = lerpf(heading,-sign_x*1.25,meet)
-	facing = Basis(Vector3.UP,lerpf(heading,-.67 if rear else 1.14,support))
+	facing = Basis(Vector3.UP,lerpf(heading,-.77 if rear else 1.16,support))
 	var tilt := (.035+.042*drive)*sin(t-.54)
 	if not rear:
 		tilt -= .134
@@ -106,9 +106,13 @@ func pose(beat: float, time: float, drive: float, ease: float, gap: float, blend
 	var lean := lerpf(.036 if rear else .196,.064,blend)
 	lean = lerpf(lean,.146+.013*wave,meet)
 	lean += .019*breath + drive*(.063-.029*meet)*sin(t-1.05)
-	lean = lerpf(lean,.16 if rear else -.12,support)
-	var incline := Basis(Vector3.BACK,support*((.39 if rear else .45)+.07*depth+.018*breath))
+	lean = lerpf(lean,.115 if rear else -.10,support)
+	# The chest opens at the bottom of the dip instead of tilting
+	# the whole upper body as one rigid segment.
+	var curve := (.33 if rear else .407)+(.08 if rear else .13)*depth+.018*breath
+	var incline := Basis(Vector3.BACK,support*curve)
 	orient("Spine",incline*facing*Basis.from_euler(Vector3(lean,0,.026*wave+.08*sign_x*blend*(1.-meet))))
+	incline = Basis(Vector3.BACK,support*(curve-.115+.035*wave))
 	orient("Chest",incline*facing*Basis.from_euler(Vector3(lean*.73,0,.027*cos(t)+.08*sign_x*blend*(1.-meet))))
 	rig.set_bone_pose_position(joints.Chest,Vector3.UP*(rest.Chest.origin.y-rest.Spine.origin.y+.005*breath))
 	var turn := lerpf(.69 if rear else .86,(-.52 if rear else .51),blend)
@@ -118,7 +122,7 @@ func pose(beat: float, time: float, drive: float, ease: float, gap: float, blend
 	var roll := sign_x*(lerpf(.105,.14,blend)+meet*.036*breath)+.043*wave
 	var head := Vector3(nod,turn+.075*cos(t-.38)-.046*ease,roll)
 	head = head.lerp(Vector3(.19 if rear else -.19,-.67 if rear else .98,
-			.22 if rear else -.14)+Vector3(.07*wave,.06*breath,.065*wave),support)
+			.16 if rear else -.095)+Vector3(.07*wave,.06*breath,.065*wave),support)
 	orient("Neck",facing.slerp(Basis.from_euler(head),.45))
 	orient("Head",Basis.from_euler(head))
 	for side in ["Left","Right"]:
@@ -241,20 +245,20 @@ func arms(pair: Array, beat: float, drive: float, ease: float, blend: float, mee
 			var palm: Basis
 			var support_pole: Vector3
 			if rear and s<0:
-				hold = naia.joint("RightUpperArm")+Vector3(-.031,.018,-.037)
+				hold = naia.joint("RightUpperArm")+Vector3(-.029,.018,-.062)
 				palm = palm_basis(s,Vector3(-.55,.91,.32),Vector3(.045,-.59+.08*pulse,1.))
-				support_pole = Vector3(-.27,.47,-1.)
+				support_pole = Vector3(.82,.285,-.07)
 			elif rear:
-				hold = hip+Vector3(-.046,.227+lift*.45,.124)
-				palm = palm_basis(s,Vector3(-.15,.15,1.),Vector3(-1,-.06+.07*pulse,0))
-				support_pole = Vector3(1.,-.65,.65)
+				hold = hip+Vector3(-.011,.220+lift*.45,.109)
+				palm = palm_basis(s,Vector3(.24,.15,1.),Vector3(-1,-.06+.07*pulse,0))
+				support_pole = Vector3(1.,-.92,.55)
 			elif s>0:
 				hold = kirana.joint("LeftUpperArm")+Vector3(.009,.026,.003)
 				palm = palm_basis(s,Vector3(.42,1.,.24),Vector3(.18,-.76,1.))
-				support_pole = Vector3(.16,-1.,-.61)
+				support_pole = Vector3(-.55,-1.,-.40)
 			else:
-				hold = hip+Vector3(-.013,.144+lift*.45,.146)
-				palm = palm_basis(s,Vector3(.18,.30,1.),Vector3(1,-.11+.06*pulse,0))
+				hold = hip+Vector3(-.038,.138+lift*.45,.112)
+				palm = palm_basis(s,Vector3(-.17,.16,1.),Vector3(1,-.11+.06*pulse,0))
 				support_pole = Vector3(-.96,-.55,.21)
 			wrist = wrist.slerp(palm,support)
 			contact = contact.lerp(hold,support)+Vector3(.048*s,.04,.053 if rear==(s>0) else -.10)*sin(PI*support)

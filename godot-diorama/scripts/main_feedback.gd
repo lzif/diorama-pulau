@@ -36,7 +36,9 @@ static func update_status(owner, me) -> void:
 static func on_panel_requested(owner, tab: String) -> void:
 	match tab:
 		"Kronik", "Kisah", "Gelar", "Faksi":
-			owner._hud._panel_body.text = Journal.page(owner._engine, tab, owner._hud._menu.social_tab)
+			var menu = owner._hud._menu
+			menu.title_detail.visible = tab == "Kronik" and Journal.title_counts(owner._sim).values().any(func(n): return n > 1)
+			owner._hud._panel_body.text = Journal.page(owner._engine, tab, menu.social_tab, menu.show_titles)
 		"Debug":
 			owner._update_debug_text()
 

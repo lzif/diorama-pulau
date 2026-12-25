@@ -16,6 +16,8 @@ var _heading := HBoxContainer.new()
 var _pages := HBoxContainer.new()
 var _social := HBoxContainer.new()
 var social_tab := "Denganmu"
+var title_detail: Button
+var show_titles := false
 var _controls := HBoxContainer.new()
 var _resume: Button
 const PAGES := ["Kronik", "Kisah", "Gelar", "Faksi"]
@@ -52,6 +54,14 @@ func build(hud) -> void:
 	title = hud._label("Jeda", 32)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_heading.add_child(title)
+	title_detail = hud.wood_button("Rincian", 140, 70)
+	title_detail.hide()
+	title_detail.pressed.connect(func() -> void:
+		show_titles = not show_titles
+		title_detail.text = "Ringkas" if show_titles else "Rincian"
+		scroll.scroll_vertical = 0
+		_hud.panel_requested.emit("Kronik"))
+	_heading.add_child(title_detail)
 	_back = hud.wood_button("Kembali", 124)
 	tabs["Jeda"] = _back
 	_back.pressed.connect(func() -> void: hud._open_panel("Jeda"))
@@ -144,9 +154,9 @@ func _build_notebook(box: VBoxContainer) -> void:
 	body.scroll_active = false
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.add_theme_color_override("default_color", INK)
-	body.add_theme_font_size_override("normal_font_size", 25)
-	body.add_theme_font_size_override("bold_font_size", 25)
-	body.add_theme_constant_override("line_separation", 3)
+	body.add_theme_font_size_override("normal_font_size", 26)
+	body.add_theme_font_size_override("bold_font_size", 26)
+	body.add_theme_constant_override("line_separation", 5)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
@@ -232,6 +242,10 @@ func _select_social(key: String) -> void:
 
 func show_tab(tab: String) -> void:
 	title.text = {"Kronik": "Kronik Pulau", "Kisah": "Kisahmu", "Gelar": "Gelar pribadi", "Faksi": "Faksi dan relasi"}.get(tab, tab)
+	title_detail.hide()
+	if tab != "Kronik":
+		show_titles = false
+		title_detail.text = "Rincian"
 	_back.visible = tab != "Jeda"
 	_home.visible = tab in ["Jeda", "Semua fitur"]
 	if _home.visible:
