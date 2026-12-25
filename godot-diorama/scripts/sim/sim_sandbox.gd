@@ -145,6 +145,8 @@ func _build_structure(action: String, me, facing: Vector2 = Vector2.DOWN, spot :
 	rec.condition = 25.0 if kind == "pohon" else 100.0
 	state.world.buildings.append(rec)
 	e.nav.build(state.world)
+	if kind == "pagar":
+		e.nav.recheck_fence_paths(state.persons)
 	state.witness(spot, "bangun", me.person_id, 1.8,
 		"Pendatang membangun %s." % kind)
 	state.emit("build", "Kamu membangun %s." % kind, me.person_id, spot)

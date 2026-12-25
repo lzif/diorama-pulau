@@ -13,7 +13,7 @@ const TEAL := Color("#92e8d3")
 const ORANGE := Color("#ffb770")
 
 const PORTRAIT_SCALE := 1.8
-const PORTRAIT_CATALOG := 438.0
+const PORTRAIT_CATALOG := 500.0
 
 var panel: PanelContainer
 var list: GridContainer
@@ -37,6 +37,7 @@ var _page_size := 6
 var _safe := Vector4.ZERO
 var _vp := Vector2(1280, 720)
 var _catalog: VBoxContainer
+var _close_btn: Button
 var _land_btn: Button
 var _navigation: HBoxContainer
 var _page_label: Label
@@ -78,12 +79,12 @@ func build(hud) -> void:
 		if not hud.action_held():
 			hud._toggle_sheet("Bangun"))
 	head.add_child(_land_btn)
-	var close_btn: Button = hud.wood_button("Tutup", 108, NAV_HEIGHT)
-	close_btn.add_child(HudChrome.Carving.new("grain"))
-	close_btn.pressed.connect(func() -> void:
+	_close_btn = hud.wood_button("Tutup", 108, NAV_HEIGHT)
+	_close_btn.add_child(HudChrome.Carving.new("grain"))
+	_close_btn.pressed.connect(func() -> void:
 		if not hud.action_held():
 			hud._close_sheet())
-	head.add_child(close_btn)
+	head.add_child(_close_btn)
 	_market_stock = hud._label("", 18)
 	_market_stock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_market_stock.custom_minimum_size.y = 28
@@ -214,7 +215,7 @@ func refresh() -> void:
 	if _market_stock.visible:
 		_market_stock.text = _hud.market_stock.replace("\n", "       •       ") \
 			if _hud._context_kind == "pasar" else _hud.person_note
-	title.add_theme_font_size_override("font_size", 24 if _which == "Bangun" and wood == 0 else 28)
+	var title_size := 24 if _which == "Bangun" and wood == 0 else 28
 	if _which == "Kuasa":
 		title.text = "Kuasa  ·  desa %s  ·  %.0f bara  ·  %.0f percaya" % [village, bara, percaya]
 	if _which == "Bangun":
@@ -229,6 +230,17 @@ func refresh() -> void:
 	if _hud.focus_action != "" and _which == "Lainnya":
 		title.text = _hud._previews.get(_hud.focus_action, {}).get("label", title.text)
 		_market_stock.hide()
+
+	if _portrait():
+		var room := (_vp.x - _safe.x - _safe.z - 2 * EDGE) / PORTRAIT_SCALE
+		room -= 2 * EDGE + GAP + _close_btn.custom_minimum_size.x
+		if _land_btn.visible:
+			room -= GAP + _land_btn.custom_minimum_size.x
+		var font := title.get_theme_font("font")
+		while title_size > 16 and font.get_string_size(title.text,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x > room:
+			title_size -= 1
+	title.add_theme_font_size_override("font_size", title_size)
 
 	var ids := actions()
 	var pages := maxi(1, ceili(float(ids.size()) / _page_size))
@@ -426,6 +438,10 @@ func _layout() -> void:
 	var portrait := _portrait()
 	var zoom := PORTRAIT_SCALE if portrait else 1.0
 	panel.scale = Vector2.ONE * zoom
+	var nav_height := 76 if portrait else NAV_HEIGHT
+	for button in [_close_btn, _land_btn, prev_btn, next_btn]:
+		button.custom_minimum_size.y = nav_height
+		button.add_theme_font_size_override("font_size", 24 if portrait else 21)
 	var right := _vp.x - EDGE - _safe.z
 	var bottom := _vp.y - EDGE - _safe.w
 	var available := (right - EDGE - _safe.x) / zoom
@@ -454,13 +470,13 @@ func _layout() -> void:
 		list.columns = 1 if single else 2
 		var count := _page_size if _navigation.visible else _displayed.size()
 		var rows := maxi(1, ceili(float(count) / list.columns))
-		var fixed := EDGE * 2 + NAV_HEIGHT + GAP * rows
+		var fixed := EDGE * 2 + nav_height + GAP * rows
 		if _market_stock.visible:
 			fixed += int(_market_stock.custom_minimum_size.y) + GAP
 		if _navigation.visible:
-			fixed += NAV_HEIGHT + GAP
+			fixed += nav_height + GAP
 		var space := _vp.y - _safe.y - _safe.w - EDGE * 2 - fixed
-		var row_height := clampf(floorf(space / rows), 120.0, 162.0)
+		var row_height := clampf(floorf(space / (rows * zoom)), 120.0, 212.0 if portrait else 162.0)
 		for action in _displayed:
 			_cards[action].custom_minimum_size = Vector2(0, row_height)
 		height = fixed + row_height * rows

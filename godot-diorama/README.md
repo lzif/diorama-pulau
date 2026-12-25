@@ -79,7 +79,10 @@ tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
 - **Jeda → Diri** untuk makan dan tidur. Buka **Bangun** untuk memilih
   rancangan, memeriksa bayangan dan menyetujui lokasi. **Kuasa** memuat
   tindakan yang memengaruhi warga, kuil, cuaca atau makhluk.
-- **Jeda → Semua fitur → Kamera Dewa** untuk melihat pulau. Ketuk **Ke Karakter** untuk kembali.
+- **Jeda → Semua fitur → Kamera Dewa** untuk melihat pulau sampai ke
+  pantai. Pada layar tegak tinggi, **Ke Karakter** ada di bawah **Jeda**.
+  Saat menjelajah dekat dinding, kamera naik agar jalan tetap terlihat
+  lalu turun lagi setelah bebas.
 - **Jeda** memuat status, Diri, Pengaturan dan Semua fitur.
   Ukuran UI, suara, sensitivitas kamera dan tampilan FPS ada di Pengaturan.
   Waktu berjalan saat memilih lokasi bangunan. Seret bayangan lalu ketuk
@@ -88,6 +91,8 @@ tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
   pagar lain untuk menyambung lurus atau membentuk siku. Bayangan hijau
   kebiruan berarti siap. Jika merah, periksa alasannya. **Batal** kembali
   ke katalog. Dua kayu terpakai per segmen setelah pekerjaan berhasil.
+  Warga merencanakan jalan memutari pagar sesuai arahnya. Sisakan jalan
+  cukup lebar karena satu sel navigasi mencakup dua unit dunia.
 - Lihat [peta 42 aksi dan aturan sentuh](../DESAIN-UI-090.md)
   serta [status verifikasi](../PROGRESS.md).
 
