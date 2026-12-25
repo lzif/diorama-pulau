@@ -206,7 +206,9 @@ func _process(delta: float) -> void:
 		if near_dist < 5.5:
 			var rise := atan2(4.5, near_dist * cos(pitch))
 			lift = maxf(0.0, rise - pitch) * smoothstep(5.5, 3.5, near_dist)
-	_clearance_pitch = maxf(lift, move_toward(_clearance_pitch, 0.0, delta * 2.5))
+	# Batasi juga kenaikan. Raycast di bawah tetap membatasi jarak di setiap sudut antara.
+	var lift_speed := 3.0 if lift > _clearance_pitch else 2.5
+	_clearance_pitch = move_toward(_clearance_pitch, lift, delta * lift_speed)
 	if _clearance_pitch > 0.0:
 		pitch = minf(pitch + _clearance_pitch, 1.5)
 		dir = flat * cos(pitch) + Vector3.UP * sin(pitch)

@@ -17,8 +17,10 @@ var _marker_tip: MeshInstance3D
 var _player_ring: MeshInstance3D
 var _ghost: Node3D
 var _ghost_fence: MeshInstance3D
+var _fence_meshes := {}
 var _ghost_box: MeshInstance3D
 var _ghost_ring: MeshInstance3D
+var _ghost_end: MeshInstance3D
 var _effects: Array = []
 var _elapsed := 0.0
 var ghost_kind := ""
@@ -47,6 +49,7 @@ func _ready() -> void:
 	_ghost = Node3D.new()
 	add_child(_ghost)
 	_ghost_ring = _flat_ring(_ghost, 0.95, Color(0.55, 0.95, 0.85))
+	_ghost_end = _flat_ring(_ghost, 0.29, Color.WHITE)
 	_ghost_box = Geo.box(_ghost, Vector3(0, 0.45, 0),
 		Vector3(0.95, 0.9, 0.8), Color(0.55, 0.95, 0.85))
 	var gm := StandardMaterial3D.new()
@@ -57,6 +60,7 @@ func _ready() -> void:
 	var fence := Timber.new()
 	preload("res://scripts/dynamic_view.gd").fence(fence)
 	_ghost_fence = fence.mount(_ghost)
+	_fence_meshes[4] = _ghost_fence.mesh
 	_ghost_fence.material_override = gm
 	_ghost_fence.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ghost_box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -109,7 +113,7 @@ func set_player_pos(pos: Vector3) -> void:
 
 ## Bayangan titik bangun, sama persis dengan titik eksekusi.
 func set_ghost(pos: Vector2, radius: float, valid: bool,
-		kind: String = "", vertical := false) -> void:
+		kind: String = "", vertical := false, span := Vector2.ZERO, points := false) -> void:
 	_ghost.visible = true
 	ghost_kind = kind
 	ghost_radius = radius
@@ -124,8 +128,33 @@ func set_ghost(pos: Vector2, radius: float, valid: bool,
 	_ghost_box.scale = Vector3(footprint / 0.95, height / 0.9,
 		footprint / 0.8)
 	_ghost_box.visible = kind != "pagar"
-	_ghost_fence.visible = kind == "pagar"
-	_ghost_fence.rotation.y = PI / 2 if vertical else 0.0
+	_ghost_fence.visible = kind == "pagar" and (not points or span.length() > 0.04)
+	var orientation := -span.angle() if points else (PI / 2 if vertical else 0.0)
+	# Cache satu mesh per jumlah sela. Seretan berikutnya cukup mengubah skala.
+	var gaps := clampi(roundi((span.length() - 0.288) / 0.403), 1, 13) if points else 4
+	var length := gaps * 0.403 + 0.288
+	if not _fence_meshes.has(gaps):
+		var timber := Timber.new()
+		preload("res://scripts/dynamic_view.gd").fence(timber, length)
+		_fence_meshes[gaps] = timber.mesh()
+	_ghost_fence.mesh = _fence_meshes[gaps]
+	var frame := Basis(Vector3.UP, orientation)
+	if points:
+		var a := pos - span * 0.5
+		var b := pos + span * 0.5
+		var low := _ground_y(a.x, a.y)
+		var high := _ground_y(b.x, b.y)
+		_ghost.position.y = (low + high) * 0.5 + 0.05
+		frame.x *= maxf(0.01, span.length() / length)
+		frame.x.y = (high - low) / length
+	_ghost_fence.basis = frame
+	_ghost_end.visible = points and span != Vector2.ZERO
+	_ghost_ring.position = Vector3(0, 0.1, 0)
+	if points:
+		_ghost_ring.scale = Vector3(0.36, 1, 0.36)
+		for ring in [_ghost_ring, _ghost_end]:
+			var tip := pos + span * (-0.5 if ring == _ghost_ring else 0.5)
+			ring.position = Vector3(tip.x, _ground_y(tip.x, tip.y) + 0.13, tip.y) - _ghost.position
 	if kind == "tembok":
 		_ghost_box.scale = Vector3(2.6 / 0.95, 1.6 / 0.9, 0.6 / 0.8)
 	_ghost_box.position.y = height * 0.5
@@ -134,6 +163,8 @@ func set_ghost(pos: Vector2, radius: float, valid: bool,
 		color = Color("05bba0") if valid else Color("ef4231")
 	(_ghost_box.material_override as StandardMaterial3D).albedo_color = \
 		Color(color, 0.68 if kind == "pagar" else 0.35)
+	(_ghost_end.mesh as TorusMesh).material.albedo_color = color
+	(_ghost_end.mesh as TorusMesh).material.emission = color
 	(_ghost_ring.mesh as TorusMesh).material.albedo_color = color
 	(_ghost_ring.mesh as TorusMesh).material.emission = color
 

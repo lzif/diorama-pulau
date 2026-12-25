@@ -185,7 +185,9 @@ func _steam_weapon(me, near) -> String:
 		return "Ketel uap masih panas, tunggu sebentar."
 	state.coal_by_village[village] = float(state.coal_by_village[village]) - 1.0
 	near.health = clampf(near.health - 16.0, 0.0, 100.0)
-	near.pos += (near.pos - me.pos).normalized() * 2.2
+	var pushed: Vector2 = near.pos + (near.pos - me.pos).normalized() * 2.2
+	if not e.nav.crosses_fence(near.pos, pushed):
+		near.pos = pushed
 	near.path.clear()
 	state.witness(me.pos, "uap", me.person_id, -4.5,
 		"Pendatang menyembur %s dengan uap." % near.display_name)
