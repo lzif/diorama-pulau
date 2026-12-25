@@ -296,7 +296,8 @@ static func update_marker_and_ghost(owner) -> void:
 	else:
 		var kind = owner._ghost_build_kind
 		var plan = owner._engine.resolver.resolve("bangun-" + kind, -1, -1, owner._facing())
-		owner._fx.set_ghost(plan.spot, owner._engine.sandbox.build_radius(kind), plan.ok, kind)
+		owner._fx.set_ghost(plan.spot, owner._engine.sandbox.build_radius(kind), plan.ok, kind,
+			owner._engine.sandbox.fence_vertical)
 
 
 static func on_debug_action(owner, action: String) -> void:

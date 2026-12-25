@@ -182,6 +182,8 @@ func _process(delta: float) -> void:
 	# Pandangan dewa memuat seluruh pulau di 16:9, tidak terpotong HUD.
 	var vp := get_viewport().get_visible_rect().size
 	var aspect := vp.x / maxf(vp.y, 1.0)
+	# Beri ruang untuk ujung pagar saat digeser ke samping pada layar tegak.
+	_camera.fov = clampf(40.0 / maxf(aspect, 0.4), 50.0, 86.0) if ghost_drag else 50.0
 	var wanted_dist := lerpf(god_distance(aspect), 9.5, pow(ease_t, 0.85))
 	var pitch := lerpf(0.92, 0.50, ease_t) + pitch_extra
 	pitch = clampf(pitch, 0.16, 1.32)

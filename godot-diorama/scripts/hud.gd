@@ -13,6 +13,7 @@ signal guide_dismissed
 signal mute_changed(muted: bool)
 signal sensitivity_changed(value: float)
 signal build_kind_hover(kind: String)
+signal rotate_fence
 signal stick_candidate(pos: Vector2)
 signal stick_tapped(pos: Vector2)
 signal multitouch_started
@@ -345,7 +346,7 @@ func _on_viewport_resized() -> void:
 	_update_safe_area()
 	var vp := get_viewport().get_visible_rect().size
 	_joy_rest = Vector2(140.0 + _safe.x, vp.y - 140.0 - _safe.w
-		- (260.0 if _sheet_open == "Bangun" else 0.0))
+		- (_actions.build_clearance(vp) if _sheet_open == "Bangun" else 0.0))
 	if _joy_touch == -1:
 		_joy_origin = _joy_rest
 		_place_joystick(_joy_rest)
@@ -596,6 +597,9 @@ func _set_context(key: String, value: Variant) -> void:
 		return
 	if key != "_previews" and get(key) == value:
 		return
+	# Pembaruan langsung saat lepas (mis. Putar) mengalahkan
+	# pratinjau lama yang mengantre selama tombol masih ditekan.
+	_pending.erase(key)
 	set(key, value)
 	_apply_context()
 	_refresh_open_sheet()

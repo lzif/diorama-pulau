@@ -6,6 +6,8 @@ const Geo = preload("res://scripts/geo.gd")
 const BuildingRecord = preload("res://scripts/sim/building_record.gd")
 const Person = preload("res://scripts/sim/person.gd")
 
+const FENCE_SIZE := Vector2(1.9, 0.35)
+const FENCE_TURNED := Vector2(FENCE_SIZE.y, FENCE_SIZE.x)
 const DESTROY_KINDS = ["pagar", "peti", "pohon-tanam", "pohon",
 	"rumah", "rumah-pemain", "kuil", "bengkel", "pasar", "sumur",
 	"ladang", "gudang", "menara", "tembok", "alat", "mesin", "tambang"]
@@ -15,6 +17,7 @@ var state: RefCounted
 ## Titik ghost yang digeser pemain ketuk/seret di dunia mode Bangun.
 var spot_override := Vector2.ZERO
 var has_spot_override := false
+var fence_vertical := false
 
 
 func _init(engine: RefCounted) -> void:
@@ -56,14 +59,27 @@ func effective_spot(kind: String, me, facing: Vector2) -> Vector2:
 func snap_spot(kind: String, spot: Vector2) -> Vector2:
 	if kind not in ["pagar", "tembok"]:
 		return spot
-	var step := 1.91 if kind == "pagar" else 2.61
+	var step := FENCE_SIZE.x + 0.01 if kind == "pagar" else 2.61
 	var best := spot
 	var best_d := 1.3
 	for b in state.world.buildings:
 		if b.kind != kind or b.condition <= 0.0:
 			continue
+		# Tidak ada slot di luar jangkauan satu segmen dan radius snap.
+		if spot.distance_squared_to(b.pos) > (step + best_d) * (step + best_d):
+			continue
+		var axis := Vector2.DOWN if b.fence_vertical else Vector2.RIGHT
+		var slots: Array[Vector2] = []
 		for side in [-1.0, 1.0]:
-			var slot: Vector2 = b.pos + Vector2(side * step, 0)
+			if kind == "pagar" and b.fence_vertical != fence_vertical:
+				# Ratakan sisi luar siku. Sisakan celah 0,01 seperti sambungan lurus.
+				var end: Vector2 = b.pos + axis * side * (FENCE_SIZE.x - FENCE_SIZE.y) * 0.5
+				var turn := axis.orthogonal() * ((FENCE_SIZE.x + FENCE_SIZE.y) * 0.5 + 0.01)
+				slots.append(end + turn)
+				slots.append(end - turn)
+			else:
+				slots.append(b.pos + axis * side * step)
+		for slot in slots:
 			var d := spot.distance_to(slot)
 			if d < best_d and build_blocker(kind, slot) == "":
 				best_d = d
@@ -82,9 +98,12 @@ func build_blocker(kind: String, spot: Vector2) -> String:
 		# sejajar bersebelahan sah, overlap segmen tetap ditolak.
 		if kind in ["pagar", "tembok"] and b.kind == kind:
 			var d: Vector2 = spot - b.pos
-			var w := 1.9 if kind == "pagar" else 2.6
-			var t := 0.35 if kind == "pagar" else 0.6
-			if absf(d.x) < w and absf(d.y) < t:
+			var limit := Vector2(2.6, 0.6)
+			if kind == "pagar":
+				var current := FENCE_TURNED if fence_vertical else FENCE_SIZE
+				var existing := FENCE_TURNED if b.fence_vertical else FENCE_SIZE
+				limit = (current + existing) * 0.5
+			if absf(d.x) < limit.x and absf(d.y) < limit.y:
 				return "terlalu dekat %s" % b.kind
 			continue
 		if spot.distance_to(b.pos) < b.radius + build_radius(kind):
@@ -117,6 +136,7 @@ func _build_structure(action: String, me, facing: Vector2 = Vector2.DOWN, spot :
 	rec.building_id = state.next_building_id
 	state.next_building_id += 1
 	rec.kind = record_kind
+	rec.fence_vertical = kind == "pagar" and fence_vertical
 	rec.village = "A" if spot.distance_to(Geo.VILLAGE_A) \
 		< spot.distance_to(Geo.VILLAGE_B) else "B"
 	rec.pos = spot

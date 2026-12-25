@@ -1,5 +1,13 @@
 # Diorama Pulau · 0.13.0 (code 36)
 
+## Penempatan pagar · 25 Desember 2026
+
+[Audit UI dan bukti 390×844](UIUX-POLISH-AUDIT.md). Putar pagar sebelum
+memasang. Sambungkan lurus atau siku. Periksa warna, alasan dan stok kayu.
+Arah tersimpan dalam skema 10. Lembar aksi dan Jeda menyesuaikan layar
+portrait tinggi. Uji sentuh, inset, teks kecil dan Vulkan di HP masih terbuka.
+Masalah kamera alun-alun Desa B tetap terpisah.
+
 ## Playtest Web · 23 Desember 2026
 
 [Hasil dan matriks 94 gambar](PLAYTEST-WEB-2026-12-23.md) dari

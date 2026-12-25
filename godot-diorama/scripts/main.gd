@@ -184,7 +184,17 @@ func _ready() -> void:
 		_update_onboarding(_sim.player())
 		SaveManager.save(_sim))
 	_hud.build_kind_hover.connect(func(kind: String) -> void:
-		_ghost_build_kind = kind)
+		_ghost_build_kind = kind
+		if kind == "" and _engine.sandbox.fence_vertical:
+			_engine.sandbox.fence_vertical = false
+			if _hud._sheet_open == "Bangun":
+				_refresh_lock_context(_sim.player()))
+	_hud.rotate_fence.connect(func() -> void:
+		if _ghost_build_kind != "pagar" or _panel_open:
+			return
+		_engine.sandbox.fence_vertical = not _engine.sandbox.fence_vertical
+		_refresh_lock_context(_sim.player())
+		_update_marker_and_ghost())
 	_fx = FxLayer.new()
 	_fx.world_data = _world_data
 	add_child(_fx)
@@ -648,6 +658,7 @@ func _on_hud_action(action: String, person_id: int, building_id: int,
 			or (_sheet_open == "Bangun" and not now.spot.is_equal_approx(prev.at)) \
 			or now.get("market_wood", 0) != prev.get("market_wood", 0) \
 			or now.get("market_help", 0) != prev.get("market_help", 0) \
+			or (action == "bangun-pagar" and prev.fence_vertical != _engine.sandbox.fence_vertical) \
 			or now.cost_resources != prev.cost_resources \
 			or now.cost_text != prev.cost or now.get("wage_kind", "") != prev.wage_kind:
 		_hud.set_message("Aksi, sasaran atau biaya berubah. Cek lagi, belum ada biaya.", 1)
@@ -721,6 +732,7 @@ func _on_game_action(action: String, person_id: int = -1,
 			if building != null else building_id,
 		"village": village, "facing": facing, "at": at,
 		"target_kind": target_kind, "label": label,
+		"fence_vertical": _engine.sandbox.fence_vertical,
 		"fall_dir": fall_dir,
 		"approved_wage": String(resolved.get("wage_kind", ""))
 			if action == "bantu" else "",
@@ -790,9 +802,15 @@ func _update_work(delta: float) -> void:
 	# Commit memakai sasaran dan arah hadap saat aksi dimulai.
 	# Resolver di do_action memvalidasi ulang: sasaran pergi
 	# atau berubah batal nol biaya, pohon dipulihkan.
+	# Lembar sudah ditutup. Pakai orientasi yang disetujui selama
+	# validasi ulang dan pemasangan, terpisah dari pratinjau berikutnya.
+	var preview_vertical: bool = _engine.sandbox.fence_vertical
+	if cfg["action"] == "bangun-pagar":
+		_engine.sandbox.fence_vertical = cfg["fence_vertical"]
 	_commit_action(String(cfg["action"]), int(cfg["person_id"]),
 		int(cfg["building_id"]), String(cfg["village"]),
 		cfg["facing"], cfg["at"] if cfg["action"].begins_with("bangun-") or cfg["action"].begins_with("tanah-") else Vector2.INF)
+	_engine.sandbox.fence_vertical = preview_vertical
 	_work.cleanup(not bool(_engine.last_result.get("ok", false)))
 
 
