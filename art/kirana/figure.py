@@ -241,6 +241,11 @@ def arms(side,s):
         # Kirana's glove cuffs. The bind weights follow the original joints.
         dx,dy,dz = section([(129,11,6,10),(149,15,8,10),(230,6,38,10),
                             (286,-6,42,12),(331,-17,45,14),(403,-23,45,15)],y)
+        if name=="Forearms":
+            # Keep Naia's wrist inside the original bracelet and watch bands.
+            band = bell((y-321)/17)
+            dx -= band*((1.9 if s>0 else .9)+.21*rx*np.sin(t))
+            dz -= band*(.7+.14*rz*np.cos(t))
         shapes = {"NaiaFit":vec(s*dx,dy,dz)}
         surface(name,mat,p,arm(side),shapes,uv=p[...,:2],flip=s<0,ring=True)
 

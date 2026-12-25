@@ -10,8 +10,11 @@ Tombol Kembali Android membuka pemilih mode. **Pulau** memakai pemain
 bawaan. Kedua mode pulau berbagi save di dalam paket tes.
 
 [Perbandingan visual dan tangkapan mode](../shots-poles/) direkam di
-Godot Mobile Linux. Gambar kiri berasal dari `ee09821`, kanan dari hasil
-poles. Panel badan memakai kamera ortografis 22° dari depan dan pose
+Godot Mobile Linux. Di panel berlabel, gambar kiri berasal dari `ee09821`,
+kanan dari hasil poles. Detail [gelang](../shots-poles/naia-Cuff0.png)
+dan [jam](../shots-poles/naia-Watch180.png) membandingkan pergelangan
+Naia sebelum dan sesudah koreksi akhir, dari kiri ke kanan.
+Panel badan memakai kamera ortografis 22° dari depan dan pose
 istirahat yang sama. Studio dan mode game memakai 960 × 432 piksel.
 Beberapa panel menampilkan ketelanjangan karakter dewasa bergaya anime.
 
