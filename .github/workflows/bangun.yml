@@ -4,6 +4,7 @@ on:
     branches: [main, lane/e-polish-ronde6, 'lane/d-*', lane/e-integrasi-main, lane/e-iki-overhaul, lane/e-merge-main]
     paths:
       - '.github/workflows/bangun.yml'
+      - '.github/workflows/poles.yml'
       - 'godot-diorama/scripts/action_sheet.gd'
       - 'godot-diorama/scripts/build_preview.gdshader'
       - 'godot-diorama/scripts/dynamic_view.gd'

@@ -111,16 +111,18 @@ jobs:
           trap 'rm -f "$store"' EXIT
           printf '%s' "$STORE_B64" | base64 -d > "$store"
           unset STORE_B64
-          tools="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
-          tools="$(dirname "$tools")"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          test -x "$tools/apksigner"
           apk=diorama-tes-arm64.apk
           "$tools/apksigner" sign --ks "$store" --ks-type PKCS12 --ks-pass env:STORE_PASSWORD \
             --v4-signing-enabled false --out "$apk" diorama-tes-arm64-unsigned.apk
           unset STORE_PASSWORD
+          echo "Periksa alignment halaman 16 KiB"
           "$tools/zipalign" -c -P 16 4 "$apk"
+          echo "Verifikasi tanda tangan dan sertifikat Tes"
           actual=$("$tools/apksigner" verify --print-certs "$apk" | awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print $NF}')
-          test "$actual" = 846c73a3a00c0c21aab3bbf9dea5b03476d1ab7b37169b880b7bea2bd6c068b3
           echo "Sertifikat SHA-256 $actual"
+          test "$actual" = 846c73a3a00c0c21aab3bbf9dea5b03476d1ab7b37169b880b7bea2bd6c068b3
           sha256sum "$apk"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

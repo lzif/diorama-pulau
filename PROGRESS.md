@@ -5,7 +5,9 @@
 - [Rilis dan migrasi](godot-diorama/README.md#pembaruan-apk-tes-dan-progres)
   memakai sertifikat Tes v0.21.0 lewat dispatch workflow Mobile pada main.
   Verifikasi lokal menghasilkan APK v0.21.0 identik dari artefak unsigned.
-  Jalur v0.20.0 berbeda sertifikat dan belum punya migrasi save.
+  Penandatanganan dipatok ke Build Tools 36.0.0 setelah dispatch pertama
+  gagal dengan pilihan tool otomatis. Jalur v0.20.0 berbeda sertifikat
+  dan belum punya migrasi save.
 - Panel riwayat potret 390×844 memuat lima tombol setinggi 53 piksel
   dengan sela sekitar 9 piksel. Petunjuk keyboard disembunyikan di
   potret dan layar sentuh. Tapak valid biru, penolakan merah.
