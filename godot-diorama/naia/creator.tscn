@@ -1,0 +1,47 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://naia/creator.gd" id="1"]
+[ext_resource type="PackedScene" path="res://naia/runway.tscn" id="2"]
+[ext_resource type="Shader" path="res://naia/paper.gdshader" id="3"]
+
+[sub_resource type="ShaderMaterial" id="paper"]
+shader = ExtResource("3")
+
+[node name="Creator" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Preview" type="SubViewportContainer" parent="."]
+stretch = true
+
+[node name="View" type="SubViewport" parent="Preview"]
+own_world_3d = true
+size = Vector2i(720,720)
+msaa_3d = 1
+render_target_update_mode = 4
+
+[node name="Studio" parent="Preview/View" instance=ExtResource("2")]
+
+[node name="Backdrop" type="CanvasLayer" parent="Preview/View"]
+layer = -2
+
+[node name="Paper" type="ColorRect" parent="Preview/View/Backdrop"]
+material = SubResource("paper")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Sheet" type="PanelContainer" parent="."]
+
+[node name="Column" type="VBoxContainer" parent="Sheet"]
+
+[node name="Tools" type="HBoxContainer" parent="."]
+
+[node name="Toggle" type="Button" parent="."]
+text = "Sembunyikan"

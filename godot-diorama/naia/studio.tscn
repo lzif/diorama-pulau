@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://naia/portrait.tscn" id="1"]
+
+[sub_resource type="Environment" id="env"]
+background_mode = 1
+background_color = Color(0.294, 0.377, 0.455, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 0.92, 0.94, 1)
+ambient_light_energy = 0.3
+
+[node name="Studio" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Key" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-30, -25, 0)
+light_energy = 1.0
+
+[node name="Camera" type="Camera3D" parent="."]
+position = Vector3(0, 1.518, 1.065)
+fov = 24.5
+
+[node name="Naia" parent="." instance=ExtResource("1")]

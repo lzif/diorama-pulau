@@ -17,6 +17,7 @@ var _stock: Label
 var interact_box: VBoxContainer
 var _hud
 var _bars: Dictionary = {}
+var _condition_labels: Array[Label] = []
 var _buttons: Array = []
 var _signature := ""
 var ui_scale := 1.0
@@ -43,22 +44,29 @@ func _panel() -> PanelContainer:
 func _build_explore() -> void:
 	var card := _panel()
 	card.name = "ExploreStatus"
+	card.minimum_size_changed.connect(card.reset_size, CONNECT_DEFERRED)
+	var style := card.get_theme_stylebox("panel")
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 5)
+	box.add_theme_constant_override("separation", 0)
 	card.add_child(box)
 	for key in ["Badan", "Lapar", "Lelah"]:
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		var lab: Label = _hud._label(key, 16)
-		lab.custom_minimum_size.x = 52
+		row.add_theme_constant_override("separation", 10)
+		box.add_child(row)
+		var lab: Label = _hud._label(key, 22)
+		_condition_labels.append(lab)
 		row.add_child(lab)
 		var ink := TEAL if key == "Badan" else ORANGE if key == "Lapar" else Color("9fd48a")
 		var bar := HudMeter.new(Color("0d2420"), ink, 7)
 		bar.value = 50
-		bar.custom_minimum_size = Vector2(118, 14)
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(bar)
 		_bars[key] = bar
-		box.add_child(row)
 	_hud.add_child(card)
 	explore = card
 
@@ -123,9 +131,15 @@ func set_promise(text: String) -> void:
 
 func layout(vp: Vector2, safe: Vector4, zoom: float) -> void:
 	var portrait := zoom > 1.0
-	explore.scale = Vector2.ONE * zoom
+	# Render glyphs at their final size, without scaling the text texture.
+	for label in _condition_labels:
+		label.add_theme_font_size_override("font_size", 40 if portrait else 22)
+		label.custom_minimum_size.x = 124 if portrait else 68
+	for bar in _bars.values():
+		bar.custom_minimum_size.y = 22 if portrait else 12
 	explore.position = Vector2(20 + safe.x, 20 + safe.y)
-	explore.size = Vector2(214, 86)
+	explore.custom_minimum_size.x = 214 * zoom
+	explore.reset_size()
 	clock_label.add_theme_font_size_override("font_size", 34 if portrait else 19)
 	clock_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if portrait else TextServer.AUTOWRAP_OFF
 	promise_label.add_theme_font_size_override("font_size", 28 if portrait else 16)

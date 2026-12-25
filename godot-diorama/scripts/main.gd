@@ -242,7 +242,10 @@ func _sync_modal() -> void:
 		if _sheet_open == "Bangun":
 			_camera_rig.frame_build(_facing())
 		return
-	_camera_rig.frame_sheet(WorldPick.focus_point(self))
+	if _sheet_open == "Kuasa":
+		_camera_rig.frame_bottom_sheet()
+	else:
+		_camera_rig.frame_sheet(WorldPick.focus_point(self))
 	_clear_tap()
 	_camera_rig.cancel_gesture()
 	_player.joystick_vector = Vector2.ZERO

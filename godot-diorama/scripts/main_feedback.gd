@@ -180,6 +180,8 @@ static func update_onboarding(owner, me) -> void:
 	elif guided and hud.first_greeting:
 		if talk:
 			tip = "Kamu Pendatang bertudung hijau di Desa %s. Lapar? Bicara untuk cari bekal." % village
+			if owner.get("avatar") != null:
+				tip = "Kamu Pendatang di Desa %s. Lapar? Bicara untuk cari bekal." % village
 			if s.onboarding_stage == 1:
 				tip = "Seret kiri untuk jalan, kanan untuk kamera. Bicara dengan warga bercincin."
 		else:

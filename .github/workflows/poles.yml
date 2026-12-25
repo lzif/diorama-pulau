@@ -1,0 +1,90 @@
+name: Godot Mobile · Studio dan Pulau
+on:
+  push:
+    branches: [main, lane/e-polish-ronde6, lane/e-merge-main, lane/e-integrasi-sistem, lane/e-poles-badan-apk, lane/e-iki-overhaul, lane/e-adegan-ronde2, lane/e-adegan-ronde3, lane/e-adegan-ronde4, lane/e-integrasi-main]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+        working-directory: godot-diorama
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Godot 4.8 stable
+        run: |
+          curl --retry 3 -fsSL https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o "$RUNNER_TEMP/godot.zip"
+          unzip -p "$RUNNER_TEMP/godot.zip" Godot_v4.8-stable_linux.x86_64 > "$RUNNER_TEMP/godot"
+          echo "282e94c68452b889e85f8ce42bc08ddc3bab8fce0633c567ddd4856c02e1942a  $RUNNER_TEMP/godot" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/godot"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Impor, menu tes dan HUD
+        run: |
+          godot --headless --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          godot --headless --quit-after 3 res://naia/tes.tscn 2>&1 | tee "$RUNNER_TEMP/menu.log"
+          godot --headless --quit-after 5 res://naia/duet/duet.tscn 2>&1 | tee "$RUNNER_TEMP/scene.log"
+          godot --headless -s res://tests/test_grid_work.gd 2>&1 | tee "$RUNNER_TEMP/grid.log"
+          XDG_DATA_HOME="$(mktemp -d)" godot --headless -s res://tests/test_menu_pulau.gd 2>&1 | tee "$RUNNER_TEMP/pulau.log"
+          grep "TES PULAU: .* 0 FAIL" "$RUNNER_TEMP/pulau.log"
+          if grep 'ERROR:' "$RUNNER_TEMP"/{import,menu,scene,grid,pulau}.log; then exit 1; fi
+      - name: Slider dan pakaian di Vulkan Mobile
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y mesa-vulkan-drivers xvfb xauth
+          export XDG_DATA_HOME="$RUNNER_TEMP/album"
+          export VK_DRIVER_FILES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
+          for model in Naia Kirana; do
+            xvfb-run -a godot --audio-driver Dummy --rendering-method mobile --rendering-driver vulkan \
+              --disable-vsync --resolution 576x324 -s res://naia/figure_review.gd -- "$RUNNER_TEMP/shots" "$model" \
+              2>&1 | tee "$RUNNER_TEMP/$model.log"
+            if grep 'ERROR:' "$RUNNER_TEMP/$model.log"; then exit 1; fi
+            grep "FIGURE REVIEW $model failures=0" "$RUNNER_TEMP/$model.log"
+          done
+          xvfb-run -a godot --audio-driver Dummy --rendering-method mobile --rendering-driver vulkan \
+            --disable-vsync --resolution 390x844 -s res://naia/duet/review.gd -- "$RUNNER_TEMP/duet" \
+            2>&1 | tee "$RUNNER_TEMP/duet.log"
+          if grep 'ERROR:' "$RUNNER_TEMP/duet.log"; then exit 1; fi
+          grep 'DUET REVIEW failures=0' "$RUNNER_TEMP/duet.log"
+      - name: Ekspor release Android Tes arm64
+        run: |
+          curl --retry 3 -fsSL https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz -o "$RUNNER_TEMP/templates.tpz"
+          echo "b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78  $RUNNER_TEMP/templates.tpz" | sha256sum -c -
+          templates="$HOME/.local/share/godot/export_templates/4.8.stable"
+          mkdir -p "$templates" "$HOME/.config/godot"
+          unzip -p "$RUNNER_TEMP/templates.tpz" templates/android_release.apk > "$templates/android_release.apk"
+          cat > "$HOME/.config/godot/editor_settings-4.8.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          EOF
+          # Kunci tes tetap di mesin penandatangan. Ubah hanya salinan preset di runner.
+          sed -i '/^\[preset\.2\.options\]/,$ s/^package\/signed=true$/package\/signed=false/' export_presets.cfg
+          apk="$RUNNER_TEMP/diorama-tes-arm64-unsigned.apk"
+          godot --headless --export-release 'Android Tes' "$apk" 2>&1 | tee "$RUNNER_TEMP/export.log"
+          if grep 'ERROR:' "$RUNNER_TEMP/export.log"; then exit 1; fi
+          aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
+          "$aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='id.luki.dioramapulau.poles' versionCode='43' versionName='0.20.0'" "$RUNNER_TEMP/badging"
+          grep -Fx "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging"
+          if grep 'application-debuggable' "$RUNNER_TEMP/badging"; then exit 1; fi
+          icon=res/mipmap-anydpi-v26/icon.xml
+          grep -F "icon='$icon'" "$RUNNER_TEMP/badging"
+          "$aapt2" dump xmltree --file "$icon" "$apk" > "$RUNNER_TEMP/icon"
+          for element in adaptive-icon background foreground monochrome; do
+            grep -F "E: $element " "$RUNNER_TEMP/icon"
+          done
+          sha256sum "$apk"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !startsWith(github.ref_name, 'lane/e-adegan-ronde') && github.ref_name != 'lane/e-iki-overhaul' && github.ref_name != 'lane/e-integrasi-main' && github.ref_name != 'lane/e-polish-ronde6' && github.ref_name != 'lane/e-merge-main' && github.ref_name != 'main' }}
+        with:
+          name: diorama-tes-arm64-unsigned
+          path: ${{ runner.temp }}/diorama-tes-arm64-unsigned.apk
+          if-no-files-found: error
+          compression-level: 0
