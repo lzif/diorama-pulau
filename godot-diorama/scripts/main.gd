@@ -159,6 +159,9 @@ func _ready() -> void:
 	_hud.debug_action.connect(_on_debug_action)
 	_hud.panel_requested.connect(_on_panel_requested)
 	_hud.build_command.connect(_build_command)
+	# Jangan gerakkan pemain dengan WASD saat menulis nama template.
+	_hud._actions.templates.naming.connect(func(active: bool):
+		_player.set_physics_process(not active and not _modal_open()))
 	_hud.sheet_changed.connect(func(which: String) -> void:
 		_history.clear()
 		_sheet_open = which
@@ -907,10 +910,22 @@ func _build_command(command: String) -> void:
 		_end_history()
 		_cancel_work("Batal, tidak ada biaya.")
 		return
-	if _sheet_open != "Bangun" or _panel_open or _work.active or _history.states.is_empty() \
+	if _sheet_open != "Bangun" or _panel_open or _work.active \
 			or _hud.action_held() or _tap_pointer != -1:
 		return
 	var sheet = _hud._actions
+	var templates = sheet.templates
+	if command == "template":
+		var sb = _engine.sandbox
+		templates.library.preview(sb, templates.draft, sb.build_spot(_sim.player(), _facing()))
+		_refresh_lock_context(_sim.player())
+		_update_marker_and_ghost()
+		return
+	if command == "save":
+		templates.name_draft(templates.library.capture(_engine.sandbox, _ghost_build_kind))
+		return
+	if _history.states.is_empty():
+		return
 	if command == "back":
 		_show_receipt(_history.cursor == 0)
 		return
@@ -1041,6 +1056,8 @@ func _clear_tap() -> void:
 
 
 func _can_tap(pos: Vector2) -> bool:
+	if _sheet_open == "Bangun" and _hud._actions.templates.mode not in ["", "pick"]:
+		return false
 	if _sheet_open == "Bangun" and (_work.active or (_hud._actions.receipt and not _engine.sandbox.two_points)):
 		return false
 	if _modal_open() or _hud.action_held() or _hud.joystick_active():
@@ -1067,7 +1084,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		id = event.index
 	if event is InputEventScreenDrag or event is InputEventMouseMotion:
-		if _sheet_open == "Bangun" and id == _tap_pointer \
+		if _sheet_open == "Bangun" and not _hud._actions.templates.visible and id == _tap_pointer \
 				and _can_tap(event.position):
 			# Maksimal 30 Hz saat diseret. Lepas selalu presisi.
 			if _engine.sandbox.stakes.size() > 1 or _engine.sandbox.rotatable(_ghost_build_kind):
@@ -1109,6 +1126,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		var target := _tap_target
 		_clear_tap()
 		if _sheet_open == "Bangun" and _can_tap(pos):
+			if _hud._actions.templates.mode == "pick":
+				_hud._actions.templates.pick(_sim.building_by_id(target.get("building_id", -1)))
+				_update_marker_and_ghost()
+				return
 			_hud._actions.receipt = false
 			_engine.sandbox.place_point(WorldPick.ground_at(self, pos))
 			_refresh_lock_context(_sim.player())

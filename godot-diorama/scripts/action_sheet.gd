@@ -39,6 +39,10 @@ var history_text := ""
 var undo_btn: Button
 var redo_btn: Button
 var copy_btn: Button
+var templates := preload("res://scripts/template_panel.gd").new()
+var select_btn: Button
+var library_btn: Button
+var save_btn: Button
 
 var _hud
 var _which := ""
@@ -88,6 +92,14 @@ func build(hud) -> void:
 		if not hud.action_held():
 			hud._toggle_sheet("Bangun"))
 	head.add_child(_land_btn)
+	select_btn = hud.wood_button("Salin peta", 144, NAV_HEIGHT, "teal")
+	select_btn.pressed.connect(templates.select_map)
+	head.add_child(select_btn)
+	library_btn = hud.wood_button("Pustaka", 124, NAV_HEIGHT, "orange")
+	library_btn.pressed.connect(templates.browse)
+	head.add_child(library_btn)
+	panel.add_child(templates)
+	templates.setup(self, hud)
 	_close_btn = hud.wood_button("Tutup", 108, NAV_HEIGHT)
 	_close_btn.add_child(HudChrome.Carving.new("grain"))
 	_close_btn.pressed.connect(func() -> void:
@@ -163,6 +175,9 @@ func _build_confirmation() -> void:
 		if confirming == "bangun-pagar" and not _hud.action_held():
 			_hud.draw_fence.emit())
 	controls.add_child(points_btn)
+	save_btn = _hud.wood_button("Simpan", 108, 68, "teal")
+	save_btn.pressed.connect(_hud.build_command.emit.bind("save"))
+	controls.add_child(save_btn)
 	confirm_btn = _hud.wood_button("Pasang", 130, 68, "orange")
 	_hud.bind_action(confirm_btn, _apply.bind(confirm_btn), false)
 	controls.add_child(confirm_btn)
@@ -239,7 +254,7 @@ func change_page(delta: int) -> void:
 
 
 func refresh() -> void:
-	if _which == "" or _hud.action_held():
+	if templates.visible or _which == "" or _hud.action_held():
 		return
 	if confirming != "":
 		_refresh_confirmation()
@@ -255,13 +270,12 @@ func refresh() -> void:
 	var title_size := 24 if _which == "Bangun" and wood == 0 else 28
 	if _which == "Kuasa":
 		title.text = "Kuasa  ·  desa %s  ·  %.0f bara  ·  %.0f percaya" % [village, bara, percaya]
-	if _which == "Bangun":
-		title.text = "Bangun  ·  %d kayu  ·  Waktu berjalan" % wood
-		if wood == 0:
-			if _portrait():
-				title.text = "Bangun · 0 kayu · Ketuk pohon · Waktu jalan"
-			else:
-				title.text += "  ·  Ketuk pohon untuk kayu"
+	select_btn.visible = _which == "Bangun"
+	library_btn.visible = select_btn.visible
+	if select_btn.visible:
+		title.text = "Bangun · %d kayu" % wood
+		if not _portrait():
+			title.text += "  ·  Waktu berjalan" if wood else "  ·  Ketuk pohon untuk kayu"
 	title.add_theme_color_override("font_color", ORANGE if _which == "Bangun" else TEAL)
 	_land_btn.visible = _which == "Lainnya" and _hud._context_kind == "lahan" and wood > 0
 	if _hud.focus_action != "" and _which == "Lainnya":
@@ -271,6 +285,8 @@ func refresh() -> void:
 	if _portrait():
 		var room := (_vp.x - _safe.x - _safe.z - 2 * EDGE) / PORTRAIT_SCALE
 		room -= 2 * EDGE + GAP + _close_btn.custom_minimum_size.x
+		if select_btn.visible:
+			room -= 2 * GAP + 268
 		if _land_btn.visible:
 			room -= GAP + _land_btn.custom_minimum_size.x
 		var font := title.get_theme_font("font")
@@ -427,6 +443,10 @@ func _refresh_confirmation() -> void:
 	for btn in [undo_btn, redo_btn, copy_btn]:
 		btn.visible = receipt
 	confirm_btn.visible = not receipt
+	save_btn.visible = not receipt and (prev.has("turns") or (confirming == "bangun-pagar" and (
+		not prev.get("two_points", false) or prev.get("fence_span", Vector2.ZERO) != Vector2.ZERO
+		or prev.get("stakes", []).size() > 1)))
+	save_btn.disabled = fence_progress >= 0
 	if changed:
 		_layout()
 		_layout.call_deferred()
@@ -556,6 +576,7 @@ func _refresh_fence(prev: Dictionary, ok: bool) -> void:
 
 
 func _clear_confirmation() -> void:
+	templates.close()
 	receipt = false
 	history_text = ""
 	placed = 0
@@ -605,19 +626,29 @@ func _layout() -> void:
 	var zoom := PORTRAIT_SCALE if portrait else 1.0
 	panel.scale = Vector2.ONE * zoom
 	var nav_height := 76 if portrait else NAV_HEIGHT
-	for button in [_close_btn, _land_btn, prev_btn, next_btn]:
+	for button in [_close_btn, _land_btn, select_btn, library_btn, prev_btn, next_btn]:
 		button.custom_minimum_size.y = nav_height
 		button.add_theme_font_size_override("font_size", 24 if portrait else 21)
 	var right := _vp.x - EDGE - _safe.z
 	var bottom := _vp.y - EDGE - _safe.w
 	var available := (right - EDGE - _safe.x) / zoom
 	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	if templates.visible:
+		var width := minf(available, 680)
+		templates.size.x = width - EDGE * 2
+		var height := templates.get_combined_minimum_size().y + EDGE * 2
+		var top := bottom - height * zoom
+		if templates.mode == "name":
+			top = _safe.y + EDGE + (_vp.y * 0.12 if portrait else 0.0)
+		panel.position = Vector2((right + EDGE + _safe.x - width * zoom) * 0.5, top)
+		panel.size = Vector2(width, height)
+		return
 	if catalog_mode:
 		_build_cost.visible = not receipt or not (portrait or DisplayServer.is_touchscreen_available())
 		var controls := cancel_btn.get_parent() as HBoxContainer
 		controls.add_theme_constant_override("separation", 16 if receipt else GAP)
 		var height := 255.0 if portrait else 200.0
-		for button in [cancel_btn, rotate_btn, points_btn, confirm_btn, undo_btn, redo_btn, copy_btn]:
+		for button in [cancel_btn, rotate_btn, points_btn, save_btn, confirm_btn, undo_btn, redo_btn, copy_btn]:
 			button.custom_minimum_size.y = (96 if receipt else 82) if portrait else 68
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_FILL
 		if confirming == "":

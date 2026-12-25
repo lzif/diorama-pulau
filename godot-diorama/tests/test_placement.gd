@@ -161,6 +161,25 @@ func _run() -> void:
 		game._tick_sim(0)
 		_check(hud._sheet_open == "" and game._history.states.is_empty() and me.wood == 0,
 			"berjalan menutup riwayat tanpa mengubah hasil")
+		hud._toggle_sheet("Bangun")
+		rig.yaw = 0.0
+		rig.pitch_extra = 0.35
+		rig._process(1)
+		await _settle()
+		Ui.tap(sheet.select_btn)
+		await _settle()
+		var point = rig._camera.unproject_position(game._dynamic_nodes[b.building_id].global_position + Vector3.UP)
+		Ui.touch(root, point, true)
+		Ui.touch(root, point, false)
+		await _settle()
+		Ui.tap(sheet.templates.select_btn)
+		await _settle()
+		_check(sb.copying and sb.turns == 1 and sheet.confirming == "bangun-rumah"
+			and sheet.confirm_btn.disabled and "Kurang 12 kayu" in sheet._build_detail.text,
+			"pilih rumah di pulau setelah riwayat berakhir")
+		Ui.tap(sheet.rotate_btn)
+		_check(sb.turns == 2 and b.turns == 1, "putar salinan tanpa memutar sumber")
+		hud._close_sheet()
 		me.pos = site + Vector2(0, 4)
 		_check("rumah" in sb.build_blocker("alat", site), "tolak tumpang tindih")
 		var beside := site + Vector2(2.1, 0)
