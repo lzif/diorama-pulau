@@ -1,8 +1,8 @@
 # Diorama Pulau — Godot 4 Android
 
-## Android Tes 0.24.0 · Code 47
+## Android Tes 0.25.0 · Code 48
 
-**Pembaruan dari v0.21.0, v0.22.0 atau v0.23.0** bisa dipasang langsung. Pengguna v0.20.0
+**Pembaruan dari v0.21.0 sampai v0.24.0** bisa dipasang langsung. Pengguna v0.20.0
 perlu membaca [batas migrasi progres](#pembaruan-apk-tes-dan-progres)
 sebelum memasang.
 
@@ -12,6 +12,13 @@ atau Kirana. Di **Busana**, pilih Lengkap, Pakaian dalam atau Telanjang.
 Simpan ke slot 001 sebelum mencoba **Pulau dengan karakter slot 001**.
 Tombol Kembali Android membuka pemilih mode. **Pulau** memakai pemain
 bawaan. Kedua mode pulau berbagi save di dalam paket tes.
+
+Buka **Jeda → Kisah** untuk melihat penerima Janji Seporsi, batas waktu
+dan bekal di tas. Selama panduan aktif, Jejak di pulau juga menunjukkan
+langkah yang tercatat dan saran berikutnya. Geser isi buku untuk membaca
+lebih jauh. Tombol bawah berpindah ke **Kronik** (terbaru di atas),
+**Gelar** (milik tokoh sekarang dan syarat berikutnya) atau **Faksi**.
+Gelar yang sudah didapat tetap terbuka saat reputasi turun.
 
 [Perbandingan visual dan tangkapan mode](../shots-poles/) direkam di
 Godot Mobile Linux. Di panel berlabel, gambar kiri berasal dari `ee09821`,

@@ -2,7 +2,7 @@ name: Godot Mobile · Studio dan Pulau
 on:
   workflow_dispatch:
   push:
-    branches: [main, lane/d-ronde11, lane/d-ronde10, lane/d-ronde9, lane/d-ronde8, lane/d-feature-ronde5, lane/e-polish-ronde6, lane/e-merge-main, lane/e-integrasi-sistem, lane/e-poles-badan-apk, lane/e-iki-overhaul, lane/e-adegan-ronde2, lane/e-adegan-ronde3, lane/e-adegan-ronde4, lane/e-integrasi-main]
+    branches: [main, lane/e-ronde7, lane/d-ronde11, lane/d-ronde10, lane/d-ronde9, lane/d-ronde8, lane/d-feature-ronde5, lane/e-polish-ronde6, lane/e-merge-main, lane/e-integrasi-sistem, lane/e-poles-badan-apk, lane/e-iki-overhaul, lane/e-adegan-ronde2, lane/e-adegan-ronde3, lane/e-adegan-ronde4, lane/e-integrasi-main]
 permissions:
   contents: read
 jobs:
@@ -31,8 +31,10 @@ jobs:
           godot --headless --quit-after 5 res://naia/duet/duet.tscn 2>&1 | tee "$RUNNER_TEMP/scene.log"
           godot --headless -s res://tests/test_grid_work.gd 2>&1 | tee "$RUNNER_TEMP/grid.log"
           XDG_DATA_HOME="$(mktemp -d)" godot --headless -s res://tests/test_menu_pulau.gd 2>&1 | tee "$RUNNER_TEMP/pulau.log"
+          XDG_DATA_HOME="$(mktemp -d)" godot --headless -s res://tests/test_journal.gd 2>&1 | tee "$RUNNER_TEMP/journal.log"
+          grep "TES JURNAL: 0 FAIL" "$RUNNER_TEMP/journal.log"
           grep "TES PULAU: .* 0 FAIL" "$RUNNER_TEMP/pulau.log"
-          if grep 'ERROR:' "$RUNNER_TEMP"/{import,menu,scene,grid,pulau}.log; then exit 1; fi
+          if grep 'ERROR:' "$RUNNER_TEMP"/{import,menu,scene,grid,pulau,journal}.log; then exit 1; fi
       - name: Slider dan pakaian di Vulkan Mobile
         run: |
           sudo apt-get update -qq
@@ -72,7 +74,7 @@ jobs:
           if grep 'ERROR:' "$RUNNER_TEMP/export.log"; then exit 1; fi
           aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
           "$aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging"
-          grep -F "package: name='id.luki.dioramapulau.poles' versionCode='47' versionName='0.24.0'" "$RUNNER_TEMP/badging"
+          grep -F "package: name='id.luki.dioramapulau.poles' versionCode='48' versionName='0.25.0'" "$RUNNER_TEMP/badging"
           grep -Fx "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging"
           if grep 'application-debuggable' "$RUNNER_TEMP/badging"; then exit 1; fi
           icon=res/mipmap-anydpi-v26/icon.xml
@@ -83,7 +85,7 @@ jobs:
           done
           sha256sum "$apk"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: ${{ github.event_name == 'workflow_dispatch' || !startsWith(github.ref_name, 'lane/e-adegan-ronde') && github.ref_name != 'lane/e-iki-overhaul' && github.ref_name != 'lane/e-integrasi-main' && github.ref_name != 'lane/e-polish-ronde6' && github.ref_name != 'lane/e-merge-main' && github.ref_name != 'lane/d-feature-ronde5' && github.ref_name != 'main' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || !startsWith(github.ref_name, 'lane/e-adegan-ronde') && github.ref_name != 'lane/e-iki-overhaul' && github.ref_name != 'lane/e-integrasi-main' && github.ref_name != 'lane/e-ronde7' && github.ref_name != 'lane/e-polish-ronde6' && github.ref_name != 'lane/e-merge-main' && github.ref_name != 'lane/d-feature-ronde5' && github.ref_name != 'main' }}
         with:
           name: diorama-tes-arm64-unsigned
           path: ${{ runner.temp }}/diorama-tes-arm64-unsigned.apk

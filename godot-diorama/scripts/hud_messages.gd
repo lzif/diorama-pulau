@@ -25,7 +25,7 @@ static func build_messages(owner) -> void:
 	owner.add_child(owner._toast)
 
 
-static func set_message(owner, text: String, priority: int = 0) -> void:
+static func set_message(owner, text: String, priority: int = 0, award := false) -> void:
 	if text == "" or owner._toast == null:
 		return
 	if owner._toast_source == text:
@@ -34,7 +34,7 @@ static func set_message(owner, text: String, priority: int = 0) -> void:
 		if String(entry["text"]) == text:
 			entry["priority"] = maxi(int(entry["priority"]), priority)
 			return
-	owner._toast_queue.append({"text": text, "priority": priority})
+	owner._toast_queue.append({"text": text, "priority": priority, "award": award})
 	while owner._toast_queue.size() > 12:
 		var drop = -1
 		var drop_priority = 99
@@ -62,6 +62,17 @@ static func show_next_toast(owner) -> void:
 		if int(owner._toast_queue[i]["priority"]) \
 				> int(owner._toast_queue[best]["priority"]):
 			best = i
+	var award: bool = owner._toast_queue[best].get("award", false)
+	var style: StyleBoxFlat = owner._card_style(14)
+	if award:
+		style.bg_color = Color("124c44")
+		style.border_color = Color("ffdb83")
+		style.set_border_width_all(4)
+		owner._toast_bg.modulate.a = 0.25
+		owner._toast_bg.create_tween().tween_property(owner._toast_bg, "modulate:a", 1.0, 0.32)
+	owner._toast_bg.add_theme_stylebox_override("panel", style)
+	owner._toast.add_theme_color_override("font_color", Color("ffe6a1") if award else owner.CREAM)
+	owner._toast_award = award
 	owner._toast_source = owner._toast_queue[best]["text"]
 	var text = String(owner._toast_queue[best].get("rest", owner._toast_source))
 	# Percakapan panjang dibaca per bagian supaya papan tidak
@@ -97,6 +108,11 @@ static func position_toast(owner) -> void:
 	if vp.y >= vp.x * 1.6:
 		width = owner._guide.size.x
 		left = owner._guide.offset_left
+	var portrait: bool = vp.y >= vp.x * 1.6
+	var size := 32 if portrait else 21
+	if owner._toast_award:
+		size = 48 if portrait else 28
+	owner._toast.add_theme_font_size_override("font_size", size)
 	var font = owner._toast.get_theme_font("font")
 	var lines = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER,
 		width - 24, owner._toast.get_theme_font_size("font_size"))
@@ -117,7 +133,6 @@ static func position_guide(owner) -> void:
 	var width = minf(660, vp.x - owner._safe.x - owner._safe.z - 2 * margin)
 	var portrait: bool = vp.y >= vp.x * 1.6
 	owner._guide_label.add_theme_font_size_override("font_size", 30 if portrait else 19)
-	owner._toast.add_theme_font_size_override("font_size", 32 if portrait else 21)
 	var top: float = owner._modes.clock_pill.get_rect().end.y + 12
 	var left: float = (owner._safe.x - owner._safe.z - width) * 0.5
 	if portrait:

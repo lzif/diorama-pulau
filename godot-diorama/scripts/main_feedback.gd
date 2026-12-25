@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Journal = preload("res://scripts/journal.gd")
 const Geo = preload("res://scripts/geo.gd")
 const SaveManager = preload("res://scripts/sim/save_manager.gd")
 ## Tampilan status, buku, sapaan dan panduan dari state dunia.
@@ -34,25 +35,8 @@ static func update_status(owner, me) -> void:
 
 static func on_panel_requested(owner, tab: String) -> void:
 	match tab:
-		"Kronik":
-			var lines: Array[String] = []
-			var last_day = -1
-			for i in range(owner._sim.chronicle.size() - 1, -1, -1):
-				var entry: Dictionary = owner._sim.chronicle[i]
-				if last_day != int(entry.day):
-					last_day = int(entry.day)
-					lines.append("Hari %d" % last_day)
-				lines.append(entry.text)
-			owner._hud.set_panel_texts("\n\n".join(lines) if not lines.is_empty()
-				else "Belum ada catatan. Perbuatanmu di pulau akan tertulis di sini.", "", "")
-		"Gelar":
-			var titles = owner._my_titles(owner._sim.player())
-			var text = "Belum ada gelar. Warga mengingat perbuatanmu, gelar datang dari reputasi faksi."
-			if not titles.is_empty():
-				text = "★  " + "\n★  ".join(titles)
-			owner._hud.set_panel_texts("", text, "")
-		"Faksi":
-			owner._hud.set_panel_texts("", "", owner._sim.reputation_text(owner._sim.player_person_id))
+		"Kronik", "Kisah", "Gelar", "Faksi":
+			owner._hud._panel_body.text = Journal.page(owner._engine, tab)
 		"Debug":
 			owner._update_debug_text()
 

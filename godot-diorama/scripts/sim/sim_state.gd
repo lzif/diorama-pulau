@@ -383,19 +383,22 @@ func has_title(faction: String, title: String, pid: int = -1) -> bool:
 	return false
 
 
+## Syarat yang sama dipakai oleh simulasi dan halaman Gelar.
+const TITLE_RULES := [
+	{"title": "Tangan Berkah", "faction": "kuil", "axis": 1, "goal": 15},
+	{"title": "Pembakar Pompa", "faction": "bengkel", "axis": 0, "goal": 15},
+	{"title": "Penolong Lumbung", "faction": "keluarga-kepala-desa", "axis": 1, "goal": 15},
+	{"title": "Tetangga Baik", "faction": "warga", "axis": 2, "goal": 15},
+	{"title": "Teror Desa", "faction": "warga", "axis": 0, "goal": 20},
+]
+const MIRACLE_THRESHOLD := 75
+
+
 func _check_titles(faction: String, pid: int, v: Array) -> void:
-	var candidates: Array = []
-	if faction == "kuil" and float(v[1]) >= 15.0:
-		candidates.append("Tangan Berkah")
-	if faction == "bengkel" and float(v[0]) >= 15.0:
-		candidates.append("Pembakar Pompa")
-	if faction == "keluarga-kepala-desa" and float(v[1]) >= 15.0:
-		candidates.append("Penolong Lumbung")
-	if faction == "warga" and float(v[2]) >= 15.0:
-		candidates.append("Tetangga Baik")
-	if faction == "warga" and float(v[0]) >= 20.0:
-		candidates.append("Teror Desa")
-	for title in candidates:
+	for rule in TITLE_RULES:
+		if faction != rule.faction or float(v[rule.axis]) < rule.goal:
+			continue
+		var title: String = rule.title
 		if not has_title(faction, title, pid):
 			titles.append({"faction": faction, "title": title,
 				"person_id": pid, "day": day})
@@ -403,7 +406,7 @@ func _check_titles(faction: String, pid: int, v: Array) -> void:
 			add_chronicle("gelar", "%s memanggil %s %s." % [faction,
 				holder.display_name if holder != null else "pendatang",
 				title])
-			emit("title", "Gelar baru dari %s: %s" % [faction, title], pid)
+			emit("title", "Gelar baru dari %s: %s" % [faction, title], pid, Vector2.ZERO, title)
 
 
 func add_reputation(faction: String, pid: int, fear: float, respect: float,

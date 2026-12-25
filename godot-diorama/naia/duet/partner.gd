@@ -140,11 +140,16 @@ func pose(beat: float, time: float, drive: float, ease: float, gap: float, blend
 		var step_out := Vector3(sign_x*(.233+.045*s*sign_x),foot.y,.14*sign_x*s-.018*sign_x)
 		foot = foot.lerp(step_out,pivot)+Vector3.UP*.031*sin(PI*pivot)
 		knee = knee.lerp(Vector3(-sign_x*.85,0,s*sign_x*(.67 if rear else .26)),meet)
-		var anchor := Vector3(.303+s*.129,foot.y,.014+s*.143) if rear else Vector3(-.306+s*.117,foot.y,.13-s*.137)
+		# Sangga: spread the feet sideways with little depth stagger.
+		# Bend the inner knee less toward Kirana's supporting shin.
+		var anchor := Vector3(.354+s*.155,foot.y,.1+s*.024) if rear else \
+			Vector3(-.39+s*.15,foot.y,.008+s*.043)
 		var plant := smoothstep(0.,.78,support) if leading else smoothstep(.24,1.,support)
 		foot = foot.lerp(anchor,plant)+Vector3.UP*.024*sin(PI*plant)
-		knee = knee.lerp(Vector3(.04 if rear else 1.72,0,1.+s*.13),support)
-		reach(side,false,foot,knee,facing*Basis(Vector3.UP,s*.13))
+		var brace_knee := Vector3(.36 if leading else .19,0,1) if rear else Vector3(.84-s*.39,0,1)
+		knee = knee.lerp(brace_knee,support)
+		var toe := s*.13 + support*(.34 if rear else -.34)
+		reach(side,false,foot,knee,facing*Basis(Vector3.UP,toe))
 	face(t,time,drive,ease,breath,blend,meet,support)
 
 

@@ -90,6 +90,24 @@ func strip(label: String, stride: int, phases := false) -> void:
 	check(row.save_png(out.path_join(label+".png"))==OK,label)
 
 
+func check_sangga() -> void:
+	var knees: Array[Vector3] = []
+	var feet: Array[Vector3] = []
+	for p in scene.pair:
+		for side in ["Right","Left"]:
+			knees.append(p.joint(side+"LowerLeg"))
+			feet.append(p.joint(side+"Foot"))
+	# Kirana's knee sits higher. Compare the inner legs at Naia's knee height.
+	var shin := feet[2].lerp(knees[2],inverse_lerp(feet[2].y,knees[2].y,knees[1].y))
+	for degrees in [-30,0,30]:
+		var axis: Vector3 = scene.camera.global_basis.x.rotated(Vector3.UP,deg_to_rad(degrees))
+		check(axis.dot(shin-knees[1])>.135,"Celah lutut dan betis %d"%degrees)
+		for i in [0,2]:
+			check(axis.dot(knees[i+1]-knees[i])>.11,"Celah lutut %d/%d"%[i,degrees])
+		for i in range(1,feet.size()):
+			check(axis.dot(feet[i]-feet[i-1])>.20,"Jarak kaki Sangga %d/%d"%[i,degrees])
+
+
 func pose_review(gallery: bool) -> void:
 	var peluk: Vector3 = scene.pair[1].joint("Hips")-scene.pair[0].joint("Hips")
 	tap("phase0")
@@ -161,6 +179,7 @@ func pose_review(gallery: bool) -> void:
 	check(kirana.contacts.Left.distance_to(naia.contacts.Right)<.095,"Tangan di pinggang")
 	tap("phase0")
 	advance(60)
+	check_sangga()
 	await capture("sangga-rayu")
 	tap("phase1")
 	advance(60)
@@ -169,10 +188,7 @@ func pose_review(gallery: bool) -> void:
 	var shoulder: Vector3 = naia.joint("RightUpperArm")
 	var glove: Vector3 = kirana.contacts.Right - shoulder
 	check(glove.length()<.1 and glove.dot(across)<-.025,"Sarung tangan di luar bahu")
-	var feet := [naia.joint("RightFoot"),naia.joint("LeftFoot"),
-			kirana.joint("RightFoot"),kirana.joint("LeftFoot")]
-	for i in range(1,feet.size()):
-		check(across.dot(feet[i]-feet[i-1])>.20,"Jarak kaki Sangga %d"%i)
+	check_sangga()
 	await capture("sangga-gesek")
 	if gallery:
 		await strip("gerak-sangga",14)
@@ -182,6 +198,7 @@ func pose_review(gallery: bool) -> void:
 				await capture("sangga-"+scene.SHOTS[scene.shot].to_lower())
 	tap("phase2")
 	advance(60)
+	check_sangga()
 	await capture("sangga-reda")
 	tap("pose0")
 	if gallery:

@@ -11,7 +11,12 @@ var debug_panel: VBoxContainer
 var debug_text: Label
 var debug_note: Label
 var scroll: ScrollContainer
-var body: Label
+var body: RichTextLabel
+var _heading := HBoxContainer.new()
+var _pages := HBoxContainer.new()
+var _controls := HBoxContainer.new()
+var _resume: Button
+const PAGES := ["Kronik", "Kisah", "Gelar", "Faksi"]
 var _hud
 var _home: VBoxContainer
 var _stats: Label
@@ -37,26 +42,27 @@ func build(hud) -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 16)
 	margin.add_child(box)
-	var heading := HBoxContainer.new()
-	heading.add_theme_constant_override("separation", 10)
-	box.add_child(heading)
+	_heading.add_theme_constant_override("separation", 10)
+	box.add_child(_heading)
 	var pennant := HudChrome.Carving.new("panji")
 	pennant.custom_minimum_size = Vector2(44, 60)
-	heading.add_child(pennant)
+	_heading.add_child(pennant)
 	title = hud._label("Jeda", 32)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_child(title)
+	_heading.add_child(title)
 	_back = hud.wood_button("Kembali", 124)
 	tabs["Jeda"] = _back
 	_back.pressed.connect(func() -> void: hud._open_panel("Jeda"))
-	heading.add_child(_back)
-	var resume: Button = hud.wood_button("Lanjut", 120, 64, "teal")
-	resume.pressed.connect(hud._close_panel)
-	heading.add_child(resume)
+	_heading.add_child(_back)
+	_resume = hud.wood_button("Lanjut", 120, 64, "teal")
+	_resume.pressed.connect(hud._close_panel)
+	_heading.add_child(_resume)
 	_build_home(box)
 	_build_notebook(box)
 	_build_settings(box)
 	_build_debug(box)
+	_pages.hide()
+	_controls.hide()
 	_paper.hide()
 	settings_panel.hide()
 	debug_panel.hide()
@@ -72,7 +78,7 @@ func _build_home(box: VBoxContainer) -> void:
 	_stats = _hud._label("", 20)
 	_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_home.add_child(_stats)
-	for keys in [["Diri", "Pengaturan"], ["Semua fitur"], ["Sasaran", "Bangun", "Kuasa"],
+	for keys in [["Diri", "Pengaturan"], ["Kisah", "Semua fitur"], ["Sasaran", "Bangun", "Kuasa"],
 			["Kronik", "Gelar", "Faksi"], ["Dewa", "Karakter"]]:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
@@ -120,10 +126,27 @@ func _build_notebook(box: VBoxContainer) -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_paper.add_child(scroll)
-	body = _hud._label("", 23, INK)
+	body = RichTextLabel.new()
+	body.bbcode_enabled = true
+	body.fit_content = true
+	body.scroll_active = false
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_theme_color_override("default_color", INK)
+	body.add_theme_font_size_override("normal_font_size", 25)
+	body.add_theme_font_size_override("bold_font_size", 25)
+	body.add_theme_constant_override("line_separation", 4)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
+	for row in [_pages, _controls]:
+		row.add_theme_constant_override("separation", 10)
+		box.add_child(row)
+	for key in PAGES:
+		var b: Button = _hud.wood_button(key, 0, 78)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_color_override("font_disabled_color", Color("8fe5cb"))
+		b.pressed.connect(_hud._open_panel.bind(key))
+		_pages.add_child(b)
 
 
 func _build_debug(box: VBoxContainer) -> void:
@@ -181,7 +204,7 @@ func promote(keys: Array) -> void:
 
 
 func show_tab(tab: String) -> void:
-	title.text = "Kronik Pulau" if tab == "Kronik" else tab
+	title.text = {"Kronik": "Kronik Pulau", "Kisah": "Kisahmu", "Gelar": "Gelar pribadi"}.get(tab, tab)
 	_back.visible = tab != "Jeda"
 	_home.visible = tab in ["Jeda", "Semua fitur"]
 	if _home.visible:
@@ -189,29 +212,46 @@ func show_tab(tab: String) -> void:
 		for key in tabs:
 			if key != "Jeda":
 				tabs[key].visible = (key != "Semua fitur") if full else (
-					key in ["Semua fitur", "Diri", "Pengaturan"] or key in _promoted)
+					key in ["Semua fitur", "Diri", "Pengaturan"] or key == "Kisah" or key in _promoted)
 		for row in _home.get_children():
 			if row is HBoxContainer:
 				row.visible = row.get_children().any(func(b): return b.visible)
 		clock.visible = not full
 		_stats.visible = not full
-	_paper.visible = tab in ["Kronik", "Gelar", "Faksi"]
+	_paper.visible = tab in PAGES
+	_pages.visible = _paper.visible
+	for b in _pages.get_children():
+		b.disabled = b.text == tab
 	settings_panel.visible = tab == "Pengaturan"
 	debug_panel.visible = tab == "Debug"
 	debug_note.text = ""
 	scroll.scroll_vertical = 0
 	panel.show()
-	if panel.scale.x > 1.0:
-		panel.set_deferred("size", Vector2(panel.size.x, 530))
+	resize(_hud.get_viewport().get_visible_rect().size, _hud._safe)
 
 
 func resize(vp: Vector2, safe: Vector4) -> void:
-	if vp.y >= vp.x * 1.6:
+	var portrait := vp.y >= vp.x * 1.6
+	var reading := portrait and _paper.visible
+	_controls.visible = reading
+	var row := _controls if reading else _heading
+	for button in [_back, _resume]:
+		if button.get_parent() != row:
+			button.reparent(row, false)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL if reading else Control.SIZE_FILL
+		button.custom_minimum_size.y = 78 if reading else 64
+		button.add_theme_font_size_override("font_size", 24 if reading else 21)
+	for button in _pages.get_children():
+		button.add_theme_font_size_override("font_size", 24 if reading else 21)
+	if portrait:
 		# Tempatkan buku di atas kepala pemain saat layar tegak.
 		panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		panel.scale = Vector2.ONE * 1.8
+		panel.scale = Vector2.ONE * (2.12 if reading else 1.8)
 		panel.position = Vector2(safe.x + 18, safe.y + 16)
-		panel.size = Vector2((vp.x - safe.x - safe.z - 36) / 1.8, 530)
+		var height := (vp.y - safe.y - safe.w - 36) / panel.scale.y if reading else 530.0
+		panel.size = Vector2((vp.x - safe.x - safe.z - 36) / panel.scale.x, height)
+		if not reading:
+			panel.set_deferred("size", panel.size.min(Vector2(INF, height)))
 		return
 	panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 	panel.scale = Vector2.ONE

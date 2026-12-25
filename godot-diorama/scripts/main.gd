@@ -421,7 +421,9 @@ func _tick_sim(delta: float) -> void:
 				"tension", "weather", "janji"] else 0
 		if e.kind == "build" and _engine.sandbox.two_points:
 			continue
-		if not e.message.begins_with("Debug: "):
+		if e.kind == "title" and e.person_id == _sim.player_person_id:
+			_hud.set_message("Gelar terbuka\n" + e.variant, 1, true)
+		elif not e.message.begins_with("Debug: "):
 			_hud.set_message(e.message, priority)
 		if e.kind == "weather" and e.at != Vector2.ZERO:
 			if e.variant == "hujan":

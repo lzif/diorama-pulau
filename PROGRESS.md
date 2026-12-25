@@ -1,5 +1,17 @@
 # Diorama Pulau · 0.13.0 (code 36)
 
+## Android Tes 0.25.0 (48) · 25 Desember 2026
+
+- Jeda → Kisah menyatukan Janji Seporsi dan jejak panduan dengan
+  Kronik, Gelar dan Faksi. Enam gelar mengikuti tokoh aktif. Saat
+  gelar terbuka, pemberitahuan muncul tanpa menjeda permainan.
+  Skema save tetap 10. Uji jurnal membandingkan keempat halaman
+  sebelum dan sesudah muat ulang.
+- Sangga memperlebar pijakan dan mengubah arah lutut serta sepatu.
+  Uji adegan memeriksa celah kaki di arah utama dan orbit ±30°
+  pada Rayu, Gesek dan Reda. Panel diperiksa di Vulkan Mobile Linux
+  390×844 dan 360×640. Pengujian HP fisik masih diperlukan.
+
 ## Android Tes 0.24.0 (47) · 25 Desember 2026
 
 - [Bangun → Area](godot-diorama/README.md#kendali) mendukung seret

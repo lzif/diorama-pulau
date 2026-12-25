@@ -50,8 +50,8 @@ func _magic_daily() -> void:
 ## pelaku keduanya di atas 75. Gelar lama dipertahankan, wajah
 ## baru mulai dari nol dan tidak mewarisi gelar ini.
 func _check_nabi(actor) -> void:
-	if actor == null or state.dependence <= 75.0 \
-			or actor.miracle_contrib <= 75.0:
+	if actor == null or state.dependence <= state.MIRACLE_THRESHOLD \
+			or actor.miracle_contrib <= state.MIRACLE_THRESHOLD:
 		return
 	if state.has_title("kuil", "Nabi Lumbung", actor.person_id):
 		return
@@ -60,7 +60,7 @@ func _check_nabi(actor) -> void:
 	state.add_chronicle("gelar",
 		"Pengikut menyebut %s Nabi Lumbung." % actor.display_name)
 	state.emit("title", "Gelar baru dari kuil: Nabi Lumbung",
-		actor.person_id)
+		actor.person_id, Vector2.ZERO, "Nabi Lumbung")
 
 
 ## Satu fungsi efek Sembuh untuk pemain dan murid warga.
