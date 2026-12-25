@@ -236,26 +236,26 @@ func arms(pair: Array, beat: float, drive: float, ease: float, blend: float, mee
 		elbow = elbow.lerp(pivot_pole,meet)
 		if support>0.:
 			# Curl the far hand around the outer shoulder, the near arm
-			# around the waist. Naia holds the shoulder and the glove.
+			# around the waist. Naia rests her hand just below the glove.
 			var hold: Vector3
 			var palm: Basis
 			var support_pole: Vector3
 			if rear and s<0:
 				hold = naia.joint("RightUpperArm")+Vector3(-.043,-.049,-.067)
 				palm = palm_basis(s,Vector3(-1.,.05,.22),Vector3(.22,-.29,1.))
-				support_pole = Vector3(-.17,-1.,-.29)
+				support_pole = Vector3(-.43,-.81,-.47)
 			elif rear:
-				hold = hip+Vector3(-.041,.192+lift*.45,.094)
-				palm = palm_basis(s,Vector3(.08,.15,1.),Vector3(-1,-.25+.11*pulse,0))
-				support_pole = Vector3(.68,-.81,.65)
+				hold = hip+Vector3(-.047,.222+lift*.45,.119)
+				palm = palm_basis(s,Vector3(-.15,.15,1.),Vector3(-1,-.06+.07*pulse,0))
+				support_pole = Vector3(.85,-.84,.32)
 			elif s>0:
 				hold = kirana.joint("LeftUpperArm")+Vector3(.014,.028,-.009)
 				palm = palm_basis(s,Vector3(.45,1.,.24),Vector3(.48,-.68,1.))
-				support_pole = Vector3(-.12,.12,-1.)
+				support_pole = Vector3(-.12,-1.,-.84)
 			else:
-				hold = hip+Vector3(.020,.168+lift*.45,.132)
-				palm = palm_basis(s,Vector3(.18,.40,1.),Vector3(1,.12+.09*pulse,0))
-				support_pole = Vector3(-.72,-.9,.43)
+				hold = hip+Vector3(-.006,.142+lift*.45,.139)
+				palm = palm_basis(s,Vector3(.18,.30,1.),Vector3(1,-.11+.06*pulse,0))
+				support_pole = Vector3(-.82,-.94,.25)
 			wrist = wrist.slerp(palm,support)
 			contact = contact.lerp(hold,support)+Vector3(.048*s,.04,.053 if rear==(s>0) else -.10)*sin(PI*support)
 			elbow = elbow.lerp(support_pole,support)

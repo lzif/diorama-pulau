@@ -648,7 +648,8 @@ func do_action(action: String, target_person_id: int = -1,
 			if not bool(state.workshop_by_village.get(near.village, false)):
 				extra += " Bengkel desa ini berhenti, batu bara habis."
 			if not _cooldown_blocked(action, str(near.person_id), 30):
-				state.add_reputation(near.faction, me.person_id, 0, 0.4, 0.6, 0)
+				state.add_reputation(near.faction, me.person_id, 0, 0.4, 0.6, 0,
+					"Bicara dengan " + near.display_name)
 			var mem = state.strongest_memory(near, me.person_id)
 			if not mem.is_empty():
 				extra += " Dia ingat: " + String(mem["text"])
@@ -707,7 +708,7 @@ func do_action(action: String, target_person_id: int = -1,
 				near.pos = pushed
 			near.path.clear()
 			state.add_reputation(near.faction, me.person_id,
-				4.0 + near.fearfulness * 3.0, -3.0, -4.0, 0)
+				4.0 + near.fearfulness * 3.0, -3.0, -4.0, 0, "Pukul " + near.display_name)
 			state.witness(me.pos, "pukul", me.person_id, -4.0,
 				"Pendatang memukul %s." % near.display_name)
 			state.emit("hit", "Kamu memukul %s di depan warga." % near.display_name,

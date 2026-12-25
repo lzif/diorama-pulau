@@ -101,6 +101,9 @@ func check_sangga() -> void:
 	for p in scene.pair:
 		var face: Vector2 = scene.camera.unproject_position(p.joint("Head"))
 		check(scene.hud.stage.grow(-28).has_point(face),"Ruang wajah Sangga")
+	check(kirana.contacts.Left.y-naia.contacts.Right.y>.072,"Pisah tangan di pinggang")
+	check(naia.joint("LeftHand").y-naia.joint("LeftLowerArm").y>.105,
+		"Lengan bawah terlihat di belakang bahu")
 	var knees: Array[Vector3] = []
 	var feet: Array[Vector3] = []
 	for p in scene.pair:
@@ -207,10 +210,10 @@ func pose_review(gallery: bool) -> void:
 	scene.angle(0)
 	if gallery:
 		await strip("gerak-sangga",14)
-		for i in 4:
-			tap("angle")
-			if i<3:
-				await capture("sangga-"+scene.SHOTS[scene.shot].to_lower())
+	for i in 4:
+		tap("angle")
+		if i<3:
+			await capture("sangga-"+scene.SHOTS[scene.shot].to_lower())
 	tap("phase2")
 	advance(60)
 	check_sangga()

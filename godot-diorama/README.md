@@ -1,8 +1,8 @@
 # Diorama Pulau — Godot 4 Android
 
-## Android Tes 0.26.0 · Code 49
+## Android Tes 0.27.0 · Code 50
 
-**Pembaruan dari v0.21.0 sampai v0.25.0** bisa dipasang langsung. Pengguna v0.20.0
+**Pembaruan dari v0.21.0 sampai v0.26.0** bisa dipasang langsung. Pengguna v0.20.0
 perlu membaca [batas migrasi progres](#pembaruan-apk-tes-dan-progres)
 sebelum memasang.
 
@@ -21,12 +21,23 @@ lebih jauh. Tombol bawah berpindah ke **Kronik** (terbaru di atas),
 Gelar yang sudah didapat tetap terbuka saat reputasi turun. Gelar berikutnya
 dipilih dari perbandingan nilai sekarang terhadap ambang tiap gelar.
 
-**Kisah** mencatat siapa yang diajak Bicara hari ini sejak versi 0.26.0.
-**Kronik** merangkum stok dan kebutuhan kedua desa saat buku dibuka.
-**Faksi → Denganmu** menunjukkan percakapan hari ini, pengikut dan kesan
-warga dari jumlah kekuatan ingatan yang belum hilang. Contoh yang tampil
-adalah ingatan terkuat. **Antarwarga** memperlihatkan arah ingatan,
-panutan dan kelompok keluarga. **Reputasi** memuat empat nilai per faksi.
+**Kisah** menampilkan warga terdekat yang belum disapa hari ini. Pencatatan
+percakapan dimulai di 0.26.0. **Kronik** memuat stok dan kebutuhan kedua
+desa, kondisi bengkel, pompa serta penerima mangkuk pertama jika ada.
+
+Di **Faksi → Denganmu**, cek siapa yang bisa diajak ikut dan siapa yang
+mengingat bantuanmu. Beri Pangan atau Beri Kayu memberi kesan +2 pada
+penerima dan +0,8 pada saksi dalam 10 m. Melihat pemberian saja belum
+cukup untuk ikut. Mengambil barang di depan saksi bisa membuat mereka
+menolak ikut meski jumlah kesan masih positif. Buku menampilkan ingatan
+terkuat beserta sumber dan harinya. Ingatan memudar setiap hari.
+
+**Antarwarga** memperlihatkan panutan, keluarga, perawatan serta bantuan
+balik saat kumpul sore. **Reputasi** menampilkan jumlah anggota dan empat
+nilai per faksi untuk tokohmu. Perubahan terakhir dari interaksi seperti
+Bicara, Beri dan Ambil dicatat mulai 0.27.0. Bonus menepati janji dihitung
+sesudah pemberian. Aksi tanpa catatan sebab menghapus keterangan lama
+ketika mengubah nilai.
 
 [Perbandingan visual dan tangkapan mode](../shots-poles/) direkam di
 Godot Mobile Linux. Di panel berlabel, gambar kiri berasal dari `ee09821`,
