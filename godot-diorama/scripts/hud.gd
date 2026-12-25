@@ -14,6 +14,7 @@ signal mute_changed(muted: bool)
 signal sensitivity_changed(value: float)
 signal build_kind_hover(kind: String)
 signal rotate_fence
+signal draw_fence
 signal stick_candidate(pos: Vector2)
 signal stick_tapped(pos: Vector2)
 signal multitouch_started

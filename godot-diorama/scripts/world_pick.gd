@@ -25,11 +25,21 @@ static func ground_at(m, pos: Vector2) -> Vector2:
 	var origin := cam.project_ray_origin(pos)
 	var dir := cam.project_ray_normal(pos)
 	var t := 0.0
+	var low := 0.0
 	for i in 24:
 		var p := origin + dir * t
 		var ground: float = m._world_data.height_at(p.x, p.z)
 		if p.y <= ground or t > cam.far:
+			# Perhalus potongan terakhir agar dua ujung mengikuti sentuhan.
+			for j in 8:
+				var mid := (low + t) * 0.5
+				p = origin + dir * mid
+				if p.y > m._world_data.height_at(p.x, p.z):
+					low = mid
+				else:
+					t = mid
 			return Vector2(p.x, p.z)
+		low = t
 		t += maxf(0.4, (p.y - ground) * 0.7)
 	var end := origin + dir * t
 	return Vector2(end.x, end.z)

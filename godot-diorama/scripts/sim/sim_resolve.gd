@@ -111,7 +111,7 @@ func _nearest_building(me, kinds: Array, edge_limit: float):
 	for b in state.world.buildings:
 		if b.kind not in kinds or b.condition <= 0.0:
 			continue
-		var d = me.pos.distance_to(b.pos) - b.radius
+		var d = b.edge_distance(me.pos)
 		if d <= edge_limit and (best == null or d < best_d):
 			best_d = d
 			best = b
@@ -165,7 +165,7 @@ func _resolve_building(r: Dictionary, me, building_id: int,
 			_set_building(r, b)
 			return true
 		_set_building(r, b)
-		if me.pos.distance_to(b.pos) - b.radius > edge_limit:
+		if b.edge_distance(me.pos) > edge_limit:
 			_fail(r, "Batal: %s terlalu jauh sekarang. Dekati lagi, tidak ada biaya." % building_name(b))
 			return false
 		return true
@@ -543,7 +543,7 @@ func _resolve_help(r: Dictionary, me, person_id: int,
 		if b == null or b.condition <= 0.0:
 			return _fail(r, "Batal: tempat sasaran sudah berubah. Tidak ada biaya.")
 		if b.kind in WORK_KINDS:
-			if me.pos.distance_to(b.pos) - b.radius > WORK_EDGE:
+			if b.edge_distance(me.pos) > WORK_EDGE:
 				_set_building(r, b)
 				return _fail(r, "Batal: %s terlalu jauh sekarang. Dekati lagi, tidak ada biaya." % building_name(b))
 			building = b
@@ -820,6 +820,9 @@ func _resolve_build(r: Dictionary, me, action: String,
 		facing: Vector2, approved_spot: Vector2) -> Dictionary:
 	var kind = action.trim_prefix("bangun-")
 	var cost = SimSandbox.build_cost(kind)
+	if kind == "pagar":
+		cost *= e.sandbox.sections()
+		r["cost_minutes"] *= e.sandbox.sections()
 	var spot = approved_spot if approved_spot != Vector2.INF else e.sandbox.effective_spot(kind, me, facing)
 	var blocker = e.sandbox.build_blocker(kind, spot)
 	r["spot"] = spot

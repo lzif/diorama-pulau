@@ -185,14 +185,22 @@ func _ready() -> void:
 		SaveManager.save(_sim))
 	_hud.build_kind_hover.connect(func(kind: String) -> void:
 		_ghost_build_kind = kind
-		if kind == "" and _engine.sandbox.fence_vertical:
-			_engine.sandbox.fence_vertical = false
+		if kind == "" and (_engine.sandbox.fence_vertical or _engine.sandbox.two_points):
+			_engine.sandbox.reset_fence()
 			if _hud._sheet_open == "Bangun":
 				_refresh_lock_context(_sim.player()))
+	_hud.draw_fence.connect(func() -> void:
+		if _ghost_build_kind == "pagar" and not _panel_open:
+			_engine.sandbox.reset_fence(true)
+			_refresh_lock_context(_sim.player())
+			_update_marker_and_ghost())
 	_hud.rotate_fence.connect(func() -> void:
 		if _ghost_build_kind != "pagar" or _panel_open:
 			return
-		_engine.sandbox.fence_vertical = not _engine.sandbox.fence_vertical
+		if _engine.sandbox.two_points:
+			_engine.sandbox.reset_fence()
+		else:
+			_engine.sandbox.fence_vertical = not _engine.sandbox.fence_vertical
 		_refresh_lock_context(_sim.player())
 		_update_marker_and_ghost())
 	_fx = FxLayer.new()
@@ -658,7 +666,8 @@ func _on_hud_action(action: String, person_id: int, building_id: int,
 			or (_sheet_open == "Bangun" and not now.spot.is_equal_approx(prev.at)) \
 			or now.get("market_wood", 0) != prev.get("market_wood", 0) \
 			or now.get("market_help", 0) != prev.get("market_help", 0) \
-			or (action == "bangun-pagar" and prev.fence_vertical != _engine.sandbox.fence_vertical) \
+			or (action == "bangun-pagar" and (prev.fence_vertical != _engine.sandbox.fence_vertical \
+				or prev.fence_span != _engine.sandbox.fence_span)) \
 			or now.cost_resources != prev.cost_resources \
 			or now.cost_text != prev.cost or now.get("wage_kind", "") != prev.wage_kind:
 		_hud.set_message("Aksi, sasaran atau biaya berubah. Cek lagi, belum ada biaya.", 1)
@@ -733,6 +742,7 @@ func _on_game_action(action: String, person_id: int = -1,
 		"village": village, "facing": facing, "at": at,
 		"target_kind": target_kind, "label": label,
 		"fence_vertical": _engine.sandbox.fence_vertical,
+		"fence_span": _engine.sandbox.fence_span,
 		"fall_dir": fall_dir,
 		"approved_wage": String(resolved.get("wage_kind", ""))
 			if action == "bantu" else "",
@@ -804,13 +814,16 @@ func _update_work(delta: float) -> void:
 	# atau berubah batal nol biaya, pohon dipulihkan.
 	# Lembar sudah ditutup. Pakai orientasi yang disetujui selama
 	# validasi ulang dan pemasangan, terpisah dari pratinjau berikutnya.
+	var preview_span: Vector2 = _engine.sandbox.fence_span
 	var preview_vertical: bool = _engine.sandbox.fence_vertical
 	if cfg["action"] == "bangun-pagar":
 		_engine.sandbox.fence_vertical = cfg["fence_vertical"]
+		_engine.sandbox.fence_span = cfg["fence_span"]
 	_commit_action(String(cfg["action"]), int(cfg["person_id"]),
 		int(cfg["building_id"]), String(cfg["village"]),
 		cfg["facing"], cfg["at"] if cfg["action"].begins_with("bangun-") or cfg["action"].begins_with("tanah-") else Vector2.INF)
 	_engine.sandbox.fence_vertical = preview_vertical
+	_engine.sandbox.fence_span = preview_span
 	_work.cleanup(not bool(_engine.last_result.get("ok", false)))
 
 
@@ -916,8 +929,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _sheet_open == "Bangun" and id == _tap_pointer \
 				and _can_tap(event.position):
 			# Seret di dunia menggeser ghost, bukan kamera.
-			_engine.sandbox.spot_override = WorldPick.ground_at(self, event.position)
-			_engine.sandbox.has_spot_override = true
+			if _engine.sandbox.two_points and _engine.sandbox.anchor == Vector2.INF:
+				_engine.sandbox.place_point(WorldPick.ground_at(self, _tap_pos))
+			_engine.sandbox.place_point(WorldPick.ground_at(self, event.position))
 			_refresh_lock_context(_sim.player())
 			_hud._refresh_open_sheet()
 			return
@@ -942,8 +956,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var target := _tap_target
 		_clear_tap()
 		if _sheet_open == "Bangun" and _can_tap(pos):
-			_engine.sandbox.spot_override = WorldPick.ground_at(self, pos)
-			_engine.sandbox.has_spot_override = true
+			_engine.sandbox.place_point(WorldPick.ground_at(self, pos))
 			_refresh_lock_context(_sim.player())
 			_hud._refresh_open_sheet()
 		elif not target.is_empty() and Time.get_ticks_msec() - _tap_time < 300 \

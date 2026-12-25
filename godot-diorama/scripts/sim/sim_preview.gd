@@ -44,6 +44,8 @@ static func all(e, person_id: int, building_id: int,
 		if action == "bangun-pagar":
 			out[action]["can_position"] = r.get("can_position", false)
 			out[action]["fence_vertical"] = e.sandbox.fence_vertical
+			out[action]["two_points"] = e.sandbox.two_points
+			out[action]["fence_span"] = e.sandbox.fence_span
 		if r.has("market_wood"):
 			out[action]["market_wood"] = r.market_wood
 			out[action]["market_help"] = r.market_help

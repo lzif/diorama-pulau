@@ -1,14 +1,34 @@
 extends RefCounted
 ## Record bangunan dan prop besar. Node Godot hanya view dari record ini.
 
+const LENGTH := 1.9
+const WIDTH := 0.35
+const MAX_LENGTH := LENGTH * 3
+
 var building_id: int = 0
 var kind: String = "rumah"
 var village: String = "A"
 var pos: Vector2 = Vector2.ZERO
 var fence_vertical := false
+# Vektor ujung kedua dikurangi ujung pertama. Nol untuk pagar satu sumbu lama.
+var fence_span := Vector2.ZERO
 var radius: float = 2.0
 var owner_person_id: int = -1
 var condition: float = 100.0
+
+
+func span() -> Vector2:
+	if fence_span != Vector2.ZERO:
+		return fence_span
+	return (Vector2.DOWN if fence_vertical else Vector2.RIGHT) * LENGTH
+
+
+func edge_distance(point: Vector2) -> float:
+	if kind != "pagar":
+		return point.distance_to(pos) - radius
+	var half := span() * 0.5
+	return point.distance_to(Geometry2D.get_closest_point_to_segment(
+		point, pos - half, pos + half)) - WIDTH * 0.5
 
 
 func to_dict() -> Dictionary:
@@ -17,6 +37,9 @@ func to_dict() -> Dictionary:
 		"owner": owner_person_id, "condition": condition}
 	if fence_vertical:
 		data["fence_vertical"] = true
+	if fence_span != Vector2.ZERO:
+		data["fence_dx"] = fence_span.x
+		data["fence_dz"] = fence_span.y
 	return data
 
 
@@ -27,6 +50,10 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	b.village = String(d.get("village", "A"))
 	b.pos = Vector2(float(d.get("x", 0.0)), float(d.get("z", 0.0)))
 	b.fence_vertical = b.kind == "pagar" and bool(d.get("fence_vertical", false))
+	if b.kind == "pagar" and d.has("fence_dx"):
+		var delta := Vector2(float(d.fence_dx), float(d.get("fence_dz", 0)))
+		if delta.length() >= 0.599 and delta.length() <= MAX_LENGTH + 0.001:
+			b.fence_span = delta
 	b.radius = float(d.get("radius", 2.0))
 	b.owner_person_id = int(d.get("owner", -1))
 	b.condition = float(d.get("condition", 100.0))

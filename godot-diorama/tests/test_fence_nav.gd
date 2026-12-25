@@ -74,5 +74,78 @@ func _init() -> void:
 	far.path.append(Vector2(2, 6))
 	engine.sandbox._build_structure("bangun-pagar", me, Vector2.UP, Vector2.ZERO)
 	_check(near.path.is_empty() and not far.path.is_empty(), "hanya rute yang terpotong dihitung ulang")
+	_test_gaps(engine, near)
+	_test_diagonals()
 	print("FENCE NAV: %d PASS %d FAIL" % [passes, failures])
 	quit(1 if failures else 0)
+
+
+func _test_gaps(engine, p) -> void:
+	var world := World.new()
+	for x in [-4.12, -2.21, -0.30, 2.80, 4.71, 6.62]:
+		_fence(world, Vector2(x, 0), false)
+	var nav = engine.nav
+	nav.build(world)
+	# Ujung di x=0,65 dan 1,85. Tidak ada sel 0,5 di tengah x=1,25.
+	var start := Vector2(1.25, -3)
+	var goal := Vector2(1.25, 3)
+	_check(nav.find_path(start, goal) == [goal], "lolos lurus lewat celah 1,20 di antara kolom grid")
+	p.pos = Vector2(0.6, -3)
+	p.target = Vector2(0.6, 3)
+	p.path = nav.find_path(p.pos, p.target)
+	engine.state.tick_count = 90002 - p.person_id
+	var inside := false
+	for i in 20:
+		if p.path.is_empty():
+			break
+		var prev: Vector2 = p.pos
+		engine._move_person(p)
+		if prev.y < 0 and p.pos.y >= 0:
+			inside = absf(p.pos.x - 1.25) < 0.02
+	_check(inside and p.pos == p.target, "warga membelok masuk celah lalu sampai ke tujuan")
+	world.buildings[3].pos.x -= 0.25
+	nav.build(world)
+	var route: Array = nav.find_path(start, goal)
+	_check(route.back() == goal and route.any(func(q): return absf(q.x - 1.25) > 5),
+		"celah di bawah lebar aman tetap memaksa memutar")
+
+
+func _test_diagonals() -> void:
+	var world := World.new()
+	var nav := Nav.new()
+	var pos := Vector2(0.13, 0.12)
+	_fence(world, pos, false)
+	var b = world.buildings[0]
+	var bad := 0
+	for angle in 180:
+		var delta := Vector2.RIGHT.rotated(deg_to_rad(angle)) * 4.7
+		b.fence_span = delta
+		nav.build(world)
+		for j in 10:
+			var offset := delta.orthogonal() + delta * (j - 5) * 0.12
+			var prev := pos - offset
+			var dest := pos + offset
+			var path := nav.find_path(prev, dest)
+			if path.back() != dest:
+				bad += 1
+			for point in path:
+				var pair := Geometry2D.get_closest_points_between_segments(prev, point,
+					pos - delta * 0.5, pos + delta * 0.5)
+				if pair[0].distance_to(pair[1]) < 0.5749:
+					bad += 1
+				prev = point
+	_check(bad == 0, "1.800 rute mencapai tujuan tanpa menyentuh tiang atau rel, gagal %d" % bad)
+	b.pos = Vector2(-1, 1)
+	b.fence_span = Vector2(2, -2)
+	_fence(world, Vector2(1, 1), false)
+	world.buildings[1].fence_span = Vector2(2, 2)
+	nav.build(world)
+	var prev := Vector2(0, 1.4)
+	var dest := Vector2(0, -3)
+	var path := nav.find_path(prev, dest)
+	var clear := true
+	for point in path:
+		clear = clear and not nav.crosses_fence(prev, point)
+		prev = point
+	_check(clear and path.back() == dest and path.any(func(q): return absf(q.x) > 2),
+		"keluar dari sudut dua pagar diagonal lewat ujung luar")
