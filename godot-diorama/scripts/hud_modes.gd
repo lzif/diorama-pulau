@@ -66,6 +66,7 @@ func _build_explore() -> void:
 func _build_clock() -> void:
 	clock_pill = _panel()
 	clock_pill.name = "ExploreClock"
+	clock_pill.minimum_size_changed.connect(clock_pill.reset_size, CONNECT_DEFERRED)
 	clock_label = _hud._label("", 19)
 	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var box := VBoxContainer.new()
@@ -118,18 +119,37 @@ func set_promise(text: String) -> void:
 		return
 	promise_label.text = text
 	promise_label.visible = text != ""
-	clock_pill.reset_size.call_deferred()
 
 
-func layout(vp: Vector2, safe: Vector4) -> void:
+func layout(vp: Vector2, safe: Vector4, zoom: float) -> void:
+	var portrait := zoom > 1.0
+	explore.scale = Vector2.ONE * zoom
 	explore.position = Vector2(20 + safe.x, 20 + safe.y)
 	explore.size = Vector2(214, 86)
-	clock_pill.size = Vector2(330, 48)
-	clock_pill.position = Vector2((vp.x - 330) * 0.5, 20 + safe.y)
+	clock_label.add_theme_font_size_override("font_size", 34 if portrait else 19)
+	clock_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if portrait else TextServer.AUTOWRAP_OFF
+	promise_label.add_theme_font_size_override("font_size", 28 if portrait else 16)
+	var left := (vp.x - 330) * 0.5
+	var width := 330.0
+	if portrait:
+		left = explore.get_global_rect().end.x + 16
+		width = vp.x - safe.z - 24 - 164 * zoom - 16 - left
+	clock_pill.custom_minimum_size = Vector2(width, 48)
+	clock_pill.size = Vector2(width, 48)
+	clock_pill.position = Vector2(left, 20 + safe.y)
+	if interact.scale.x != zoom:
+		interact.scale = Vector2.ONE * zoom
+		for button in _buttons:
+			var base := 64 if button.disabled else 52
+			button.custom_minimum_size.y = _button_height(base if button.has_meta("action") else 48)
 	var w := minf(vp.x * 0.22, 300.0 * ui_scale)
 	interact.custom_minimum_size = Vector2(w, 0)
 	interact.size = Vector2(w, 0)
-	interact.position = Vector2(vp.x - safe.z - w - 16, _hud._top_row.offset_bottom + 12)
+	interact.position = Vector2(vp.x - safe.z - w * zoom - 16, _hud._top_row.get_global_rect().end.y + 12)
+
+
+func _button_height(base: int) -> int:
+	return 76 if interact.scale.x > 1.0 else base
 
 
 func set_visible_explore(v: bool) -> void:
@@ -197,7 +217,7 @@ func refresh_interact(kind: String, label_text: String, previews: Dictionary, mo
 			if reason.contains("terlalu jauh sekarang"):
 				reason = "Terlalu jauh, dekati lagi"
 			text += "\n" + reason
-		var height := 64 if not ok else 52
+		var height := _button_height(64 if not ok else 52)
 		if not rebuild:
 			var existing: Button = _buttons[i]
 			existing.set_meta("preview", prev)
@@ -229,7 +249,7 @@ func refresh_interact(kind: String, label_text: String, previews: Dictionary, mo
 		return
 	var more: Button = _hud.wood_button("Lainnya", 0, 48)
 	more.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	more.custom_minimum_size = Vector2(0, 48)
+	more.custom_minimum_size = Vector2(0, _button_height(48))
 	more.pressed.connect(_hud.open_target)
 	interact_box.add_child(more)
 	_buttons.append(more)

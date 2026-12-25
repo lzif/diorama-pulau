@@ -20,7 +20,7 @@ Pisahkan perubahan ini dari pengerjaan karakter. Pertahankan versi 0.13.0 dan sk
   jari lepas karena pemain masih perlu memeriksa kayu, waktu dan lokasi.
   Pilih siku dari dua segmen agar tiap biaya tetap eksplisit.
 
-## Urutan perbaikan
+## Urutan perbaikan ronde pertama
 
 Baca P0 sebagai penghalang pemasangan, P1 sebagai risiko salah baca atau salah sentuh,
 P2 sebagai perbaikan berikutnya. Usaha relatif terhadap satu perubahan lokal.
@@ -64,6 +64,24 @@ di `world_sync.gd`. Anggap pagar lama mendatar bila `fence_vertical` tidak ada.
 Jalankan `tests/test_audit_0130.gd` dengan direktori data baru. Periksa
 biaya sekali setelah sukses, batal tanpa biaya, tapak silang, muat ulang
 dan pembaruan selama tombol ditekan. Batasi orientasi pada dua sumbu.
-Siku memakai dua pemasangan. Navigasi warga masih memakai radius struktur.
+Siku memakai dua pemasangan. Saat ronde pertama, navigasi warga masih memakai radius struktur.
 Jangan simpulkan performa Vulkan, sentuh fisik atau persistensi Android
 dari Xvfb dan Chromium.
+
+## Ronde kedua
+
+Uji dari `054bb53` dengan Godot 4.8 stable. Tangkapan portrait memakai
+390×844 dan renderer Mobile dengan llvmpipe di Xvfb. Posisi simulasi
+dibekukan dengan fisika dunia tetap terdaftar.
+
+| Prioritas | Temuan dan tindakan | Uji ulang |
+|---|---|---|
+| P1 | Di Desa B, jarak 1,15 membuat tudung memenuhi layar. Naikkan sudut bila garis dari badan atau dekat kaki terhalang. Pertahankan arah orbit. | `test_camera_mobile.gd` di (21, 13.25) menghadap sumur dan (28.42, 13.70) menghadap rumah. Periksa jarak aman dan pemulihan sudut sesudah berbalik. |
+| P1 | Jarak Dewa semula berhenti di 201,5. Perhitungkan lebar layar dan batasi tarikan penghalang pada zoom dekat. | Proyeksikan 96 titik radius 56 sepanjang 16 arah di 390×844, 360×800 dan 360×900. |
+| P1 | Perbesar HUD, Jeda dan navigasi kartu saat tinggi mencapai 1,6 kali lebar. Beri ruang untuk pengingat di bawah jam dan teks kartu warga serta Diri. | `test_action_sheet.gd` menguji sentuhan Jeda, status mendesak bersama janji, panduan, kabar, 42 aksi dan 12 penanda tahan. Ulangi halaman dengan inset 0 dan 80 unit kanvas. |
+| P1 | Pagar di antara titik grid bisa dilewati. Ikuti orientasi, periksa rute saat pagar dipasang dan hapus hambatan lama saat menghitung ulang grid. | `test_fence_nav.gd` menguji kedua sumbu, tiga segmen, rute diagonal, tujuan terkepung dan pembongkaran. |
+
+Grid 2 unit masih bisa menutup celah sempit. Bangunan lain memakai radius.
+Pagar tetap dua sumbu. Uji lagi di HP untuk sentuhan fisik, inset sistem,
+teks kecil pada Kuasa dan Bangun, serta perubahan sudut dekat bangunan
+bertumpuk. Durasi kabar berturut-turut dan angka kayu melayang masih terbuka.

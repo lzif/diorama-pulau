@@ -32,6 +32,7 @@ kiri. Angka lengkap tersedia saat jeda.
 
 ## Jeda dan mode
 
+- Pada layar dengan tinggi minimal 1,6 kali lebar, perbesar HUD, kontrol halaman dan kartu sasaran. Pisahkan panduan dan kabar di kiri dari aksi cepat di kanan. Dalam pandangan Dewa letakkan Ke Karakter tepat di bawah Jeda.
 - **Jeda** di kanan atas menghentikan simulasi dan gerak. Pilih Diri atau buka Semua fitur untuk Bangun, Kuasa dan Kamera Dewa. Buka Kronik, Gelar dan Faksi seperti halaman buku catatan desa. Susun teksnya saat halaman dibuka. Pengaturan menyimpan ukuran UI, suara, sensitivitas kamera dan tampilan FPS antarsesi. Pintasan muncul setelah mendapat kayu, mendekati kuil atau melihat kebutuhan desa, dan mendapat catatan pertama.
 - **Bangun** memakai warna bengkel. Kamera mendekat ke arah hadap badan, termasuk bila masuk dari Dewa. Cek stok kayu di judul, lalu pilih rancangan atau perubahan tanah. Geser bayangan, periksa biaya dan titiknya, lalu pasang atau batal. Untuk pagar, gunakan Putar 90° dan dekatkan ujung segmen untuk membuat sambungan lurus atau siku. Waktu berjalan di mode ini. Tidak ada bayangan bangunan ketika menjelajah. Kerja fisik dimulai sesudah konfirmasi, gerak membatalkannya tanpa biaya.
 - **Kuasa** memakai warna kuil. Tujuh pilihannya dibagi dalam dua halaman. Baca sasaran, akibat dan biaya sebelum melepaskan kuasa. Perintah untuk makhluk, kuil dan orang juga tersedia di tempat yang relevan.

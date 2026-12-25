@@ -23,6 +23,7 @@ var _zoom_goal := 0.0
 var _camera: Camera3D
 var _smooth_target := Vector3(0, 3, 0)
 var _smooth_dist := 128.0
+var _clearance_pitch := 0.0
 var _touches: Dictionary = {}
 var _pinch_dist := 0.0
 var _dragging := false
@@ -34,8 +35,6 @@ var _joystick_was_active := false
 var joystick_pos := Vector2.ZERO
 
 
-## Jarak preset dewa supaya seluruh garis pantai muat: layar
-## makin sempit relatif tinggi, kamera makin mundur.
 ## Satu langkah cubit: jarak dua jari berubah, zoom mengikuti.
 static func pinch_goal(goal: float, prev_dist: float,
 		cur_dist: float) -> float:
@@ -45,7 +44,10 @@ static func pinch_goal(goal: float, prev_dist: float,
 
 
 static func god_distance(aspect: float) -> float:
-	return 130.0 * clampf(1.7778 / maxf(aspect, 0.4), 1.0, 1.55)
+	# Pada FOV vertikal 50°, setengah lebar layar di bidang fokus
+	# adalah jarak × tan(25°) × aspek. Sisakan laut di luar radius 56.
+	var base := 130.0 * clampf(1.7778 / maxf(aspect, 0.4), 1.0, 1.55)
+	return maxf(base, 132.0 / maxf(aspect, 0.4))
 
 
 func _ready() -> void:
@@ -187,27 +189,32 @@ func _process(delta: float) -> void:
 	var wanted_dist := lerpf(god_distance(aspect), 9.5, pow(ease_t, 0.85))
 	var pitch := lerpf(0.92, 0.50, ease_t) + pitch_extra
 	pitch = clampf(pitch, 0.16, 1.32)
-	var dir := Vector3(
-		sin(yaw) * cos(pitch),
-		sin(pitch),
-		cos(yaw) * cos(pitch))
-	var desired := _smooth_target + dir * wanted_dist
-
-	# Raycast tabrakan: tarik kamera sebelum penghalang. Jarak minimum
-	# kecil supaya kamera tidak dipaksa masuk ke bangunan saat karakter
-	# nempel dinding, bangunan penghalangnya yang di-fade.
+	var flat := Vector3(sin(yaw), 0, cos(yaw))
+	var dir := flat * cos(pitch) + Vector3.UP * sin(pitch)
+	# Titik bidik Dewa bisa di bawah bukit atau di dalam bangunan.
+	# Saat mengamati pulau, hal di titik itu tidak boleh menarik kamera.
 	var allowed_dist := wanted_dist
-	var space := get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(
-		_smooth_target + dir * 0.35, desired, 2)
-	query.collide_with_areas = false
-	var hit := space.intersect_ray(query)
-	if not hit.is_empty():
-		var hit_dist: float = (_smooth_target - (hit["position"] as Vector3)).length()
-		allowed_dist = clampf(hit_dist - 0.55, 1.15, wanted_dist)
-	# Damping: masuk cepat saat nabrak, keluar pelan saat bebas.
-	var rate := 26.0 if allowed_dist < _smooth_dist else 5.0
-	_smooth_dist = lerpf(_smooth_dist, allowed_dist, clampf(delta * rate, 0, 1))
+	# Atap sumur menjorok melewati collider. Periksa juga garis dari
+	# kaki agar kamera tidak lolos tepat di atas dinding lalu tertutup.
+	var lift := 0.0
+	if ease_t > 0.9:
+		allowed_dist = _clear_distance(_smooth_target, dir, wanted_dist)
+		var near_dist := minf(allowed_dist,
+			_clear_distance(_smooth_target - Vector3.UP * 1.1, dir, 5.5))
+		# Naik mengikuti jarak dinding tanpa mengubah arah stik atau
+		# sudut pilihan pemain. Turun perlahan saat jalan terbuka lagi.
+		if near_dist < 5.5:
+			var rise := atan2(4.5, near_dist * cos(pitch))
+			lift = maxf(0.0, rise - pitch) * smoothstep(5.5, 3.5, near_dist)
+	_clearance_pitch = maxf(lift, move_toward(_clearance_pitch, 0.0, delta * 2.5))
+	if _clearance_pitch > 0.0:
+		pitch = minf(pitch + _clearance_pitch, 1.5)
+		dir = flat * cos(pitch) + Vector3.UP * sin(pitch)
+		if ease_t > 0.9:
+			allowed_dist = _clear_distance(_smooth_target, dir, wanted_dist)
+	allowed_dist = maxf(allowed_dist, 1.15)
+	# Damping hanya saat menjauh.
+	_smooth_dist = lerpf(_smooth_dist, allowed_dist, clampf(delta * 5.0, 0, 1))
 	# Jangan pernah melewati jarak aman hasil raycast walau damping
 	# belum sampai, itu yang bikin kamera sempat di dalam mesh.
 	_smooth_dist = minf(_smooth_dist, allowed_dist)
@@ -220,6 +227,14 @@ func _process(delta: float) -> void:
 	# bangunan dan karakter tetap terlihat tanpa fade.
 	var allow_fade := _smooth_dist < 4.2
 	_update_roof_fade(_smooth_target, cam_pos, delta, allow_fade)
+
+
+func _clear_distance(origin: Vector3, dir: Vector3, length: float) -> float:
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * length, 2)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return length
+	return maxf(0.0, origin.distance_to(hit.position) - 0.55)
 
 
 ## Angkat kamera sampai seluruh segmen target ke kamera berada di atas
