@@ -1,7 +1,7 @@
 name: Godot Mobile · Studio dan Pulau
 on:
   push:
-    branches: [lane/e-poles-badan-apk, lane/e-iki-overhaul]
+    branches: [lane/e-integrasi-sistem, lane/e-poles-badan-apk, lane/e-iki-overhaul]
 permissions:
   contents: read
 jobs:
@@ -42,6 +42,11 @@ jobs:
             if grep 'ERROR:' "$RUNNER_TEMP/$model.log"; then exit 1; fi
             grep "FIGURE REVIEW $model failures=0" "$RUNNER_TEMP/$model.log"
           done
+          xvfb-run -a godot --audio-driver Dummy --rendering-method mobile --rendering-driver vulkan \
+            --disable-vsync --resolution 390x844 -s res://naia/duet/review.gd -- "$RUNNER_TEMP/duet" \
+            2>&1 | tee "$RUNNER_TEMP/duet.log"
+          if grep 'ERROR:' "$RUNNER_TEMP/duet.log"; then exit 1; fi
+          grep 'DUET REVIEW failures=0' "$RUNNER_TEMP/duet.log"
       - name: Ekspor release Android Tes arm64
         run: |
           curl --retry 3 -fsSL https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz -o "$RUNNER_TEMP/templates.tpz"
