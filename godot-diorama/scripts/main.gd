@@ -665,6 +665,10 @@ func _on_hud_action(action: String, person_id: int, building_id: int,
 	var now = _engine.resolver.resolve(action, person_id, building_id,
 		_facing(), true, village)
 	if not now.ok:
+		if action == "bangun-area":
+			_refresh_lock_context(me)
+			_update_marker_and_ghost()
+			return
 		_hud.set_message(now.reason, 2)
 		return
 	if now.person_id != person_id or now.building_id != building_id \
@@ -673,6 +677,7 @@ func _on_hud_action(action: String, person_id: int, building_id: int,
 			or (_sheet_open == "Bangun" and not now.spot.is_equal_approx(prev.at)) \
 			or now.get("market_wood", 0) != prev.get("market_wood", 0) \
 			or now.get("market_help", 0) != prev.get("market_help", 0) \
+			or (action == "bangun-area" and now.plan != prev.get("plan", {})) \
 			or now.get("turns", 0) != prev.get("turns", 0) \
 			or (action == "bangun-pagar" and (prev.fence_vertical != _engine.sandbox.fence_vertical \
 				or prev.fence_span != _engine.sandbox.fence_span \
@@ -755,7 +760,10 @@ func _on_game_action(action: String, person_id: int = -1,
 			if action == "bantu" else "",
 		"approved_person_id": int(resolved.get("person_id", -1)),
 		"approved_building_id": int(resolved.get("building_id", -1))}
-	if action == "bangun-pagar":
+	if action == "bangun-area":
+		cfg.plan = resolved.plan
+		cfg.label = resolved.label
+	elif action == "bangun-pagar":
 		cfg.merge(_engine.sandbox.fence_plan())
 	elif resolved.has("turns"):
 		cfg.turns = resolved.turns
@@ -822,6 +830,10 @@ func _update_work(delta: float) -> void:
 			return
 	# Validasi ulang seluruh rencana yang disetujui saat kerja dimulai.
 	var sb = _engine.sandbox
+	if cfg.action == "bangun-area" and (sb.area == null or sb.area.plan() != cfg.plan):
+		_work.cleanup(true)
+		_hud.set_message("Area berubah. Batal tanpa biaya.", 2)
+		return
 	var fence: bool = cfg.action == "bangun-pagar"
 	var preview: Dictionary = sb.fence_plan() if fence else {}
 	var preview_turns: int = sb.turns
@@ -851,6 +863,10 @@ func _update_work(delta: float) -> void:
 		_hud._close_sheet()
 		_hud.set_message(_engine.last_result.text, 2)
 		return
+	if cfg.action == "bangun-area":
+		_refresh_lock_context(_sim.player())
+		_update_marker_and_ghost()
+		return
 	if track and not cfg.get("two_points", false) and _history.states.is_empty():
 		_hud._close_sheet()
 	if fence:
@@ -877,6 +893,8 @@ func _show_receipt(undone := false) -> void:
 	var plan = _history.plans[index if undone else index - 1]
 	var label := "%d ruas" % plan.count if plan.action == "bangun-pagar" else SimPreview.kind_name(plan.target_kind)
 	match plan.action:
+		"bangun-area":
+			sheet.history_text = plan.label + (" dibatalkan" if undone else " selesai")
 		"hancurkan":
 			var tree: bool = plan.target_kind in ["pohon", "pohon-tanam"]
 			sheet.history_text = label + (" dipulihkan" if undone else (" ditebang" if tree else " dibongkar"))
@@ -889,7 +907,7 @@ func _show_receipt(undone := false) -> void:
 	_hud.set_condition(_sim.player().hunger, _sim.player().fatigue, _sim.player().health)
 	sheet.undo_btn.disabled = index == 0
 	sheet.redo_btn.disabled = index == _history.plans.size()
-	sheet.copy_btn.disabled = index == 0 or plan.action in ["bangun-pohon", "hancurkan"]
+	sheet.copy_btn.disabled = index == 0 or plan.action in ["bangun-pohon", "hancurkan", "bangun-area"]
 	sb.reset_fence()
 	sb.turns = 0
 	sb.has_spot_override = false
@@ -915,6 +933,25 @@ func _build_command(command: String) -> void:
 		return
 	var sheet = _hud._actions
 	var templates = sheet.templates
+	if command == "area":
+		var sb = _engine.sandbox
+		sb.reset_fence()
+		sb.area = templates.area
+		templates.close()
+		sheet.confirming = "bangun-area"
+		sheet._placement.show()
+		_hud.build_kind_hover.emit("area")
+		_refresh_lock_context(_sim.player())
+		_update_marker_and_ghost()
+		sheet.refresh()
+		sheet._layout.call_deferred()
+		return
+	if command == "reselect":
+		var selection = _engine.sandbox.area
+		sheet.reset_confirmation()
+		templates.select_area(selection)
+		_update_marker_and_ghost()
+		return
 	if command == "template":
 		var sb = _engine.sandbox
 		templates.library.preview(sb, templates.draft, sb.build_spot(_sim.player(), _facing()))
@@ -977,7 +1014,7 @@ func _commit_action(action: String, person_id: int = -1,
 	var result = _engine.last_result
 	# Perubahan pada penerima harus terbaca meski ia di balik tenda.
 	var target_text = String(result.get("target_float_text", ""))
-	if receipt and result.ok:
+	if receipt and (result.ok or action == "bangun-area"):
 		if action == "bangun-pagar":
 			_hud._actions.placed = _engine.sandbox.run_count()
 	else:
@@ -1056,7 +1093,7 @@ func _clear_tap() -> void:
 
 
 func _can_tap(pos: Vector2) -> bool:
-	if _sheet_open == "Bangun" and _hud._actions.templates.mode not in ["", "pick"]:
+	if _sheet_open == "Bangun" and _hud._actions.templates.mode not in ["", "pick", "area"]:
 		return false
 	if _sheet_open == "Bangun" and (_work.active or (_hud._actions.receipt and not _engine.sandbox.two_points)):
 		return false
@@ -1066,6 +1103,22 @@ func _can_tap(pos: Vector2) -> bool:
 		if (rect as Rect2).has_point(pos):
 			return false
 	return true
+
+
+func _mark_area(pos: Vector2, drag: bool) -> void:
+	var panel = _hud._actions.templates
+	var selection = panel.area
+	var point := WorldPick.ground_at(self, pos)
+	if drag:
+		selection.select(_sim.world, WorldPick.ground_at(self, _tap_pos), point)
+	elif selection.first != Vector2.INF and selection.last == Vector2.INF:
+		selection.select(_sim.world, selection.first, point)
+	else:
+		selection.first = point
+		selection.last = Vector2.INF
+		selection.items.clear()
+	panel.refresh_area()
+	_update_marker_and_ghost()
 
 
 ## Satu jari dari awal sampai akhir. Seret yang kembali ke titik
@@ -1084,10 +1137,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		id = event.index
 	if event is InputEventScreenDrag or event is InputEventMouseMotion:
+		if id == _tap_pointer and _hud._actions.templates.mode == "area" and _can_tap(event.position):
+			if event.position.distance_to(_tap_pos) >= 28 and Time.get_ticks_msec() >= _next_run_drag:
+				_next_run_drag = Time.get_ticks_msec() + 34
+				_mark_area(event.position, true)
+			return
 		if _sheet_open == "Bangun" and not _hud._actions.templates.visible and id == _tap_pointer \
 				and _can_tap(event.position):
 			# Maksimal 30 Hz saat diseret. Lepas selalu presisi.
-			if _engine.sandbox.stakes.size() > 1 or _engine.sandbox.rotatable(_ghost_build_kind):
+			if _engine.sandbox.area != null or _engine.sandbox.stakes.size() > 1 or _engine.sandbox.rotatable(_ghost_build_kind):
 				if Time.get_ticks_msec() < _next_run_drag:
 					return
 				_next_run_drag = Time.get_ticks_msec() + 34
@@ -1095,7 +1153,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _engine.sandbox.two_points and _engine.sandbox.anchor == Vector2.INF:
 				_engine.sandbox.place_point(WorldPick.ground_at(self, _tap_pos))
 			_engine.sandbox.place_point(WorldPick.ground_at(self, event.position))
-			if _engine.sandbox.rotatable(_ghost_build_kind):
+			if _engine.sandbox.area != null or _engine.sandbox.rotatable(_ghost_build_kind):
 				var action := "bangun-" + _ghost_build_kind
 				_last_previews = _last_previews.duplicate()
 				_last_previews[action] = SimPreview.one(_engine, action, _lock_person_id, _lock_building_id, _facing())
@@ -1126,6 +1184,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		var target := _tap_target
 		_clear_tap()
 		if _sheet_open == "Bangun" and _can_tap(pos):
+			if _hud._actions.templates.mode == "area":
+				_mark_area(pos, pos.distance_to(_tap_pos) >= 28)
+				return
 			if _hud._actions.templates.mode == "pick":
 				_hud._actions.templates.pick(_sim.building_by_id(target.get("building_id", -1)))
 				_update_marker_and_ghost()

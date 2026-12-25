@@ -395,7 +395,9 @@ class ActionCell:
 		if not is_node_ready() or size.x < 120:
 			return
 		var font := heading.get_theme_font("font")
-		var tall := size.y >= 200
+		var action: String = get_meta("action")
+		var workshop := action.begins_with("bangun-") or action.begins_with("tanah-")
+		var tall := size.y >= 200 or (workshop and size.y >= 145 and size.x >= 270)
 		var heading_size := 23 if tall else 18
 		while heading_size > 12 and font.get_string_size(heading.text,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, heading_size).x > size.x - 74:

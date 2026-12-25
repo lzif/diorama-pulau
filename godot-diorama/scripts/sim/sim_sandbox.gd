@@ -6,6 +6,7 @@ const Geo = preload("res://scripts/geo.gd")
 const BuildingRecord = preload("res://scripts/sim/building_record.gd")
 const Person = preload("res://scripts/sim/person.gd")
 
+const BuildArea = preload("res://scripts/sim/build_area.gd")
 const MAX_RUN := 4
 const FENCE_SIZE := Vector2(BuildingRecord.LENGTH, BuildingRecord.WIDTH)
 const DESTROY_KINDS = ["pagar", "peti", "pohon-tanam", "pohon",
@@ -21,6 +22,7 @@ var turns := 0
 var fence_vertical := false
 var two_points := false
 var copying := false
+var area: BuildArea
 # Titik pertama dan belokan yang sudah dikunci. Ruas aktif masih bisa diseret.
 var stakes := PackedVector2Array()
 var anchor: Vector2:
@@ -43,6 +45,7 @@ func load_plan(plan: Dictionary) -> void:
 
 
 func reset_fence(points := false) -> void:
+	area = null
 	fence_vertical = false
 	two_points = points
 	copying = false
@@ -75,6 +78,10 @@ func rotate_copy() -> void:
 
 
 func place_point(point: Vector2) -> void:
+	if area != null:
+		if area.operation != "Hapus":
+			area.destination = point
+		return
 	if not two_points:
 		spot_override = point
 		has_spot_override = true
@@ -266,7 +273,7 @@ func _fence_blocker(spot: Vector2) -> String:
 	return ""
 
 
-func _segment_blocker(spot: Vector2, delta: Vector2, drawn: bool) -> String:
+func _segment_blocker(spot: Vector2, delta: Vector2, drawn: bool, obstacles = null) -> String:
 	if delta.length() < 0.6:
 		return "pilih ujung kedua, minimal 0,6 m"
 	if delta.length() > BuildingRecord.MAX_LENGTH + 0.0001:
@@ -293,7 +300,7 @@ func _segment_blocker(spot: Vector2, delta: Vector2, drawn: bool) -> String:
 		return "tanah di sini air atau pantai"
 	# Batasi geometri presisi ke tetangga saat jari bergerak.
 	var reach := delta.length() * 0.5 + FENCE_SIZE.y
-	for b in state.world.buildings:
+	for b in state.world.buildings if obstacles == null else obstacles:
 		if b.condition <= 0.0:
 			continue
 		if BuildingRecord.SIZES.has(b.kind):
@@ -326,7 +333,7 @@ static func _hits_rail(offset: Vector2, half: Vector2, delta: Vector2) -> bool:
 	return true
 
 
-func _foundation_blocker(spot: Vector2, half: Vector2) -> String:
+func _foundation_blocker(spot: Vector2, half: Vector2, obstacles = null) -> String:
 	# Ekstrem interpolasi bilinear ada di sudut tiap sel yang terpotong tapak.
 	var lo := spot - half
 	var hi := spot + half
@@ -353,7 +360,7 @@ func _foundation_blocker(spot: Vector2, half: Vector2) -> String:
 		z = minf(hi.y, (floorf(z / world.STEP) + 1.0) * world.STEP)
 	if high - low > 0.6:
 		return "tanah terlalu miring, cari lahan datar"
-	for b in world.buildings:
+	for b in world.buildings if obstacles == null else obstacles:
 		if b.condition <= 0.0:
 			continue
 		var offset: Vector2 = b.pos - spot
@@ -418,13 +425,18 @@ func _build_structure(action: String, me, facing: Vector2 = Vector2.DOWN, spot :
 			_add_structure(kind, record_kind, me, (points[i - 1] + points[i]) * 0.5,
 				points[i] - points[i - 1])
 	else:
-		rec = _add_structure(kind, record_kind, me, spot, fence_span)
+		rec = _add_structure(kind, record_kind, me, spot, fence_span, turns)
 	e.nav.build(state.world)
 	if kind == "pagar" or rotatable(kind):
 		e.nav.recheck_paths(state.persons)
 	var label: String = "%d ruas pagar" % count if count > 1 else kind
 	state.witness(spot, "bangun", me.person_id, 1.8, "Pendatang membangun %s." % label)
 	state.emit("build", "Kamu membangun %s." % label, me.person_id, spot)
+	_build_effects(kind, rec)
+	return "Kamu membangun %s. Warga yang melihat mengingatnya." % label
+
+
+func _build_effects(kind: String, rec) -> void:
 	if kind == "rumah":
 		state.add_chronicle("rumah", "Pendatang membangun rumah sendiri.")
 	if kind == "gudang":
@@ -433,16 +445,15 @@ func _build_structure(action: String, me, facing: Vector2 = Vector2.DOWN, spot :
 	if kind == "menara":
 		state.trust_by_village[rec.village] = clampf(
 			float(state.trust_by_village[rec.village]) + 3.0, 0.0, 100.0)
-	return "Kamu membangun %s. Warga yang melihat mengingatnya." % label
 
 
-func _add_structure(kind: String, record_kind: String, me, spot: Vector2, delta: Vector2):
+func _add_structure(kind: String, record_kind: String, me, spot: Vector2, delta: Vector2, rotation := 0):
 	var rec = BuildingRecord.new()
 	rec.building_id = state.next_building_id
 	state.next_building_id += 1
 	rec.kind = record_kind
 	if rotatable(kind):
-		rec.turns = turns
+		rec.turns = rotation
 	rec.fence_vertical = kind == "pagar" and fence_vertical
 	if kind == "pagar":
 		rec.fence_span = delta
@@ -484,6 +495,12 @@ func _destroy_structure(me, locked = null) -> String:
 	var best = destroy_target(me, locked)
 	if best == null:
 		return "Tidak ada struktur cukup dekat untuk dihancurkan."
+	var message := _demolish(me, best)
+	e.nav.build(state.world)
+	return message
+
+
+func _demolish(me, best) -> String:
 	best.condition = 0.0
 	if best.kind in ["sumur", "ladang"]:
 		# Sumur atau ladang roboh mematikan pompa desa itu juga,
@@ -501,7 +518,6 @@ func _destroy_structure(me, locked = null) -> String:
 					person.target = person.pos
 	me.wood += 1
 	me.fatigue = clampf(me.fatigue + 6.0, 0.0, 100.0)
-	e.nav.build(state.world)
 	var own = best.owner_person_id == me.person_id
 	var severity = -0.5 if own else -3.0
 	if best.kind in ["kuil", "bengkel", "rumah", "sumur"]:

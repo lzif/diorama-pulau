@@ -711,6 +711,8 @@ func do_action(action: String, target_person_id: int = -1,
 			state.emit("hit", "Kamu memukul %s di depan warga." % near.display_name,
 				near.person_id, before["near_pos"])
 			msg = "Kamu memukul %s. Warga yang melihat mengingat wajahmu." % near.display_name
+		"bangun-area":
+			msg = sandbox.area.apply(sandbox, resolved, me)
 		"bangun-pagar", "bangun-pohon", "bangun-rumah", "bangun-alat", "bangun-gudang", "bangun-menara", "bangun-tembok", "bangun-mesin", "bangun-tambang":
 			msg = sandbox._build_structure(action, me, facing, resolved.spot)
 		"hancurkan":

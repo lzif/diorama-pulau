@@ -250,12 +250,17 @@ static func structures(main: Node3D, _sim, _builder, _dynamic_nodes: Dictionary,
 			continue
 		if _dynamic_nodes.has(b.building_id):
 			var node = _dynamic_nodes[b.building_id] as Node3D
-			if b.fence_span != Vector2.ZERO:
-				DynamicView.fit_fence(node, _world_data, b.pos, b.fence_span)
-			else:
-				node.position.y = _world_data.height_at(b.pos.x, b.pos.y)
-			continue
+			if node.get_meta("placement", []) == [b.pos, b.turns, b.fence_vertical, b.fence_span]:
+				if b.fence_span != Vector2.ZERO:
+					DynamicView.fit_fence(node, _world_data, b.pos, b.fence_span)
+				else:
+					node.position.y = _world_data.height_at(b.pos.x, b.pos.y)
+				continue
+			# Pindah dan Urungkan mempertahankan ID, termasuk pagar lama
+			# yang beralih dari arah sumbu ke vektor dua ujung.
+			node.queue_free()
 		var node = DynamicView.build_node(b.kind, b.condition, b.fence_span)
+		node.set_meta("placement", [b.pos, b.turns, b.fence_vertical, b.fence_span])
 		if b.fence_vertical:
 			node.rotation.y = PI / 2
 		elif b.turns:

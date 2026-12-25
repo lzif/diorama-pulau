@@ -104,7 +104,7 @@ func begin(cfg_v: Dictionary, builder: Node3D,
 		_shake_base_rot = _shake_node.rotation
 		_shake_base_pos = _shake_node.position
 	# Rangkaian tetap ditampilkan utuh oleh pratinjau selama bekerja.
-	if not cfg.get("two_points", false):
+	if cfg.action != "bangun-area" and not cfg.get("two_points", false):
 		_build_proxy()
 	_update_visual(0.0)
 

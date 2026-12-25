@@ -75,6 +75,8 @@ static func fit_fence(node: Node3D, world, pos: Vector2, span: Vector2) -> void:
 	node.position.y = (low + high) * 0.5
 	var mesh := node.get_child(0) as MeshInstance3D
 	mesh.basis.x.y = rise / span.length()
+	if node.get_child_count() == 1:
+		return # Model pratinjau tanpa collider.
 	var body := node.get_child(1) as StaticBody3D
 	body.rotation.z = atan2(rise, span.length())
 	var shape := (body.get_child(0) as CollisionShape3D).shape as BoxShape3D

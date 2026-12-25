@@ -198,6 +198,10 @@ func resolve(action: String, person_id: int = -1,
 	if action in PERSON_ACTIONS:
 		return _resolve_person_action(r, me, action, person_id)
 	match action:
+		"bangun-area":
+			if e.sandbox.area == null or (approved_spot != Vector2.INF and approved_spot != e.sandbox.area.destination):
+				return _fail(r, "Area berubah. Pilih ulang.")
+			return e.sandbox.area.resolve(e.sandbox, r, me)
 		"beli-pangan", "jual-pangan":
 			return _resolve_market(r, me, person_id, building_id, target_key)
 		"bantu":
