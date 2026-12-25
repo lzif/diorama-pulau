@@ -1,0 +1,87 @@
+# Audit UI dan penempatan pagar · 25 Desember 2026
+
+Gunakan `lane/d-uiux-polish` dari `main` (`9f76f31016944d29d72fb0d896e0ca8f0194319f`).
+Katalog Bangun, pemasangan pagar, seret dan konfirmasi sudah ada di sana dan
+di `lane/e-iki-overhaul` (`ee09821866e7f5468ca663db434ec4c23be8d7b6`).
+Pisahkan perubahan ini dari pengerjaan karakter. Pertahankan versi 0.13.0 dan skema 10.
+
+## Acuan keputusan
+
+- **W** · [WorldBox – The Best Sandbox God Simulator Game](https://www.superworldbox.com/).
+  Pertahankan kesempatan mengamati penduduk saat membangun dan pisahkan kuasa
+  yang merusak dari kerja karakter. Situs menjelaskan penciptaan, pengamatan
+  dan kehancuran. Pembagian menu merupakan keputusan lokal.
+- **F** · [Controls – Factorio Wiki, Basic interaction](https://wiki.factorio.com/Controls).
+  Ambil rotasi benda yang masih di kursor, pembatalan dan pemisahan
+  pratinjau dari pembangunan. Pakai tombol sentuh. Tolak pembangunan paksa
+  karena dapat menyingkirkan penghalang tanpa keputusan terpisah.
+- **O** · [OpenTTD – Building tracks, Using the Autorail tool](https://wiki.openttd.org/en/Manual/Building%20tracks).
+  Ambil pratinjau arah sepanjang seretan. Tolak pemasangan otomatis saat
+  jari lepas karena pemain masih perlu memeriksa kayu, waktu dan lokasi.
+  Pilih siku dari dua segmen agar tiap biaya tetap eksplisit.
+
+## Urutan perbaikan ronde pertama
+
+Baca P0 sebagai penghalang pemasangan, P1 sebagai risiko salah baca atau salah sentuh,
+P2 sebagai perbaikan berikutnya. Usaha relatif terhadap satu perubahan lokal.
+Gunakan “lokal” untuk temuan dari kode dan gambar proyek sendiri.
+
+| Prioritas | Permukaan dan dampak awal | Tindakan | Usaha | Acuan | Status |
+|---|---|---|---|---|---|
+| P0 | Pagar hanya menyambung pada X. Jalur tidak bisa membelok. | Putar 90°, tempel lurus atau siku, simpan arah dan putar collider. | Sedang | F, O | Dikerjakan |
+| P0 | Kartu ikut terkunci saat titik awal terhalang. Pemain sulit menemukan cara memindahkannya. | Izinkan memilih pagar jika bekal dan tenaga cukup. Kunci Pasang sampai titik sah. | Kecil | O | Dikerjakan |
+| P0 | Kotak transparan kurang menunjukkan arah dan konfirmasi kecil. | Tampilkan bilah pagar transparan, sudut, alasan atau status siap, biaya dan tiga tombol terpisah. | Sedang | F, O | Dikerjakan |
+| P1 | Bangun dan Kuasa memadatkan empat kartu sejajar di 390 px. | Susun 2×2 pada layar tinggi. Sisakan ruang analog saat Bangun, jaga peringatan tahan di Kuasa. | Sedang | W, lokal | Dikerjakan |
+| P1 | Jeda, Semua fitur dan Pengaturan menutupi wajah. | Tempatkan panel di atas pemain. Pertahankan urutan, pintasan dan Lanjut. | Kecil | Lokal | Dikerjakan |
+| P1 | Tas kosong dan kurang kayu mudah terlewat. | Pertahankan petunjuk pohon dan jumlah kekurangan pada kartu. Tampilkan stok saat memutar. | Kecil | Lokal | Dikerjakan |
+| P1 | Kamera Bangun dapat memotong ujung pagar di samping badan. | Lebarkan sudut pandang saat Bangun di layar sempit. Pertahankan seret untuk memindahkan titik. | Kecil | O | Dikerjakan |
+| P1 | Sasaran warga, dialog, biaya dan Diri memakai huruf kecil. | Perbesar lembar bersama. Uji teks panjang dan nama warga pada HP. | Sedang | Lokal | Dikerjakan sebagian, batas keterbacaan |
+| P1 | HUD jelajah, jam, Jeda kecil dan tombol halaman masih rapat. | Ukur jangkauan jempol, inset dan ukuran huruf pada perangkat sebelum mengubah HUD tetap. | Sedang | Lokal | Nanti |
+| P1 | Kamera Dewa memotong sisi pulau di portrait. Kamera dekat bangunan dapat terdesak di Desa B. | Uji batas pantai dan [reproduksi alun-alun](PLAYTEST-WEB-2026-12-23.md#blocker-visual-terbuka) terpisah. | Besar | W | Batas kamera |
+| P2 | Kabar berhasil dan angka kayu melayang mudah terlewat. | Pertahankan kabar, cincin dan perubahan stok. Uji durasi saat kabar berturut-turut. | Kecil | Lokal | Nanti |
+| P2 | Kronik kosong sudah memberi alasan tetapi panel lama menyita separuh layar. | Gunakan ukuran Jeda baru dan pertahankan petunjuk catatan pertama. | Kecil | Lokal | Dikerjakan |
+
+## Periksa bukti
+
+Bandingkan gambar Godot 4.8 Compatibility pada 390×844. Gunakan dunia uji
+dengan waktu dan pose dibekukan untuk perbandingan. Berikan kayu di skenario
+uji agar kartu bisa dipilih. Uji juga stok nol di ekspor Web.
+
+| Sebelum | Sesudah | Periksa |
+|---|---|---|
+| [Jeda](shots-uiux/jeda-awal.png) | [Jeda](shots-uiux/jeda.png) | Wajah pemain bebas dari panel. |
+| [Kotak](shots-uiux/pagar-awal.png) | [0°](shots-uiux/pagar.png) dan [90°](shots-uiux/putar.png) | Titik tetap, orientasi bilah berubah. Tombol sekitar 45 px, sebelumnya 21 px. |
+| [Tidak sah](shots-uiux/kurang-awal.png) | [Kurang kayu](shots-uiux/kurang.png) | Periksa teks alasan, warna merah dan Pasang nonaktif. |
+| Satu sumbu | [Siku](shots-uiux/sudut.png) | Cocokkan ujung pratinjau dengan segmen pertama. |
+
+Telusuri `main.gd` untuk seret, validasi saat lepas dan akhir animasi.
+Gunakan `sim_resolve.gd` dan `sim_sandbox.gd` sebagai sumber keputusan.
+Pertahankan jalur `main_feedback.gd` → `fx_layer.gd` untuk ghost dan
+`action_sheet.gd` untuk Pasang atau Batal. Pakai mesh `dynamic_view.gd`
+tanpa collider selama pratinjau. Putar akar struktur beserta collider
+di `world_sync.gd`. Anggap pagar lama mendatar bila `fence_vertical` tidak ada.
+
+Jalankan `tests/test_audit_0130.gd` dengan direktori data baru. Periksa
+biaya sekali setelah sukses, batal tanpa biaya, tapak silang, muat ulang
+dan pembaruan selama tombol ditekan. Batasi orientasi pada dua sumbu.
+Siku memakai dua pemasangan. Saat ronde pertama, navigasi warga masih memakai radius struktur.
+Jangan simpulkan performa Vulkan, sentuh fisik atau persistensi Android
+dari Xvfb dan Chromium.
+
+## Ronde kedua
+
+Uji dari `054bb53` dengan Godot 4.8 stable. Tangkapan portrait memakai
+390×844 dan renderer Mobile dengan llvmpipe di Xvfb. Posisi simulasi
+dibekukan dengan fisika dunia tetap terdaftar.
+
+| Prioritas | Temuan dan tindakan | Uji ulang |
+|---|---|---|
+| P1 | Di Desa B, jarak 1,15 membuat tudung memenuhi layar. Naikkan sudut bila garis dari badan atau dekat kaki terhalang. Pertahankan arah orbit. | `test_camera_mobile.gd` di (21, 13.25) menghadap sumur dan (28.42, 13.70) menghadap rumah. Periksa jarak aman dan pemulihan sudut sesudah berbalik. |
+| P1 | Jarak Dewa semula berhenti di 201,5. Perhitungkan lebar layar dan batasi tarikan penghalang pada zoom dekat. | Proyeksikan 96 titik radius 56 sepanjang 16 arah di 390×844, 360×800 dan 360×900. |
+| P1 | Perbesar HUD, Jeda dan navigasi kartu saat tinggi mencapai 1,6 kali lebar. Beri ruang untuk pengingat di bawah jam dan teks kartu warga serta Diri. | `test_action_sheet.gd` menguji sentuhan Jeda, status mendesak bersama janji, panduan, kabar, 42 aksi dan 12 penanda tahan. Ulangi halaman dengan inset 0 dan 80 unit kanvas. |
+| P1 | Pagar di antara titik grid bisa dilewati. Ikuti orientasi, periksa rute saat pagar dipasang dan hapus hambatan lama saat menghitung ulang grid. | `test_fence_nav.gd` menguji kedua sumbu, tiga segmen, rute diagonal, tujuan terkepung dan pembongkaran. |
+
+Grid 2 unit masih bisa menutup celah sempit. Bangunan lain memakai radius.
+Pagar tetap dua sumbu. Uji lagi di HP untuk sentuhan fisik, inset sistem,
+teks kecil pada Kuasa dan Bangun, serta perubahan sudut dekat bangunan
+bertumpuk. Durasi kabar berturut-turut dan angka kayu melayang masih terbuka.

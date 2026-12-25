@@ -40,7 +40,7 @@ static func build_node(kind: String, condition: float) -> Node3D:
 	var node := Node3D.new()
 	var m := Timber.new()
 	match kind:
-		"pagar": _fence(m)
+		"pagar": fence(m)
 		"peti": _chest(m)
 		"pohon-tanam":
 			var crown := MeshInstance3D.new()
@@ -61,7 +61,7 @@ static func build_node(kind: String, condition: float) -> Node3D:
 	return node
 
 
-static func _fence(m: Timber) -> void:
+static func fence(m: Timber) -> void:
 	for i in 5:
 		var p := Vector3((i-2)*0.403,0,0)
 		var h := 0.985 - (i%2)*0.12

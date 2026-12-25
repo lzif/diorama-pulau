@@ -253,6 +253,8 @@ static func structures(main: Node3D, _sim, _builder, _dynamic_nodes: Dictionary,
 			node.position.y = _world_data.height_at(b.pos.x, b.pos.y)
 			continue
 		var node = DynamicView.build_node(b.kind, b.condition)
+		if b.fence_vertical:
+			node.rotation.y = PI / 2
 		node.position = Vector3(b.pos.x,
 			_world_data.height_at(b.pos.x, b.pos.y), b.pos.y)
 		main.add_child(node)

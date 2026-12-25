@@ -833,6 +833,8 @@ func _resolve_build(r: Dictionary, me, action: String,
 			cost, kind, me.wood])
 	if me.fatigue >= 92.0:
 		return _fail(r, "Terlalu lelah untuk membangun, tidur dulu.")
+	if kind == "pagar":
+		r["can_position"] = true
 	if me.pos.distance_to(spot) > 7.0:
 		return _fail(r, "Titik terlalu jauh, mendekatlah.")
 	if blocker != "":

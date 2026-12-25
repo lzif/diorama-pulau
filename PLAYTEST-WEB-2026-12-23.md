@@ -85,6 +85,10 @@ dan Makan di Lumbung. Ketiga isi ini berbeda jelas dari hasil 18 klik.
 
 ## Blocker visual terbuka
 
+**Tindak lanjut 25 Desember.** [Ronde kedua](UIUX-POLISH-AUDIT.md#ronde-kedua)
+menguji dua posisi di Desa B dan memperbaiki tarikan kamera di sana.
+Langkah dan gambar di bawah merekam kejadian awal di browser.
+
 **Kamera karakter menutup pandangan di alun-alun Desa B.** Ulangi dari
 [posisi sesudah memberi Putri pangan](shots-web-playtest/82-beri.png),
 hari 2 pukul 08.05. Gunakan koordinat kanvas 800×450 dan sensitivitas

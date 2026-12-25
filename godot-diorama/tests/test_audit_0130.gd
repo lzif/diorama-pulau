@@ -61,6 +61,7 @@ func run() -> void:
 	await test_work()
 	await test_guide()
 	await test_placement()
+	await test_fence_rotation()
 	await Ui.release_scene(game)
 	print("AUDIT 0130   %d PASS   %d FAIL" % [passed, failed])
 	quit(1 if failed else 0)
@@ -334,3 +335,67 @@ func test_placement() -> void:
 	game._update_work(4.0)
 	check(sim.world.buildings.back().pos.is_equal_approx(approved) and me.wood == 8,
 		"T11 hasil akhir tepat pada bayangan")
+
+
+func test_fence_rotation() -> void:
+	root.size = Vector2i(390, 844)
+	await settle()
+	var sb = game._engine.sandbox
+	var site := Vector2(-0.6, 12.4)
+	me.pos = Vector2(0, 10)
+	game._player.global_position = Vector3(0, game._world_data.height_at(0, 10), 10)
+	me.fatigue = 0
+	me.wood = 6
+	var count: int = sim.world.buildings.size()
+	hud._toggle_sheet("Bangun")
+	sb.has_spot_override = true
+	sb.spot_override = me.pos + Vector2(0, 9)
+	game._refresh_lock_context(me)
+	await settle()
+	Ui.tap(Ui.cell(hud, "bangun-pagar"))
+	await settle()
+	var sheet = hud._actions
+	check(sheet.rotate_btn.is_visible_in_tree() and sheet.confirm_btn.disabled,
+		"Pagar tetap bisa digeser dari titik terlalu jauh")
+	var vp := root.get_visible_rect()
+	var turn: Rect2 = sheet.rotate_btn.get_global_rect()
+	check(vp.encloses(turn) and vp.encloses(sheet.confirm_btn.get_global_rect())
+		and not turn.intersects(sheet.confirm_btn.get_global_rect())
+		and not turn.intersects(sheet.cancel_btn.get_global_rect()), "Kontrol pagar muat di portrait")
+	Ui.tap(sheet.rotate_btn)
+	Ui.tap(sheet.confirm_btn)
+	check(sb.fence_vertical and not game._work.active and me.wood == 6,
+		"Putar di titik ilegal tanpa biaya")
+	Ui.tap(sheet.cancel_btn)
+	check(not hud._previews["bangun-pagar"].fence_vertical, "Katalog langsung kembali ke 0°")
+	await settle()
+	check(not sb.fence_vertical and me.wood == 6 and sim.world.buildings.size() == count,
+		"Batal mereset orientasi tanpa membangun")
+	sb.spot_override = site
+	game._refresh_lock_context(me)
+	Ui.tap(Ui.cell(hud, "bangun-pagar"))
+	await settle()
+	Ui.touch(root, turn.get_center(), true)
+	game._refresh_lock_context(me)
+	Ui.touch(root, turn.get_center(), false)
+	check(sheet.confirm_btn.get_meta("preview").fence_vertical, "Putar mengalahkan pembaruan saat tahan")
+	check(is_equal_approx(game._fx._ghost_fence.rotation.y, PI / 2)
+		and not sheet.confirm_btn.disabled, "Bayangan pagar berputar sebelum dipasang")
+	Ui.tap(sheet.confirm_btn)
+	check(game._work.active and me.wood == 6, "Pasang menunggu akhir kerja")
+	game._update_work(4.0)
+	var rec = sim.world.buildings.back()
+	check(rec.pos.is_equal_approx(site) and rec.fence_vertical and me.wood == 4
+		and is_equal_approx(game._dynamic_nodes[rec.building_id].rotation.y, PI / 2),
+		"Pagar dan collider mengikuti bayangan, dua kayu sekali")
+	var restored = SimState.restore(sim.to_dict(0), game._world.occupied)
+	check(restored.building_by_id(rec.building_id).fence_vertical, "Orientasi bertahan setelah muat")
+	sb.fence_vertical = true
+	check(sb.snap_spot("pagar", site + Vector2(0, 2)).is_equal_approx(site + Vector2(0, 1.91)),
+		"Sambungan lurus mengikuti sumbu Z")
+	sb.fence_vertical = false
+	check(sb.build_blocker("pagar", site + Vector2(0.9, 0.9)) != "",
+		"Persilangan dua tapak ditolak")
+	var corner := site + Vector2(1.135, -0.775)
+	check(sb.snap_spot("pagar", site + Vector2(1.2, -0.8)).is_equal_approx(corner),
+		"Siku menempel tepi luar pagar")
