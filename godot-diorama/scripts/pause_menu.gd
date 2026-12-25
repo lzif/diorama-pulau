@@ -201,9 +201,20 @@ func show_tab(tab: String) -> void:
 	debug_note.text = ""
 	scroll.scroll_vertical = 0
 	panel.show()
+	if panel.scale.x > 1.0:
+		panel.set_deferred("size", Vector2(panel.size.x, 530))
 
 
 func resize(vp: Vector2, safe: Vector4) -> void:
+	if vp.y >= vp.x * 1.6:
+		# Tempatkan buku di atas kepala pemain saat layar tegak.
+		panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		panel.scale = Vector2.ONE * 1.8
+		panel.position = Vector2(safe.x + 18, safe.y + 16)
+		panel.size = Vector2((vp.x - safe.x - safe.z - 36) / 1.8, 530)
+		return
+	panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	panel.scale = Vector2.ONE
 	panel.offset_left = -minf(680, vp.x * 0.53) - safe.z
 	panel.offset_right = -18 - safe.z
 	var compact := vp.y - safe.y - safe.w < 640

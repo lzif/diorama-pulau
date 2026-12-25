@@ -94,10 +94,13 @@ static func position_toast(owner) -> void:
 	var width = minf(640, vp.x - owner._safe.x - owner._safe.z - 300 - right_margin)
 	var left = clampf(-width * 0.5, owner._safe.x + 300 - vp.x * 0.5,
 		vp.x * 0.5 - owner._safe.z - right_margin - width)
+	if vp.y >= vp.x * 1.6:
+		width = owner._guide.size.x
+		left = owner._guide.offset_left
 	var font = owner._toast.get_theme_font("font")
 	var lines = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER,
 		width - 24, owner._toast.get_theme_font_size("font_size"))
-	var top: float = owner._guide.offset_bottom + 12 if owner._guide.visible else owner._guide.offset_top
+	var top: float = owner._guide.get_rect().end.y + 12 if owner._guide.visible else owner._guide.offset_top
 	for ctrl in [owner._toast, owner._toast_bg]:
 		var inset = 12 if ctrl == owner._toast else 0
 		ctrl.offset_left = left + inset
@@ -112,8 +115,22 @@ static func position_guide(owner) -> void:
 	var vp = owner.get_viewport().get_visible_rect().size
 	var margin = maxf(300.0, owner._modes.interact.size.x + 32)
 	var width = minf(660, vp.x - owner._safe.x - owner._safe.z - 2 * margin)
-	owner._guide.offset_left = (owner._safe.x - owner._safe.z - width) * 0.5
-	owner._guide.offset_right = owner._guide.offset_left + width
-	owner._guide.offset_top = owner._modes.clock_pill.get_rect().end.y + 12
+	var portrait: bool = vp.y >= vp.x * 1.6
+	owner._guide_label.add_theme_font_size_override("font_size", 30 if portrait else 19)
+	owner._toast.add_theme_font_size_override("font_size", 32 if portrait else 21)
+	var top: float = owner._modes.clock_pill.get_rect().end.y + 12
+	var left: float = (owner._safe.x - owner._safe.z - width) * 0.5
+	if portrait:
+		# Sisakan kolom terpisah untuk panel cepat di kanan.
+		left = owner._safe.x + 20 - vp.x * 0.5
+		width = owner._modes.interact.position.x - 16 - vp.x * 0.5 - left
+		top = maxf(top, owner._fps_label.position.y + 26)
+		if owner._status_card.visible:
+			top = maxf(top, owner._status_card.get_rect().end.y + 12)
+		owner._modes.interact.position.y = maxf(owner._modes.clock_pill.get_rect().end.y,
+			owner._top_row.get_global_rect().end.y) + 12
+	owner._guide.offset_left = left
+	owner._guide.offset_right = left + width
+	owner._guide.offset_top = top
 	owner._guide.offset_bottom = owner._guide.offset_top + 80
 	position_toast(owner)

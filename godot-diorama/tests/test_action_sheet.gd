@@ -53,8 +53,13 @@ func _run() -> void:
 	hud.set_healer_near(true)
 	hud.set_festival_active(true)
 
-	for safe in [Vector4.ZERO, Vector4(80, 80, 80, 80)]:
-		await _test_pages(hud, safe)
+	for size in [Vector2i(390, 844), Vector2i(1280, 720)]:
+		root.size = size
+		await process_frame
+		if size.x == 390:
+			await _test_portrait_hud(hud)
+		for safe in [Vector4.ZERO, Vector4(80, 80, 80, 80)]:
+			await _test_pages(hud, safe)
 	hud._actions.resize(Vector2(1280, 720), Vector4.ZERO)
 	hud.set_festival_active(false)
 	await _test_build(hud)
@@ -64,10 +69,44 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 
+func _test_portrait_hud(hud) -> void:
+	hud.set_clock("Hari 127, 18:12, Senja, kemarau")
+	hud._modes.set_promise("Janji kepada Bambang · 3 jam lagi")
+	hud.set_guide("Ketuk warga, ladang atau pasar. Cek upah lalu pilih Bantu Kerja.")
+	hud.set_message("Bawa 2 pangan ke lapak A. Sekarang laku 2 kayu!", 2)
+	hud.set_condition(95, 90, 50)
+	for dewa in [true, false]:
+		hud.set_dewa(dewa)
+		for i in 4:
+			await process_frame
+		var controls := [hud._modes.explore, hud._modes.clock_pill, hud._pause_btn,
+			hud._status_card, hud._toast_bg]
+		if dewa:
+			controls.append(hud._return_btn)
+		else:
+			controls.append_array([hud._guide, hud._modes.interact, hud._primary_btn])
+		var errors := []
+		for c in controls:
+			var rect: Rect2 = c.get_global_rect()
+			if not root.get_visible_rect().encloses(rect):
+				errors.append(c.name)
+			for other in controls:
+				if other != c and rect.intersects(other.get_global_rect()):
+					errors.append([c.name, other.name])
+		_check(errors.is_empty(), "HUD portrait terpisah, Dewa %s · %s" % [dewa, errors])
+		_check(hud._pause_btn.get_global_rect().size.y >= 140, "tinggi Jeda minimal 42 px")
+	Ui.tap(hud._pause_btn)
+	_check(hud._panel.visible, "sentuh Jeda di sudut kanan membuka panel")
+	hud._close_panel()
+	hud.set_guide("")
+	hud.set_condition(0, 0, 100)
+
+
 func _test_pages(hud, safe: Vector4) -> void:
+	var vp := root.get_visible_rect().size
 	var sheet = hud._actions
-	sheet.resize(Vector2(1280, 720), safe)
-	var bounds := Rect2(safe.x, safe.y, 1280 - safe.x - safe.z, 720 - safe.y - safe.w)
+	sheet.resize(vp, safe)
+	var bounds := Rect2(safe.x, safe.y, vp.x - safe.x - safe.z, vp.y - safe.y - safe.w)
 	var visited := {}
 	var holds := {}
 	var errors: Array = []
@@ -82,7 +121,7 @@ func _test_pages(hud, safe: Vector4) -> void:
 			hud.set_context_kind(mode, "Bambang" if mode == "warga" else mode.capitalize())
 			mode = "Lainnya"
 		hud._toggle_sheet(mode)
-		sheet.resize(Vector2(1280, 720), safe)
+		sheet.resize(vp, safe)
 		var nav := Rect2()
 		var heading := Rect2()
 		for i in sheet.actions().size():

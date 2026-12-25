@@ -13,6 +13,7 @@ signal guide_dismissed
 signal mute_changed(muted: bool)
 signal sensitivity_changed(value: float)
 signal build_kind_hover(kind: String)
+signal rotate_fence
 signal stick_candidate(pos: Vector2)
 signal stick_tapped(pos: Vector2)
 signal multitouch_started
@@ -101,7 +102,7 @@ var _primary_icon: Control
 var _near_pill: PanelContainer
 var _near_label: Label
 var _target_btn: Button
-var _top_row: HBoxContainer
+var _top_row: BoxContainer
 var _pause_btn: Button
 var _return_btn: Button
 var _status_card: PanelContainer
@@ -160,6 +161,9 @@ func _ready() -> void:
 	_fps_label.position = Vector2(20, 118)
 	_fps_label.hide()
 	add_child(_fps_label)
+	# Rasterkan huruf pada ukuran tayang saat panel diperbesar di HP.
+	for control in [_top_row, _cluster, _modes.explore, _modes.interact, _sheet]:
+		control.oversampling_with_scale = Control.OVERSAMPLING_WITH_SCALE_ENABLED
 	_load_settings()
 	set_muted_label(_muted)
 	_set_button_size(_large)
@@ -169,7 +173,7 @@ func _ready() -> void:
 
 
 func _build_cluster() -> void:
-	_top_row = HBoxContainer.new()
+	_top_row = BoxContainer.new()
 	_top_row.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_top_row.alignment = BoxContainer.ALIGNMENT_END
 	_top_row.add_theme_constant_override("separation", 12)
@@ -270,6 +274,7 @@ func set_condition(hunger: float, fatigue: float, health: float) -> void:
 	_urgent.text = "\n".join(warnings)
 	_status_card.reset_size()
 	_status_card.visible = not _modal() and _urgent.text != ""
+	_position_guide()
 
 
 func set_clock(text: String) -> void:
@@ -332,7 +337,6 @@ func _set_button_size(large: bool) -> void:
 	_large = large
 	_target_btn.custom_minimum_size.y = 80 if large else 64
 	_primary_btn.custom_minimum_size.y = 130 if large else 104
-	_pause_btn.custom_minimum_size = Vector2(148, 80) if large else Vector2(120, 64)
 	_near_label.add_theme_font_size_override("font_size", 23 if large else 20)
 	_on_viewport_resized()
 	_apply_context()
@@ -345,21 +349,40 @@ func _on_viewport_resized() -> void:
 	_update_safe_area()
 	var vp := get_viewport().get_visible_rect().size
 	_joy_rest = Vector2(140.0 + _safe.x, vp.y - 140.0 - _safe.w
-		- (260.0 if _sheet_open == "Bangun" else 0.0))
+		- (_actions.build_clearance(vp) if _sheet_open == "Bangun" else 0.0))
 	if _joy_touch == -1:
 		_joy_origin = _joy_rest
 		_place_joystick(_joy_rest)
+	# Kanvas portrait tetap selebar 1280 unit. Pertahankan jangkar
+	# kanan saat memperbesar sasaran sentuh di kedua sudut.
+	var portrait := vp.y >= vp.x * 1.6
+	var zoom := ActionSheet.PORTRAIT_SCALE if portrait else 1.0
+	_cluster.scale = Vector2.ONE * zoom
+	_cluster.pivot_offset_ratio = Vector2.ONE
 	_cluster.offset_right = -26 - _safe.z
 	_cluster.offset_left = _cluster.offset_right - (368 if _large else 310)
 	_cluster.offset_bottom = -30 - _safe.w
 	_cluster.offset_top = _cluster.offset_bottom - (232 if _large else 186)
+	_top_row.vertical = portrait
+	_top_row.move_child(_pause_btn, 0 if portrait else 1)
+	_top_row.scale = Vector2.ONE * zoom
+	_top_row.pivot_offset_ratio = Vector2.RIGHT
+	var button_size := Vector2(148, 80) if _large else Vector2(120, 64)
+	if portrait:
+		button_size.y = 90 if _large else 80
+	_pause_btn.custom_minimum_size = button_size
+	_return_btn.custom_minimum_size.y = button_size.y
 	_top_row.offset_top = 20 + _safe.y
-	_top_row.offset_bottom = _top_row.offset_top + (80 if _large else 64)
+	_top_row.offset_bottom = _top_row.offset_top + button_size.y \
+		+ (button_size.y + 12 if portrait and _dewa else 0)
 	_top_row.offset_right = -24 - _safe.z
-	_top_row.offset_left = _top_row.offset_right - _pause_btn.custom_minimum_size.x \
-		- (176 if _dewa else 0)
-	_status_card.position = Vector2(20 + _safe.x, 138 + _safe.y)
-	_modes.layout(vp, _safe)
+	var width := button_size.x
+	if _dewa:
+		width = 164.0 if portrait else width + 176
+	_top_row.offset_left = _top_row.offset_right - width
+	_fps_label.position = Vector2(20 + _safe.x, (216 if portrait else 118) + _safe.y)
+	_status_card.position = Vector2(20 + _safe.x, (244 if portrait else 138) + _safe.y)
+	_modes.layout(vp, _safe, zoom)
 	_position_guide()
 	_work_panel.offset_right = minf(270, vp.x * 0.5 + _cluster.offset_left - 16)
 	_work_panel.offset_left = _work_panel.offset_right - 540
@@ -596,6 +619,9 @@ func _set_context(key: String, value: Variant) -> void:
 		return
 	if key != "_previews" and get(key) == value:
 		return
+	# Pembaruan langsung saat lepas (mis. Putar) mengalahkan
+	# pratinjau lama yang mengantre selama tombol masih ditekan.
+	_pending.erase(key)
 	set(key, value)
 	_apply_context()
 	_refresh_open_sheet()

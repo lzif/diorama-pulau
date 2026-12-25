@@ -1,5 +1,29 @@
 # Diorama Pulau · 0.13.0 (code 36)
 
+## Kamera, HUD dan rute warga · 25 Desember 2026
+
+- Di dekat sumur dan rumah Desa B, kamera naik untuk membuka pandangan.
+  Sudut pilihan pemain kembali saat jalan bebas. Preset Dewa menjaga
+  garis pantai tetap terlihat pada layar tegak, termasuk saat berputar.
+- Di portrait tinggi, Jeda, aksi cepat, jam dan kartu lebih besar.
+  Pengingat janji berbagi lebar jam. Panduan dan kabar punya kolom sendiri.
+- Pagar mendatar dan tegak menutup sel sesuai arah. Jalur lama yang
+  memotong pagar baru dihitung ulang. Setelah dibongkar, sel bisa dilalui lagi.
+  Struktur lain tetap memakai radius. Dua sumbu pagar, skema 10 dan versi tetap.
+- Godot 4.8 stable di Linux meluluskan 33 suite dengan data baru per
+  suite. Periksa juga 17 pasang gambar 390×844 serta ekspor Web di
+  Chromium 156 dari Jeda sampai Dewa dan kembali ke karakter.
+- [Audit ronde kedua](UIUX-POLISH-AUDIT.md#ronde-kedua) memuat cara uji,
+  batas grid, dan pemeriksaan di perangkat yang masih diperlukan.
+
+## Penempatan pagar · 25 Desember 2026
+
+[Audit UI dan bukti 390×844](UIUX-POLISH-AUDIT.md). Putar pagar sebelum
+memasang. Sambungkan lurus atau siku. Periksa warna, alasan dan stok kayu.
+Arah tersimpan dalam skema 10. Lembar aksi dan Jeda menyesuaikan layar
+portrait tinggi. Uji sentuh, inset, teks kecil dan Vulkan di HP masih terbuka.
+Tindak lanjut kamera dan HUD tercatat di ronde kedua.
+
 ## Badan Naia dan Kirana · 23 Desember 2026
 
 [Fase 5](FASE-5-BADAN.md) memakai satu badan dewasa untuk dua rig. Tab
@@ -47,7 +71,7 @@ Android belum terverifikasi tanpa HP fisik.
 pada susunan awal dan setelah pintasan berubah. Pertahankan input dan
 HUD. Sepuluh suite terkait lulus dengan 361 pemeriksaan. Barter dua
 arah, lapar 100, makan dari tas dan dari lumbung teruji. Krisis stok
-desa tidak terlihat. **Blocker visual terbuka** di alun-alun Desa B.
+desa tidak terlihat. Temuan visual saat itu ada di alun-alun Desa B.
 [Kamera terlalu dekat](PLAYTEST-WEB-2026-12-23.md#blocker-visual-terbuka)
 sampai karakter bergerak. Lihat gambar 83–86 untuk reproduksi.
 

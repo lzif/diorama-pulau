@@ -12,6 +12,9 @@ const NAV_HEIGHT := 48
 const TEAL := Color("#92e8d3")
 const ORANGE := Color("#ffb770")
 
+const PORTRAIT_SCALE := 1.8
+const PORTRAIT_CATALOG := 500.0
+
 var panel: PanelContainer
 var list: GridContainer
 var title: Label
@@ -25,6 +28,7 @@ var prev_btn: Button
 var next_btn: Button
 var confirm_btn: Button
 var cancel_btn: Button
+var rotate_btn: Button
 var confirming := ""
 
 var _hud
@@ -33,6 +37,7 @@ var _page_size := 6
 var _safe := Vector4.ZERO
 var _vp := Vector2(1280, 720)
 var _catalog: VBoxContainer
+var _close_btn: Button
 var _land_btn: Button
 var _navigation: HBoxContainer
 var _page_label: Label
@@ -74,12 +79,12 @@ func build(hud) -> void:
 		if not hud.action_held():
 			hud._toggle_sheet("Bangun"))
 	head.add_child(_land_btn)
-	var close_btn: Button = hud.wood_button("Tutup", 108, NAV_HEIGHT)
-	close_btn.add_child(HudChrome.Carving.new("grain"))
-	close_btn.pressed.connect(func() -> void:
+	_close_btn = hud.wood_button("Tutup", 108, NAV_HEIGHT)
+	_close_btn.add_child(HudChrome.Carving.new("grain"))
+	_close_btn.pressed.connect(func() -> void:
 		if not hud.action_held():
 			hud._close_sheet())
-	head.add_child(close_btn)
+	head.add_child(_close_btn)
 	_market_stock = hud._label("", 18)
 	_market_stock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_market_stock.custom_minimum_size.y = 28
@@ -128,6 +133,11 @@ func _build_confirmation() -> void:
 	cancel_btn = _hud.wood_button("Batal", 140, 68)
 	cancel_btn.pressed.connect(reset_confirmation)
 	controls.add_child(cancel_btn)
+	rotate_btn = _hud.wood_button("Putar 90°", 174, 68, "teal")
+	rotate_btn.pressed.connect(func() -> void:
+		if confirming == "bangun-pagar" and not _hud.action_held():
+			_hud.rotate_fence.emit())
+	controls.add_child(rotate_btn)
 	confirm_btn = _hud.wood_button("Pasang", 178, 68, "orange")
 	confirm_btn.custom_minimum_size = Vector2(240, 68)
 	_hud.bind_action(confirm_btn, _apply.bind(confirm_btn), false)
@@ -205,18 +215,32 @@ func refresh() -> void:
 	if _market_stock.visible:
 		_market_stock.text = _hud.market_stock.replace("\n", "       •       ") \
 			if _hud._context_kind == "pasar" else _hud.person_note
-	title.add_theme_font_size_override("font_size", 24 if _which == "Bangun" and wood == 0 else 28)
+	var title_size := 24 if _which == "Bangun" and wood == 0 else 28
 	if _which == "Kuasa":
 		title.text = "Kuasa  ·  desa %s  ·  %.0f bara  ·  %.0f percaya" % [village, bara, percaya]
 	if _which == "Bangun":
 		title.text = "Bangun  ·  %d kayu  ·  Waktu berjalan" % wood
 		if wood == 0:
-			title.text += "  ·  Ketuk pohon untuk kayu"
+			if _portrait():
+				title.text = "Bangun · 0 kayu · Ketuk pohon · Waktu jalan"
+			else:
+				title.text += "  ·  Ketuk pohon untuk kayu"
 	title.add_theme_color_override("font_color", ORANGE if _which == "Bangun" else TEAL)
 	_land_btn.visible = _which == "Lainnya" and _hud._context_kind == "lahan" and wood > 0
 	if _hud.focus_action != "" and _which == "Lainnya":
 		title.text = _hud._previews.get(_hud.focus_action, {}).get("label", title.text)
 		_market_stock.hide()
+
+	if _portrait():
+		var room := (_vp.x - _safe.x - _safe.z - 2 * EDGE) / PORTRAIT_SCALE
+		room -= 2 * EDGE + GAP + _close_btn.custom_minimum_size.x
+		if _land_btn.visible:
+			room -= GAP + _land_btn.custom_minimum_size.x
+		var font := title.get_theme_font("font")
+		while title_size > 16 and font.get_string_size(title.text,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x > room:
+			title_size -= 1
+	title.add_theme_font_size_override("font_size", title_size)
 
 	var ids := actions()
 	var pages := maxi(1, ceili(float(ids.size()) / _page_size))
@@ -276,6 +300,9 @@ func _update_card(action: String, card: Button) -> void:
 			desc = "Kurang %d kayu" % (cost_wood - wood)
 		elif ok:
 			desc = "Lihat bayangan · lelah +8"
+	if not ok and prev.get("can_position", false):
+		ok = true
+		desc = "Geser ke lahan kosong"
 	var cost := String(prev.get("cost", info[2]))
 	var danger := HudData.requires_hold(action) or bool(prev.get("danger", false))
 	var accent := ActionGrid.accent_for(action, danger, ok)
@@ -324,6 +351,8 @@ func _choose(card: Button) -> void:
 		_hud.build_kind_hover.emit(confirming.trim_prefix("bangun-"))
 		_refresh_confirmation()
 		_layout()
+		# Tunggu ukuran minimum katalog lama dilepas oleh Container.
+		_layout.call_deferred()
 		return
 	_apply(card)
 
@@ -348,6 +377,16 @@ func _refresh_confirmation() -> void:
 	_build_title.text = prev.get("label", info[0])
 	_build_detail.text = _description(confirming, prev) if ok else _reason(prev)
 	_build_cost.text = prev.get("cost", info[2])
+	rotate_btn.visible = confirming == "bangun-pagar"
+	_build_detail.add_theme_font_size_override("font_size", 22 if _portrait() else 19)
+	_build_detail.add_theme_color_override("font_color", _hud.CREAM if ok else Color("ffab91"))
+	if rotate_btn.visible:
+		var angle := "90°" if prev.get("fence_vertical", false) else "0°"
+		_build_title.text = "Pagar  ·  %s  ·  Tas %d kayu" % [angle, wood]
+		if ok:
+			_build_detail.text = "Siap dipasang. Seret untuk memindahkan."
+			_build_detail.add_theme_color_override("font_color", TEAL)
+		_build_cost.text += "  ·  lelah +8"
 	confirm_btn.text = "Terapkan" if confirming.begins_with("tanah-") else "Pasang"
 	confirm_btn.set_meta("action", confirming)
 	confirm_btn.set_meta("preview", prev)
@@ -386,24 +425,41 @@ func resize(vp: Vector2, safe: Vector4) -> void:
 	_layout()
 
 
+func _portrait() -> bool:
+	return _vp.y >= _vp.x * 1.6
+
+
+static func build_clearance(vp: Vector2) -> float:
+	return PORTRAIT_CATALOG * PORTRAIT_SCALE if vp.y >= vp.x * 1.6 else 278.0
+
+
 func _layout() -> void:
 	var catalog_mode := _which in ["Bangun", "Kuasa"]
+	var portrait := _portrait()
+	var zoom := PORTRAIT_SCALE if portrait else 1.0
+	panel.scale = Vector2.ONE * zoom
+	var nav_height := 76 if portrait else NAV_HEIGHT
+	for button in [_close_btn, _land_btn, prev_btn, next_btn]:
+		button.custom_minimum_size.y = nav_height
+		button.add_theme_font_size_override("font_size", 24 if portrait else 21)
+	var right := _vp.x - EDGE - _safe.z
+	var bottom := _vp.y - EDGE - _safe.w
+	var available := (right - EDGE - _safe.x) / zoom
 	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	if catalog_mode:
-		# Katalog bawah seperti mockup: resource di judul atas panel,
-		# kartu horizontal satu baris, navigasi halaman di bawahnya.
-		var width := _vp.x - _safe.x - _safe.z - EDGE * 2
-		var height := 278.0 if confirming == "" else 200.0
+		var height := 226.0 if portrait else 200.0
+		for button in [cancel_btn, rotate_btn, confirm_btn]:
+			button.custom_minimum_size.y = 82 if portrait else 68
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_FILL
 		if confirming == "":
-			list.columns = maxi(1, _displayed.size())
+			height = PORTRAIT_CATALOG if portrait else 278.0
+			list.columns = 2 if portrait else maxi(1, _displayed.size())
 			for action in _displayed:
 				_cards[action].custom_minimum_size = Vector2(0, 150)
-		panel.offset_left = EDGE + _safe.x
-		panel.offset_right = _vp.x - EDGE - _safe.z
-		panel.offset_bottom = _vp.y - EDGE - _safe.w
-		panel.offset_top = panel.offset_bottom - height
+		panel.position = Vector2(EDGE + _safe.x, bottom - height * zoom)
+		panel.size = Vector2(available, height)
 		return
-	var width := minf(704.0, _vp.x - _safe.x - _safe.z - EDGE * 2)
+	var width := minf(704.0, available)
 	var height := 256.0
 	if confirming != "":
 		width = minf(width, 426.0)
@@ -414,17 +470,15 @@ func _layout() -> void:
 		list.columns = 1 if single else 2
 		var count := _page_size if _navigation.visible else _displayed.size()
 		var rows := maxi(1, ceili(float(count) / list.columns))
-		var fixed := EDGE * 2 + NAV_HEIGHT + GAP * rows
+		var fixed := EDGE * 2 + nav_height + GAP * rows
 		if _market_stock.visible:
 			fixed += int(_market_stock.custom_minimum_size.y) + GAP
 		if _navigation.visible:
-			fixed += NAV_HEIGHT + GAP
+			fixed += nav_height + GAP
 		var space := _vp.y - _safe.y - _safe.w - EDGE * 2 - fixed
-		var row_height := clampf(floorf(space / rows), 120.0, 162.0)
+		var row_height := clampf(floorf(space / (rows * zoom)), 120.0, 212.0 if portrait else 162.0)
 		for action in _displayed:
 			_cards[action].custom_minimum_size = Vector2(0, row_height)
 		height = fixed + row_height * rows
-	panel.offset_right = _vp.x - EDGE - _safe.z
-	panel.offset_bottom = _vp.y - EDGE - _safe.w
-	panel.offset_left = panel.offset_right - width
-	panel.offset_top = panel.offset_bottom - height
+	panel.position = Vector2(right - width * zoom, bottom - height * zoom)
+	panel.size = Vector2(width, height)

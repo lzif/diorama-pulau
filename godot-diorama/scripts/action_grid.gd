@@ -395,19 +395,20 @@ class ActionCell:
 		if not is_node_ready() or size.x < 120:
 			return
 		var font := heading.get_theme_font("font")
-		var heading_size := 18
+		var tall := size.y >= 200
+		var heading_size := 23 if tall else 18
 		while heading_size > 12 and font.get_string_size(heading.text,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, heading_size).x > size.x - 74:
 			heading_size -= 1
 		heading.add_theme_font_size_override("font_size", heading_size)
 		# Harga barter dan tanda tahan harus terbaca bersamaan.
-		var footer_size := 18
+		var footer_size := 21 if tall else 18
 		while footer_size > 12 and font.get_string_size(price.text + "  " + mark.text,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, footer_size).x > size.x - 30:
 			footer_size -= 1
 		price.add_theme_font_size_override("font_size", footer_size)
 		mark.add_theme_font_size_override("font_size", footer_size)
-		var detail_size := 16 if size.y >= 140 else 13
+		var detail_size := 21 if tall else (16 if size.y >= 140 else 13)
 		# Teks, lis, judul dan harga berbagi ruang vertikal yang tetap.
 		var available := size.y - 68 - price.get_combined_minimum_size().y
 		while detail_size > 11 and font.get_multiline_string_size(detail.text,
