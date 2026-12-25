@@ -58,6 +58,7 @@ func _ready() -> void:
 	for i in 2:
 		button("dress%d"%i,"",scene.change.bind(i),bar,Rect2(10+i*165,118,159,56))
 	button("exit","‹  Keluar",scene.finished.emit,self,Rect2(0,0,88,48))
+	button("pose","",scene.switch_pose,self,Rect2(0,0,100,48))
 	button("angle","",scene.angle,self,Rect2(0,0,128,48))
 	hint = Label.new()
 	add_child(hint)
@@ -79,6 +80,7 @@ func layout() -> void:
 	size = area
 	bar.position = Vector2((size.x-344.)*.5,size.y-196.) if portrait else Vector2(size.x-352.,100.)
 	buttons.exit.position = Vector2(12,12)
+	buttons.pose.position = Vector2(size.x*.5-70.,12) if portrait else Vector2(size.x-250.,12)
 	buttons.angle.position = Vector2(size.x-140.,12)
 	hint.position = bar.position - Vector2(0,28) if portrait else bar.position+Vector2(0,190)
 	stage = Rect2(0,64,size.x,size.y-292.) if portrait else Rect2(0,0,size.x-360.,size.y)
@@ -97,6 +99,7 @@ func refresh() -> void:
 			b.add_theme_color_override("font_color" if state=="normal" else "font_hover_color",INK if active else CREAM)
 	buttons.tempo.text = "Tempo  %s×"%str(scene.tempo).replace(".",",")
 	buttons.pause.text = "Lanjut" if scene.paused else "Jeda"
+	buttons.pose.text = scene.POSES[scene.pose_index]+"  ›"
 	buttons.angle.text = "Sudut  ·  "+scene.SHOTS[scene.shot]
 	for i in 2:
 		var actor = scene.pair[i].actor
