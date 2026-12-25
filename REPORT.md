@@ -1,33 +1,34 @@
-# Diorama Pulau 0.14.0 · Poles badan dan APK
+# Diorama Pulau · Integrasi Naia dan Kirana
 
-[Unduh APK arm64](https://github.com/lzif/diorama-pulau/releases/download/v0.14.0/diorama-pulau-tes-v0.14.0.apk) · [GitHub Release v0.14.0](https://github.com/lzif/diorama-pulau/releases/tag/v0.14.0)
+**Diuji di Linux dengan Godot 4.8 stable. Belum terverifikasi di HP Android fisik.** Adegan ini memakai dua karakter dewasa bergaya anime. Galeri memuat ketelanjangan.
 
-**Box-verified di Linux. Android fisik belum terverifikasi.** Diorama Tes menggunakan paket terpisah `id.luki.dioramapulau.poles`, versi `0.14.0`, kode 37, hanya `arm64-v8a`. Simpan karakter di slot 001 sebelum memilih mode Pulau dengan karakter sendiri.
+## Integrasi
 
-## Perbandingan visual
+- Branch `lane/e-integrasi-sistem` berangkat dari `lane/e-iki-overhaul` di `1f10d65bb6bd4ff7f3a7e79ffdfab3d4f22560e5`.
+- Saat mulai, `origin/main` menunjuk ke `1139a79e4e3d84c5f083a9562745aab9636bc17a`. Merge `5d4a1c24a54dc573fffa581b9f4da803a3c607b0` mempertahankan kedua catatan di `PROGRESS.md`, satu-satunya konflik. Kamera, HUD, pratinjau bangunan, putaran dan navigasi pagar tergabung otomatis. Perubahan adegan berada di menu Tes dan direktori `naia/duet`.
+- [CI integrasi](https://github.com/lzif/diorama-pulau/actions/runs/51812242858) lulus di `91b0943ffcd7fed67d2d201a536daa6237b9168b` sebelum merge.
+- Merge ke `lane/e-iki-overhaul` menghasilkan `eba57980217567758317f56e4de99da3878022d7`. [CI merge](https://github.com/lzif/diorama-pulau/actions/runs/51812427579) lulus. Tidak ada push ke `main`. Laporan menyusul dalam commit dokumentasi agar bisa mencantumkan SHA merge.
 
-Panel berlabel di [shots-poles](shots-poles/) menampilkan `ee09821` di kiri dan hasil poles di kanan. Panel badan memakai pose istirahat dan kamera ortografis 22° yang sama. Gambar Studio memperlihatkan perubahan pose sekaligus sudut kamera. Beberapa panel memuat ketelanjangan karakter dewasa bergaya anime.
+## Cara main
 
-| Aspek | Hasil dan selisih tersisa |
-| --- | --- |
-| Kurva | Pada [Naia](shots-poles/naia-dalam.png) dan [Kirana](shots-poles/kirana-dalam.png), peralihan pinggang ke pinggul dan paha lebih penuh. Lengan bawah lebih berisi. Kontur bahu masih tampak terpisah dari badan dan lekuk lutut agak tajam. |
-| Kulit | Kilap putih pada bahu, lengan dan kaki berkurang. Gradasi hangat membuat volume lebih terbaca. Wajah Naia masih lebih pucat daripada leher dan lengan. |
-| Tangan | [Jari Naia](shots-poles/naia-tangan.png) dan [Kirana](shots-poles/kirana-tangan.png) lebih tebal dan mudah dibedakan. Pangkal jari masih kaku, ruas kurang terbentuk dan kuku tampak runcing dari dekat. |
-| Pose | [Studio](shots-poles/creator.png) dan [Busana](shots-poles/busana.png) kini memperlihatkan tumpuan asimetris, siku sedikit menekuk dan seluruh sepatu. Pose Kirana masih cukup simetris. Tangkapan diam belum membuktikan kelancaran gerak. |
+1. Buka Diorama Tes atau jalankan `godot res://naia/tes.tscn` dari `godot-diorama`. Di [menu](shots-integrasi/390x844/menu.png), pilih **Adegan intim 18+ · Naia & Kirana**. Keduanya mulai dengan busana lengkap.
+2. Ketuk [Rayu](shots-integrasi/390x844/rayu.png), [Gesek](shots-integrasi/390x844/gesek.png) atau [Reda](shots-integrasi/390x844/reda.png). Setiap fase berulang sampai diganti. **−** dan **+** mengatur tempo 0,5× sampai 2×. Ketuk angka tempo untuk kembali ke 1×. **Jeda** menghentikan gerak. **Lanjut** atau pilihan fase menjalankannya lagi.
+3. Seret mendatar untuk mengorbit, seret vertikal untuk mengubah elevasi, dan cubit untuk mengatur jarak. Di komputer gunakan seret dan roda tetikus. Tombol **Sudut** berpindah dari Penuh ke [Dekat](shots-integrasi/390x844/dekat.png), [Wajah](shots-integrasi/390x844/wajah.png), [Sisi](shots-integrasi/390x844/sisi-20.png) dan kembali ke Penuh. Kamera tetap aktif saat [jeda](shots-integrasi/390x844/jeda.png).
+4. Ketuk nama masing-masing untuk menggilir Lengkap, Pakaian dalam dan Telanjang [secara terpisah](shots-integrasi/390x844/campur.png). Pilihan berlaku selama adegan dan tidak menimpa album. Ketuk **Keluar** atau Kembali untuk memilih mode lain.
 
-Koreksi akhir hanya menyentuh bentuk pergelangan Naia. Kulit sebelumnya menutupi sebagian [gelang dari depan](shots-poles/naia-Cuff0.png) dan [tali jam dari belakang](shots-poles/naia-Watch180.png). Dua panel detail ini membandingkan hasil poles awal di kiri dengan koreksi akhir di kanan. Keduanya terlihat utuh pada sudut uji. Kamera Pulau juga menyesuaikan posisi pemain saat membuka Bangun, Kuasa dan pasar.
+## Gerak dan hasil visual
 
-## Riwayat dan bukti CI
+Kirana memeluk Naia dari belakang. Kedua karakter mengikuti ritme yang sama untuk ayunan, tekanan pinggul, tekukan lutut dan respons tubuh dengan jeda kecil antara pasangan. Napas dan kedipan punya waktu masing-masing. Fase dan tempo mengubah amplitudo, kelopak dan bentuk mulut. Posisi kaki dan tangan dihitung dari panjang tulang pada kedua rig. Jarak pinggul memperhitungkan busana.
 
-- Basis induk `ee09821866e7f5468ca663db434ec4c23be8d7b6`. Commit awal `ceafc66`, `6ce5de8` dan `ea9568fc7d98ee48ff7e4114c75c2ded53ab41d3` sudah masuk. [CI ea9568f](https://github.com/lzif/diorama-pulau/actions/runs/51809041581) hanya menjalankan regresi.
-- HEAD `lane/e-poles-badan-apk` dan tag `v0.14.0` sama-sama menunjuk ke `4b2d63fbca3e93beb08ba29ac4d923ca59168ecf`. [Godot Mobile pada SHA rilis](https://github.com/lzif/diorama-pulau/actions/runs/51810253597) lulus dengan 47 tes grid, nol kegagalan slider dan busana kedua karakter, serta [artefak APK](https://github.com/lzif/diorama-pulau/actions/runs/51810253597/artifacts/17858148179).
-- Merge ke `lane/e-iki-overhaul` menghasilkan `d3c2049d13f2b81851121f7953017815344e82c6`. Isi tree sama dengan SHA rilis. [CI merge](https://github.com/lzif/diorama-pulau/actions/runs/51810379634) lulus. Remote induk memuat `ea9568f`. Tidak ada merge ke `main`.
+Saya membuka dan memeriksa [galeri 390×844](shots-integrasi/390x844/), termasuk Studio, Plaza, kedua mode Pulau dan tiga sampel gerak dari samping. Teks yang semula buram, lengan terangkat yang membuat bahu tampak lepas, pijakan Kirana yang bergeser serta wajah yang tertutup rambut sudah dikoreksi. Periksa juga [360×740](shots-integrasi/360x740.png), [430×932](shots-integrasi/430x932.png) dan [844×390](shots-integrasi/844x390.png).
 
-## Verifikasi paket
+Versi ini memiliki satu pose dasar dengan tiga variasi gerak. Kontak memakai target tulang dan jarak perkiraan. Jari belum menggenggam secara mandiri, telapak kadang sedikit melayang, dan sebagian rambut, lengan atau kain masih dapat beririsan saat dilihat dekat. Dari belakang, rambut Naia dapat menutup wajah Kirana. Garis bahu dan lipatan pinggul kadang terlihat tajam. Cuplikan diam tidak mengukur kelancaran di perangkat.
 
-1. CI mengekspor preset Android Tes dengan `--export-release`. SHA-256 APK tanpa tanda tangan cocok dengan log CI, `7d3b1f6d3a3a52aa928a9d06863c6359fdb7c39318391c78c9726a4673de0f4a`.
-2. APK ditandatangani di box dengan kunci tes lokal. Seluruh 470 entri asal identik. Verifikasi tanda tangan v2 dan v3 serta pemeriksaan zipalign 16 KiB lulus. Unduhan ulang dari tautan publik berukuran 49.713.064 byte dan cocok dengan SHA-256 rilis `03f20e1ffe0005eb469b1ee6cbe716e3e518f40057395297dd969518b4ba2f75`.
-3. Manifest memakai `res/mipmap-anydpi-v26/icon.xml`. Ikon adaptif memuat latar, latar depan dan monokrom dengan 15 WebP untuk lima kepadatan. `aapt2` memperingatkan referensi `themed_icon.xml` yang tidak ada. Log ekspor menunjukkan Godot menyalin isinya ke `icon.xml` yang dipakai aplikasi.
-4. Godot 4.8 Vulkan Mobile di Linux membuka tiga mode dan kembali ke menu tanpa kegagalan. Uji terpisah atas aset hasil ekstraksi APK memuat `res://naia/tes.tscn` dan enam kombinasi karakter serta busana. Instalasi, ikon launcher, tombol Kembali, input sentuh dan performa di HP belum diuji.
+## Pengujian
+
+- Godot headless dengan data terpisah untuk 33 suite `tests/test_*.gd` dan `naia/test_chain.gd`. Pada putaran awal, satu pemeriksaan sapaan warga di `test_ui_090.gd` gagal. Empat pengulangan terpisah lulus 85/85 tanpa perubahan kode sapaan. Putaran penuh terakhir meluluskan semua 34 skrip tanpa pesan ERROR.
+- Vulkan Mobile melalui llvmpipe dan Xvfb meluluskan `naia/figure_review.gd` untuk Naia dan Kirana. Tiga kondisi busana dan slider badan diuji untuk keduanya.
+- `naia/duet/review.gd` lulus di empat ukuran galeri. Tes menyuntikkan input sentuh, memeriksa batas tombol, fase, perubahan ekspresi, tumpuan empat kaki dalam toleransi 1 cm pada 48 sampel, kamera, tempo, jeda, pergantian busana, keluar dan masuk ulang. Untuk mereproduksi galeri lengkap, gunakan direktori data tes tersendiri dan jalankan `godot --rendering-method mobile --rendering-driver vulkan --resolution 390x844 -s res://naia/duet/review.gd -- /tmp/galeri-duet all` dari proyek.
+- Workflow Godot Mobile memeriksa impor, menu, grid, kedua karakter, adegan 390×844 dan ekspor Android Tes arm64. Instalasi, sentuhan nyata, inset layar, tombol sistem dan kinerja Android belum diuji.
 
 LANE_DONE
