@@ -19,6 +19,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
+	# Keep the island overview unchanged and bring the slot portrait closer.
+	_camera_rig._camera.fov = lerpf(50., 38., _camera_rig.zoom_t)
 	sync_visual()
 
 

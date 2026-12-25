@@ -11,6 +11,7 @@ var leg_delta: float
 var torso_delta: float
 var elapsed := 0.0
 var running := true
+var studio_pose := false
 var pose := "Idle"
 var expression := "Auto"
 var targets := {}
@@ -163,17 +164,22 @@ func shape(part: String, key: String, value: float) -> void:
 func animate(t: float) -> void:
 	var breath := sin(t * 1.72)
 	var walking := pose=="Jalan"
+	var posing := studio_pose and pose=="Idle" and Design.has_body(data)
 	var phase := t*5.7
 	var step := sin(phase) if walking else 0.
 	var shift := .016*cos(phase) if walking else .023+.005*sin(.91*t)
 	var bounce := -.025*step*step
 	if using_kirana:
 		shift *= .48
+	if posing:
+		shift += .017
 	var root_bone := rig.find_bone("Hips")
 	var hips := rig.get_bone_rest(root_bone).origin if using_kirana else Vector3(0,.88,0)
 	rig.set_bone_pose_position(root_bone,hips+Vector3(shift,leg_delta+bounce,0))
 	rig.set_bone_pose_rotation(rig.find_bone("Spine"),Quaternion(Vector3.BACK,shift*1.26))
 	var turn := sin(t * 1.21) * 0.094 + sin(t * 2.31) * 0.025
+	if posing:
+		turn += .24
 	var blink := 1.0 - smoothstep(.012, .105, abs(fposmod(t, 4.15) - 1.85))
 	if expression!="Auto":
 		blink=1.0 if expression=="Kedip" else 0.
@@ -196,7 +202,7 @@ func animate(t: float) -> void:
 	var chest := rig.find_bone("Chest")
 	var rest_height := rig.get_bone_rest(chest).origin.y if using_kirana else .18
 	rig.set_bone_pose_position(chest,Vector3.UP*(rest_height + torso_delta + .004*breath))
-	rig.set_bone_pose_rotation(rig.find_bone("Chest"), Quaternion(Vector3.FORWARD, .018*sin(t*1.2)))
+	rig.set_bone_pose_rotation(rig.find_bone("Chest"), Quaternion(Vector3.FORWARD, .018*sin(t*1.2)+(.065 if posing else 0.)))
 	rig.set_bone_pose_rotation(rig.find_bone("Head"), Quaternion.from_euler(Vector3(.024*breath,turn,-.036+.03*sin(t*1.4))))
 	for side in ["Left", "Right"]:
 		var sign_x := 1.0 if side == "Left" else -1.0
@@ -210,6 +216,9 @@ func animate(t: float) -> void:
 		var raised: bool = pose=="Angkat" and side=="Left"
 		sway+=step*.21*sign_x
 		var lift := .91+.042*breath if raised else clearance*sign_x-.008
+		if posing:
+			lift += .075 if side=="Left" else .043
+			sway += .12*sign_x
 		var rotation := Basis.from_euler(Vector3(sway,-.36 if raised else 0.,lift))
 		rig.set_bone_pose_rotation(arm,(rotation*rig.get_bone_rest(arm).basis).get_rotation_quaternion())
 		var leg := rig.find_bone(side+"UpperLeg")
@@ -217,6 +226,8 @@ func animate(t: float) -> void:
 		var bend := -.19 if side == "Right" else -.042
 		if using_kirana:
 			bend *= .38
+		if posing:
+			bend -= .22 if side=="Left" else .08
 		var flex := Basis.from_euler(Vector3(bend+.023*breath,0,1.57+.15*sin(t*2.3) if raised else 0.))
 		var basis := rig.get_bone_global_rest(arm).basis
 		rig.set_bone_pose_rotation(elbow,(basis.inverse()*flex*basis*rig.get_bone_rest(elbow).basis).get_rotation_quaternion())
@@ -229,6 +240,9 @@ func animate(t: float) -> void:
 			stance *= .24
 		var knee := rig.find_bone(side+"LowerLeg")
 		var flexion := 0.
+		if posing and side=="Left":
+			stance -= .046 if wrap else .14
+			flexion = .08 if wrap else .17
 		if walking:
 			var swing := maxf(0.,sign_x*cos(phase))
 			flexion=.41*swing*swing

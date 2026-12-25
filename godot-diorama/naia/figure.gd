@@ -42,6 +42,12 @@ static func dress(rig: Skeleton3D, parts: Dictionary, data: Dictionary) -> void:
 	var shared := Design.has_body(data)
 	var full: bool = data.clothing=="full"
 	if not kirana:
+		for id in ["Fringe","Sweep"]:
+			parts[id].set_instance_shader_parameter("clearance",.024 if shared else 0.)
+		for id in ["Blouse","Knit","Ribbon"]:
+			parts[id].scale=Vector3(1.065,1.,1.15) if shared else Vector3.ONE
+		for id in ["Wrap","Flare"]:
+			parts[id].scale=Vector3(1.095,1.,1.139) if shared else Vector3.ONE
 		for id in ["Shoulders","Arms","Legs"]:
 			parts[id].visible=not shared
 	rig.get_node("Figure").visible=shared

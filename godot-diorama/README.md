@@ -1,6 +1,24 @@
 # Diorama Pulau — Godot 4 Android
 
-## 0.13.0 · Code 36
+## 0.14.0 · Code 37
+
+APK **Diorama Tes** memakai paket terpisah `id.luki.dioramapulau.poles`.
+Pilih **Studio dan Plaza** untuk membuka creator. Di **Gaya**, pilih Naia
+atau Kirana. Di **Busana**, pilih Lengkap, Pakaian dalam atau Telanjang.
+Simpan ke slot 001 sebelum mencoba **Pulau dengan karakter slot 001**.
+Tombol Kembali Android membuka pemilih mode. **Pulau** memakai pemain
+bawaan. Kedua mode pulau berbagi save di dalam paket tes.
+
+[Perbandingan visual dan tangkapan mode](../shots-poles/) direkam di
+Godot Mobile Linux. Di panel berlabel, gambar kiri berasal dari `ee09821`,
+kanan dari hasil poles. Detail [gelang](../shots-poles/naia-Cuff0.png)
+dan [jam](../shots-poles/naia-Watch180.png) membandingkan pergelangan
+Naia sebelum dan sesudah koreksi akhir, dari kiri ke kanan.
+Panel badan memakai kamera ortografis 22° dari depan dan pose
+istirahat yang sama. Studio dan mode game memakai 960 × 432 piksel.
+Beberapa panel menampilkan ketelanjangan karakter dewasa bergaya anime.
+
+## Bermain
 
 Sapa warga bercincin lewat **Bicara**. Ketuk **Lihat upah** untuk
 membaca tawaran selama waktu berhenti. Periksa hasil, waktu dan
@@ -184,10 +202,10 @@ dan kuasa dewa penuh, semuanya named limit keputusan pemilik.
 
 ## Build ulang APK
 
-Rilis 0.13.0 membutuhkan kunci permanen milik koordinator rilis.
-Kunci itu tidak tersedia di lingkungan uji Linux ini.
+Preset Android Tes memakai kunci tes tersendiri. Preset Android untuk paket
+utama membutuhkan kunci permanen milik koordinator rilis.
 
-Rilis 0.11.0 memakai Godot 4.8.stable.official (6b1d9928d) dan template
+Build tes 0.14.0 memakai Godot 4.8.stable.official (6b1d9928d) dan template
 Android rilis yang sama, OpenJDK 21, Android SDK platform 36 dan
 build-tools 36.1.0. Pasang template di direktori template Godot
 4.8.stable. Arahkan pengaturan editor Android ke JDK dan SDK setempat.
@@ -199,9 +217,9 @@ memerlukan sertifikat yang sama.
 
 ```sh
 godot --headless --path . --import
-godot --headless --path . --export-release Android ../diorama-pulau-v0.13.0.apk
-apksigner verify --verbose ../diorama-pulau-v0.13.0.apk
-aapt2 dump badging ../diorama-pulau-v0.13.0.apk
+godot --headless --path . --export-release "Android Tes" ../diorama-pulau-tes-v0.14.0.apk
+apksigner verify --verbose ../diorama-pulau-tes-v0.14.0.apk
+aapt2 dump badging ../diorama-pulau-tes-v0.14.0.apk
 ```
 
 Paket `id.luki.dioramapulau` memakai arm64-v8a, Mobile Vulkan, orientasi

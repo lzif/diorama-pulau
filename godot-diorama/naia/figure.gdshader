@@ -36,11 +36,11 @@ void fragment() {
 	float shine = clamp(dot(n,normalize(vec3(-.36,.41,.88))),0.,1.);
 	float x = abs(UV.x);
 	float y = UV.y;
-	vec3 col = kirana ? vec3(.976,.843,.755) : vec3(1.,.867,.852);
+	vec3 col = kirana ? vec3(.996,.853,.749) : vec3(1.,.851,.804);
 	if (region>=3) {
 		col = fabric(UV,d,shine,rim);
 	} else if (region==2) {
-		col = mix(vec3(.74,.37,.38),vec3(1.,.817,.764),smoothstep(-.45,.54,d))+.22*pow(shine,24.);
+		col = mix(vec3(.74,.37,.38),vec3(1.,.817,.764),smoothstep(-.45,.54,d))+.035*pow(shine,6.);
 	} else {
 		vec3 blush = kirana ? vec3(.88,.464,.387) : vec3(.966,.426,.463);
 		float shade = 0.;
@@ -58,7 +58,7 @@ void fragment() {
 			col = mix(col,blush,.24*gaussian(r/10.));
 			col = mix(col,blush*.90,areola*.83);
 			col = mix(col,blush*.76,1.-smoothstep(1.38,1.96,r));
-			shade += .39*gaussian((y-197.+.014*(x-20.)*(x-20.))/3.4)*gaussian((x-20.)/19.)*front;
+			shade += .24*gaussian((y-201.+.014*(x-20.)*(x-20.))/5.3)*gaussian((x-20.)/19.)*front;
 			shade += .93*gaussian(x/1.26)*gaussian((y-250.)/3.);
 			shade += .18*gaussian(x/2.)*gaussian((y-234.)/14.);
 			shade += .82*(1.-smoothstep(103.,127.,y));
@@ -79,18 +79,18 @@ void fragment() {
 			float warm = .24*gaussian((y-491.)/15.)+.12*gaussian((y-232.)/12.);
 			warm += .15*gaussian((y-374.)/19.)*smoothstep(83.,110.,x);
 			warm += .17*gaussian((y-727.)/6.4);
-			shade += .18*gaussian((y-369.)/3.2)*smoothstep(85.,105.,x);
+			shade += .09*gaussian((y-368.)/4.2)*smoothstep(85.,105.,x);
 			shade += .25*gaussian((y-731.)/1.55);
 			col = mix(col,blush,warm);
 			if (covered && kirana && x>83. && y>285.) discard;
-			if (covered && kirana && x<77.) shade += .57*gaussian((y-371.)/21.);
+			if (covered && kirana && x<85.) shade += .57*gaussian((y-371.)/21.);
 		}
-		vec3 shadow = kirana ? vec3(.863,.686,.65) : vec3(.92,.675,.68);
-		col *= mix(shadow,vec3(1.),.78*smoothstep(-.37,.42,d)+.22*smoothstep(-.19,.01,d));
-		col *= mix(vec3(1.),vec3(.66,.407,.38),min(1.,shade));
-		col += vec3(.069,.075,.087)*pow(shine,21.)+.037*pow(shine,104.);
-		col += .082*pow(1.-rim,3.);
-		col *= mix(vec3(.626,.443,.39),vec3(1.),smoothstep(0.,.20,rim));
+		// Broad diffuse key with warm bounce on the unlit planes.
+		vec3 shadow = kirana ? vec3(.746,.546,.524) : vec3(.81,.542,.545);
+		float diffuse = smoothstep(-.72,.97,d);
+		col *= mix(shadow,vec3(1.),diffuse);
+		col *= mix(vec3(1.),vec3(.68,.444,.406),min(1.,shade));
+		col *= mix(vec3(.78,.57,.52),vec3(1.),smoothstep(0.,.33,rim));
 	}
 	ALBEDO = pow(clamp((col+.055)/1.055,vec3(0.),vec3(1.)),vec3(2.4));
 }

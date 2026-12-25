@@ -11,9 +11,10 @@ config_version=5
 [application]
 
 config/name="Diorama Pulau"
-config/version="0.13.0"
+config/version="0.14.0"
 config/description="Prototipe 3D diorama pulau sandbox: medieval, magic, steampunk, makhluk kuno."
 run/main_scene="res://main.tscn"
+run/main_scene.poles="res://naia/tes.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 config/icon="res://icon.svg"
 boot_splash/image="res://splash.png"

@@ -93,6 +93,19 @@ def surface(part, mat, pos, bind="Head", shapes=None, uv=None, flip=False, ring=
     # Continuous lumbar curve shared across the fitted pieces.
     if part in ("Midriff", "Compass", "Sail", "Belt", "Tide", "Mini", "Trim", "Shorts"):
         pos[..., 2] += 10*bell((pos[..., 1]-234)/49)
+        x,y,z = np.moveaxis(pos,-1,0)
+        flare = smooth(244,322,y)
+        bust = bell((y-177)/28)
+        x *= 1+.109*flare+.106*bust
+        z *= 1+.09*flare+.15*bust*smooth(0,35,z)
+        # Clearance over the lumbar curve, including the skirt under the belt.
+        z -= 5.2*smooth(-8,-27,z)*bell((y-265)/20)
+    if part=="Gloves":
+        x,y,z = np.moveaxis(pos,-1,0)
+        cx,cz = section([(281,98,-10),(304,107,-7),(329,114,-3),(352,118,-1),(365,121,-1)],y)
+        gain = .28*smooth(375,283,y)
+        x += (x-np.sign(x)*cx)*gain
+        z += (z-cz)*gain*.8
     if callable(bind):
         bind = bind(*np.moveaxis(pos, -1, 0))
     if isinstance(bind, str):
