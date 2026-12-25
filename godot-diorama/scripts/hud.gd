@@ -90,7 +90,7 @@ var _sheet_list: GridContainer
 var _sheet_open := ""
 var _panel: PanelContainer
 var _panel_tab := "Jeda"
-var _panel_body: Label
+var _panel_body: RichTextLabel
 var _panel_scroll: ScrollContainer
 var _tab_btns: Dictionary
 var _panel_texts := {"Kronik": "", "Gelar": "", "Faksi": ""}
@@ -116,6 +116,7 @@ var _toast: Label
 var _toast_bg: Panel
 var _toast_queue: Array = []
 var _toast_source := ""
+var _toast_award := false
 var _toast_until := 0.0
 
 
@@ -164,7 +165,7 @@ func _ready() -> void:
 	_fps_label.hide()
 	add_child(_fps_label)
 	# Rasterkan huruf pada ukuran tayang saat panel diperbesar di HP.
-	for control in [_top_row, _cluster, _modes.explore, _modes.interact, _sheet]:
+	for control in [_top_row, _cluster, _modes.explore, _modes.interact, _sheet, _panel]:
 		control.oversampling_with_scale = Control.OVERSAMPLING_WITH_SCALE_ENABLED
 	_load_settings()
 	set_muted_label(_muted)
@@ -313,8 +314,8 @@ func _build_messages() -> void:
 ## Antrian pesan berprioritas: hasil aksi lokal dan luka
 ## prioritas 2 tidak pernah dibuang demi event dunia. Yang
 ## dibuang saat penuh adalah pesan prioritas terendah tertua.
-func set_message(text: String, priority: int = 0) -> void:
-	HudMessages.set_message(self, text, priority)
+func set_message(text: String, priority: int = 0, award := false) -> void:
+	HudMessages.set_message(self, text, priority, award)
 
 
 func _show_next_toast() -> void:
@@ -538,9 +539,9 @@ func _open_panel(tab: String = "Jeda") -> void:
 	_set_chrome_visible(false)
 	if opening:
 		panel_changed.emit(true)
+	_panel_body.text = _panel_texts.get(tab, "")
 	if tab != "Jeda":
 		panel_requested.emit(tab)
-	_panel_body.text = _panel_texts.get(tab, "")
 
 
 func _close_panel() -> void:
