@@ -13,6 +13,7 @@ const HandProps = preload("res://scripts/hand_props.gd")
 static var _transfer_meshes := {}
 
 var world_data: RefCounted = null
+var _area := preload("res://scripts/area_preview.gd").new()
 var _picks: Array[MeshInstance3D] = []
 var _marker: Node3D
 var _marker_ring: MeshInstance3D
@@ -43,7 +44,12 @@ func _ground_y(x: float, z: float) -> float:
 		else Geo.height_at(x, z)
 
 
+func show_area(area, valid: bool) -> void:
+	_area.refresh(world_data, area, valid)
+
+
 func _ready() -> void:
+	add_child(_area)
 	_marker = Node3D.new()
 	add_child(_marker)
 	_marker_ring = _flat_ring(_marker, 0.62, Color(0.35, 0.95, 0.88))

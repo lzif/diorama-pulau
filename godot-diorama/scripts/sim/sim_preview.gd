@@ -28,6 +28,8 @@ static func all(e, person_id: int, building_id: int,
 	var out: Dictionary = {}
 	for action in ACTIONS:
 		out[action] = one(e, action, person_id, building_id, facing)
+	if e.sandbox.area != null:
+		out["bangun-area"] = one(e, "bangun-area", person_id, building_id, facing)
 	return out
 
 
@@ -46,6 +48,8 @@ static func one(e, action: String, person_id: int, building_id: int, facing: Vec
 		"wage_text": String(r.get("wage_text", "")),
 		"wage_short": String(r.get("wage_short", "")),
 		"wage_kind": String(r.get("wage_kind", ""))}
+	if action == "bangun-area":
+		preview.plan = r.plan
 	if r.has("turns"):
 		preview["turns"] = r.turns
 		preview["copying"] = e.sandbox.copying

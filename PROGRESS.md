@@ -1,5 +1,22 @@
 # Diorama Pulau · 0.13.0 (code 36)
 
+## Android Tes 0.24.0 (47) · 25 Desember 2026
+
+- [Bangun → Area](godot-diorama/README.md#kendali) mendukung seret
+  kotak atau dua ketukan. Salin, pindah dan hapus memeriksa seluruh
+  kelompok sebelum mengubah dunia. Pindah dan hapus khusus milik pemain.
+  Biaya, putaran dan alasan penolakan tampil di atas tombol. Urungkan
+  dan Ulangi memulihkan seluruh transaksi. Skema save tetap 10.
+- Katalog potret lebih pendek. Pustaka memuat lima entri per halaman
+  pada 390×844 dengan konfirmasi hapus terpisah. Tampilan Vulkan Mobile
+  diperiksa pada Linux, termasuk pilihan campuran, penolakan, hasil,
+  putaran dan pemakaian kembali template.
+- Godot 4.8 Linux lulus 29 pemeriksaan area, 15 template, 13 riwayat,
+  42 diagonal, 40 penempatan, 22 panel, 13 rangkaian, 13 navigasi pagar,
+  49 kerja, 8 menu Pulau, 106 kelanjutan save dan 72 audit.
+  Instalasi pembaruan, retensi progres, sentuhan dan performa pada
+  Android fisik masih perlu diuji.
+
 ## Android Tes 0.23.0 (46) · 25 Desember 2026
 
 - [Bangun](godot-diorama/README.md#kendali) bisa menyalin lewat ketuk

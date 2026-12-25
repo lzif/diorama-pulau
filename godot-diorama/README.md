@@ -1,8 +1,8 @@
 # Diorama Pulau — Godot 4 Android
 
-## Android Tes 0.23.0 · Code 46
+## Android Tes 0.24.0 · Code 47
 
-**Pembaruan dari v0.21.0 atau v0.22.0** bisa dipasang langsung. Pengguna v0.20.0
+**Pembaruan dari v0.21.0, v0.22.0 atau v0.23.0** bisa dipasang langsung. Pengguna v0.20.0
 perlu membaca [batas migrasi progres](#pembaruan-apk-tes-dan-progres)
 sebelum memasang.
 
@@ -112,7 +112,7 @@ tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
 - Untuk rumah, gudang, menara, tembok, mesin uap, tambang dan alat,
   ketuk tanah atau seret lalu pilih **Putar 90°**. Panah menunjukkan sisi
   depan. Periksa sudut, isi tas, biaya dan lelah sebelum **Pasang**.
-  Hijau kebiruan berarti siap. Jika merah, baca alasannya dan geser
+  Biru berarti siap. Jika merah, baca alasannya dan geser
   sampai seluruh tapak bebas. **Batal** kembali ke katalog tanpa biaya.
   Jika ada orang masuk sebelum kerja selesai, bahan dan waktu kerja tetap utuh.
 - Pilih rumah untuk melihat cincin emas di depan pintu. Jika tembok
@@ -154,6 +154,26 @@ tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
   Langkah baru menghapus kesempatan mengulangi.
   Riwayat berakhir juga saat berganti hari, terjadi kematian, dunia
   berubah di luar aksi atau permainan dimuat ulang.
+- **Bangun → Area** memilih bangunan katalog dan pagar sekaligus.
+  Seret kotak di tanah atau ketuk dua sudut berseberangan. Sertakan
+  pusat tiap bangunan dan titik tengah tiap ruas yang ingin dipilih.
+  Periksa cincin emas dan jumlah objek. Seret ulang untuk mengganti area.
+  Pohon dan fasilitas seperti kuil, pasar, sumur dan ladang tetap di tempat.
+- **Salin** memakai biaya katalog untuk setiap bangunan dan ruas,
+  termasuk aturan panjang pagar. Rumah desa disalin sebagai rumah pemain.
+  **Pindah** hanya berlaku untuk milikmu dalam jangkauan 7 m, dengan
+  biaya 0 kayu, 15 menit dan lelah +6 per objek. ID dan kondisi tetap.
+  Geser kelompok atau ketuk tujuan, lalu **Putar 90°** untuk memutar
+  semua objek mengelilingi pusat susunan. Titik tujuan bangunan dan
+  kedua ujung pagar harus dalam 7 m darimu. Biru berarti siap dipasang.
+  Jika merah, baca alasannya. **Batal** mengembalikan pilihan area.
+- **Hapus** menandai objek dengan silang merah. Dekati semua objek
+  milikmu hingga paling jauh 4,5 m dari tepinya. Periksa total lalu
+  tahan **Hapus** selama 0,8 detik. Setiap objek mengembalikan 1 kayu,
+  memakan 15 menit dan menambah lelah 6. Semua aksi area diperiksa
+  ulang saat kerja selesai. Satu kendala membatalkan seluruh transaksi.
+  **Urungkan** dan **Ulangi** berlaku untuk satu kelompok penuh dengan
+  batas riwayat yang sama. Untuk menyalin lagi, pilih ulang lewat **Area**.
 - **Bangun → Salin peta** bisa dipakai tanpa riwayat. Ketuk sebuah
   bangunan dari katalog atau pagar yang sudah berdiri. Untuk pagar,
   ketuk ruas yang menyambung di ujung pilihan hingga empat ruas.
@@ -162,10 +182,12 @@ tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
   **Pasang**. Satu ruas terhalang membatalkan biaya seluruh rangkaian.
 - Pilih **Simpan** pada pratinjau pagar atau bangunan. Beri nama unik
   hingga 24 karakter. **Bangun → Pustaka** menampung 24 template.
-  Ketuk nama untuk menempatkan salinannya, atau **Hapus** lalu
+  Pada layar tegak 390×844, tiap halaman memuat hingga lima entri.
+  Pilih **Pakai** pada baris nama untuk menempatkan salinannya, atau **Hapus** lalu
   konfirmasi untuk membuang template tanpa membongkar bangunan.
   Pustaka lokal di `user://build-templates-v1.json` terpisah dari
-  save pulau. Hanya bentuk dan arah yang dipakai ulang. Biaya dan
+  save pulau. Template berlaku untuk satu bangunan atau rangkaian
+  pagar hingga empat ruas. Hanya bentuk dan arah yang dipakai ulang. Biaya dan
   kelayakan tapak diperiksa lagi. Entri rusak dilewati.
 - **Salin** (Ctrl+C) mengambil pemasangan terakhir yang masih berdiri
   dalam sesi ini. Geser salinan atau ketuk lokasi baru. Untuk rangkaian,

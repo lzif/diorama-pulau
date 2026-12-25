@@ -283,8 +283,8 @@ static func bind_placement(owner) -> void:
 			sb.turns = 0
 			if hud._sheet_open == "Bangun":
 				owner._refresh_lock_context(owner._sim.player())
-		if kind == "" and (sb.fence_vertical or sb.two_points):
-			if sb.two_points and owner._work.active:
+		if kind == "" and (sb.area != null or sb.fence_vertical or sb.two_points):
+			if (sb.two_points or sb.area != null) and owner._work.active:
 				owner._cancel_work("Batal, tidak ada biaya.")
 			sb.reset_fence()
 			if hud._sheet_open == "Bangun":
@@ -301,7 +301,9 @@ static func bind_placement(owner) -> void:
 	hud.rotate_fence.connect(func() -> void:
 		if owner._panel_open or owner._work.active:
 			return
-		if sb.rotatable(owner._ghost_build_kind):
+		if sb.area != null and sb.area.operation != "Hapus":
+			sb.area.turns = (sb.area.turns + 1) % 4
+		elif sb.rotatable(owner._ghost_build_kind):
 			sb.turns = (sb.turns + 1) % 4
 		elif owner._ghost_build_kind != "pagar":
 			return
@@ -323,6 +325,9 @@ static func update_marker_and_ghost(owner) -> void:
 	var me = owner._sim.player()
 	var templates = owner._hud._actions.templates
 	owner._fx.mark_rails(templates.library.points)
+	var area = owner._engine.sandbox.area
+	owner._fx.show_area(templates.area if templates.area != null else area,
+		owner._last_previews.get("bangun-area", {}).get("ok", false))
 	if owner._sheet_open == "Bangun":
 		var source = templates.source
 		if source != null and source.kind != "pagar":
@@ -356,7 +361,7 @@ static func update_marker_and_ghost(owner) -> void:
 			Color(0.98, 0.62, 0.30), 0.0)
 	else:
 		owner._fx.hide_marker()
-	if owner._sheet_open != "Bangun" or owner._ghost_build_kind == "" or owner._hud._actions.receipt \
+	if owner._sheet_open != "Bangun" or owner._ghost_build_kind in ["", "area"] or owner._hud._actions.receipt \
 			or (owner._ghost_build_kind == "pohon" and owner._work.active):
 		owner._fx.hide_ghost()
 	elif owner._ghost_build_kind in ["tanah-naik", "tanah-turun"]:
