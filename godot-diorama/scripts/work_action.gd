@@ -156,6 +156,8 @@ func _build_proxy() -> void:
 			for child in node.get_children():
 				stack.append(child)
 		add_child(_proxy)
+		if kind == "pohon":
+			return
 		# Tiang perancah di empat sudut titik bangun.
 		_proxy_pivot = Node3D.new()
 		_proxy_pivot.position = _proxy.position

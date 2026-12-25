@@ -275,6 +275,14 @@ func _test_main_integration() -> void:
 		and not main._player.is_working()
 		and not main._hud._work_panel.visible,
 		"kayu %d ke %d" % [wood_before, me.wood])
+	var sheet = main._hud._actions
+	main._build_command("undo")
+	_check("urung tebang pohon liar dan mesh", tree.condition > 0.0 and me.wood == wood_before
+		and main._builder._hidden_trees.is_empty())
+	main._build_command("redo")
+	_check("ulangi tebang tanpa kayu ganda", tree.condition <= 0.0 and me.wood == wood_before + 1
+		and not main._builder._hidden_trees.is_empty())
+	sheet.cancel_btn.pressed.emit()
 	# Batal bergerak: nol hasil, nol biaya, pohon pulih.
 	var tree2 = _find_tree(sim, tree.building_id)
 	wood_before = me.wood

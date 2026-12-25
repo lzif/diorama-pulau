@@ -166,7 +166,7 @@ func set_ghost(pos: Vector2, radius: float, valid: bool,
 	if structure:
 		# Di laut, tampilkan seluruh rancangan yang ditolak di atas air.
 		_ghost.position.y = maxf(0.35, _ghost.position.y)
-		_show_model(kind, turns, Color(color, 0.76 if valid else 0.18))
+		_show_model(kind, turns, Color("007aadeb") if valid else Color("d63022a6"))
 	(_ghost_box.material_override as StandardMaterial3D).albedo_color = \
 		Color(color, 0.68 if kind == "pagar" else 0.35)
 	(_ghost_end.mesh as TorusMesh).material.albedo_color = color

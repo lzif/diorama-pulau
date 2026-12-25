@@ -1,7 +1,8 @@
 name: Godot Mobile · Studio dan Pulau
 on:
+  workflow_dispatch:
   push:
-    branches: [main, lane/d-ronde8, lane/d-feature-ronde5, lane/e-polish-ronde6, lane/e-merge-main, lane/e-integrasi-sistem, lane/e-poles-badan-apk, lane/e-iki-overhaul, lane/e-adegan-ronde2, lane/e-adegan-ronde3, lane/e-adegan-ronde4, lane/e-integrasi-main]
+    branches: [main, lane/d-ronde9, lane/d-ronde8, lane/d-feature-ronde5, lane/e-polish-ronde6, lane/e-merge-main, lane/e-integrasi-sistem, lane/e-poles-badan-apk, lane/e-iki-overhaul, lane/e-adegan-ronde2, lane/e-adegan-ronde3, lane/e-adegan-ronde4, lane/e-integrasi-main]
 permissions:
   contents: read
 jobs:
@@ -64,14 +65,14 @@ jobs:
           export/android/java_sdk_path = "$JAVA_HOME"
           export/android/android_sdk_path = "$ANDROID_HOME"
           EOF
-          # Kunci tes tetap di mesin penandatangan. Ubah hanya salinan preset di runner.
+          # Ekspor tanpa akses ke kunci tes. Ubah hanya salinan preset di runner.
           sed -i '/^\[preset\.2\.options\]/,$ s/^package\/signed=true$/package\/signed=false/' export_presets.cfg
           apk="$RUNNER_TEMP/diorama-tes-arm64-unsigned.apk"
           godot --headless --export-release 'Android Tes' "$apk" 2>&1 | tee "$RUNNER_TEMP/export.log"
           if grep 'ERROR:' "$RUNNER_TEMP/export.log"; then exit 1; fi
           aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
           "$aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging"
-          grep -F "package: name='id.luki.dioramapulau.poles' versionCode='44' versionName='0.21.0'" "$RUNNER_TEMP/badging"
+          grep -F "package: name='id.luki.dioramapulau.poles' versionCode='45' versionName='0.22.0'" "$RUNNER_TEMP/badging"
           grep -Fx "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging"
           if grep 'application-debuggable' "$RUNNER_TEMP/badging"; then exit 1; fi
           icon=res/mipmap-anydpi-v26/icon.xml
@@ -81,10 +82,49 @@ jobs:
             grep -F "E: $element " "$RUNNER_TEMP/icon"
           done
           sha256sum "$apk"
-      - uses: actions/upload-artifact@v4
-        if: ${{ !startsWith(github.ref_name, 'lane/e-adegan-ronde') && github.ref_name != 'lane/e-iki-overhaul' && github.ref_name != 'lane/e-integrasi-main' && github.ref_name != 'lane/e-polish-ronde6' && github.ref_name != 'lane/e-merge-main' && github.ref_name != 'lane/d-feature-ronde5' && github.ref_name != 'main' }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ github.event_name == 'workflow_dispatch' || !startsWith(github.ref_name, 'lane/e-adegan-ronde') && github.ref_name != 'lane/e-iki-overhaul' && github.ref_name != 'lane/e-integrasi-main' && github.ref_name != 'lane/e-polish-ronde6' && github.ref_name != 'lane/e-merge-main' && github.ref_name != 'lane/d-feature-ronde5' && github.ref_name != 'main' }}
         with:
           name: diorama-tes-arm64-unsigned
           path: ${{ runner.temp }}/diorama-tes-arm64-unsigned.apk
+          if-no-files-found: error
+          compression-level: 0
+
+  sign:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: diorama-tes-arm64-unsigned
+      - name: Tanda tangani dan cocokkan sertifikat dengan Tes v0.21.0
+        shell: bash
+        env:
+          STORE_B64: ${{ secrets.DIORAMA_TES_P12_B64 }}
+          STORE_PASSWORD: ${{ secrets.DIORAMA_TES_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          store="$(mktemp "$RUNNER_TEMP/tes.XXXXXXXX")"
+          trap 'rm -f "$store"' EXIT
+          printf '%s' "$STORE_B64" | base64 -d > "$store"
+          unset STORE_B64
+          tools="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          tools="$(dirname "$tools")"
+          apk=diorama-tes-arm64.apk
+          "$tools/apksigner" sign --ks "$store" --ks-type PKCS12 --ks-pass env:STORE_PASSWORD \
+            --v4-signing-enabled false --out "$apk" diorama-tes-arm64-unsigned.apk
+          unset STORE_PASSWORD
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          actual=$("$tools/apksigner" verify --print-certs "$apk" | awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print $NF}')
+          test "$actual" = 846c73a3a00c0c21aab3bbf9dea5b03476d1ab7b37169b880b7bea2bd6c068b3
+          echo "Sertifikat SHA-256 $actual"
+          sha256sum "$apk"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: diorama-tes-arm64-signed
+          path: diorama-tes-arm64.apk
           if-no-files-found: error
           compression-level: 0

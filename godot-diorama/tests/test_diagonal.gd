@@ -218,6 +218,15 @@ func _run() -> void:
 		and sb.anchor.distance_to(d) < 0.02 and "2 ruas terpasang" in sheet._build_title.text,
 		"dua ruas jadi, biaya sesuai dan ujung terakhir siap disambung")
 	await _settle()
+	var buttons := [sheet.cancel_btn, sheet.rotate_btn, sheet.undo_btn, sheet.redo_btn, sheet.copy_btn]
+	var right := 0.0
+	var spaced: bool = not sheet._build_cost.visible
+	for button in buttons:
+		var rect: Rect2 = button.get_global_rect()
+		spaced = spaced and button.visible and rect.size.y * 390.0 / root.get_visible_rect().size.x >= 48 and rect.position.x >= right
+		right = rect.end.x + 8.0 * root.get_visible_rect().size.x / 390.0
+	_check(spaced and sheet.copy_btn.get_global_rect().end.x <= root.get_visible_rect().size.x,
+		"lima tombol potret berjarak, hint keyboard tersembunyi dan Salin muat")
 	var after: Dictionary = sim.to_dict(0).duplicate(true)
 	var fatigue: float = me.fatigue
 	game._tick_sim(1)

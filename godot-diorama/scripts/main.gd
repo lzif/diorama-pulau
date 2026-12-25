@@ -822,7 +822,8 @@ func _update_work(delta: float) -> void:
 	var fence: bool = cfg.action == "bangun-pagar"
 	var preview: Dictionary = sb.fence_plan() if fence else {}
 	var preview_turns: int = sb.turns
-	var track: bool = _sheet_open == "Bangun" and (fence or cfg.has("turns"))
+	var demolish: bool = cfg.action == "hancurkan" and _sheet_open == "" and not _hud.action_held()
+	var track: bool = demolish or (_sheet_open == "Bangun" and cfg.action.begins_with("bangun-"))
 	var before := _history.capture(_engine) if track else {}
 	if fence:
 		sb.load_plan(cfg)
@@ -830,17 +831,22 @@ func _update_work(delta: float) -> void:
 		sb.turns = cfg.turns
 	_commit_action(String(cfg["action"]), int(cfg["person_id"]),
 		int(cfg["building_id"]), String(cfg["village"]),
-		cfg["facing"], cfg["at"] if cfg["action"].begins_with("bangun-") or cfg["action"].begins_with("tanah-") else Vector2.INF)
+		cfg["facing"], cfg["at"] if cfg["action"].begins_with("bangun-") or cfg["action"].begins_with("tanah-") else Vector2.INF, track)
 	sb.turns = preview_turns
 	_work.cleanup(not bool(_engine.last_result.get("ok", false)))
 	if track and _engine.last_result.ok:
-		_sim.events = _sim.events.filter(func(event): return event.kind != "build")
+		if demolish:
+			# Membuka lembar menghapus sesi sebelumnya. Rekam sesudahnya.
+			_hud._toggle_sheet("Bangun")
+			_hud._actions.open_demolition_receipt()
+		_sim.events = _sim.events.filter(func(event): return event.kind not in ["build", "destroy"])
 		cfg.count = sb.run_count() if fence else 1
 		_history.record_build(_engine, before, cfg)
 		if not _history.states.is_empty():
 			_show_receipt()
 			return
 		_hud._close_sheet()
+		_hud.set_message(_engine.last_result.text, 2)
 		return
 	if track and not cfg.get("two_points", false) and _history.states.is_empty():
 		_hud._close_sheet()
@@ -867,13 +873,20 @@ func _show_receipt(undone := false) -> void:
 	var index := _history.cursor
 	var plan = _history.plans[index if undone else index - 1]
 	var label := "%d ruas" % plan.count if plan.action == "bangun-pagar" else SimPreview.kind_name(plan.target_kind)
-	sheet.history_text = label + (" dibatalkan" if undone else " terpasang")
+	match plan.action:
+		"hancurkan":
+			var tree: bool = plan.target_kind in ["pohon", "pohon-tanam"]
+			sheet.history_text = label + (" dipulihkan" if undone else (" ditebang" if tree else " dibongkar"))
+		"bangun-pohon":
+			sheet.history_text = "Tanam dibatalkan" if undone else "Pohon ditanam"
+		_:
+			sheet.history_text = label + (" dibatalkan" if undone else " terpasang")
 	sheet.receipt = true
 	_update_status(_sim.player())
 	_hud.set_condition(_sim.player().hunger, _sim.player().fatigue, _sim.player().health)
 	sheet.undo_btn.disabled = index == 0
 	sheet.redo_btn.disabled = index == _history.plans.size()
-	sheet.copy_btn.disabled = index == 0
+	sheet.copy_btn.disabled = index == 0 or plan.action in ["bangun-pohon", "hancurkan"]
 	sb.reset_fence()
 	sb.turns = 0
 	sb.has_spot_override = false
@@ -910,7 +923,7 @@ func _build_command(command: String) -> void:
 		_update_marker_and_ghost()
 		return
 	if command == "copy":
-		if _history.cursor > 0:
+		if not sheet.copy_btn.disabled:
 			sheet.receipt = false
 			_engine.sandbox.copy_build(_history.plans[_history.cursor - 1])
 			_refresh_lock_context(_sim.player())
@@ -918,6 +931,13 @@ func _build_command(command: String) -> void:
 		return
 	var direction := -1 if command == "undo" else 1
 	if _history.step(_engine, direction):
+		if direction < 0:
+			var plan = _history.plans[_history.cursor]
+			if plan.action == "hancurkan":
+				if plan.target_kind == "pohon":
+					_builder.restore_tree_at(plan.at)
+				else:
+					_builder.restore_structure_by_id(plan.building_id)
 		_sync_dynamic_structures()
 		_sync_sun_to_sim()
 		_homes_minute = -1
@@ -932,7 +952,8 @@ func _build_command(command: String) -> void:
 
 func _commit_action(action: String, person_id: int = -1,
 		building_id: int = -1, village: String = "",
-		facing_override: Vector2 = Vector2.ZERO, approved_spot := Vector2.INF) -> void:
+		facing_override: Vector2 = Vector2.ZERO, approved_spot := Vector2.INF,
+		receipt := false) -> void:
 	var me = _sim.player()
 	me.pos = Vector2(_player.global_position.x, _player.global_position.z)
 	var msg = _engine.do_action(action, person_id, building_id,
@@ -941,8 +962,9 @@ func _commit_action(action: String, person_id: int = -1,
 	var result = _engine.last_result
 	# Perubahan pada penerima harus terbaca meski ia di balik tenda.
 	var target_text = String(result.get("target_float_text", ""))
-	if _sheet_open == "Bangun" and (action == "bangun-pagar" or _engine.sandbox.rotatable(action.trim_prefix("bangun-"))) and result.ok:
-		_hud._actions.placed = _engine.sandbox.run_count()
+	if receipt and result.ok:
+		if action == "bangun-pagar":
+			_hud._actions.placed = _engine.sandbox.run_count()
 	else:
 		_hud.set_message(msg if target_text == "" else msg + "\n" + target_text, 2)
 	if not bool(result.get("ok", false)):
