@@ -443,10 +443,10 @@ func _refresh_confirmation() -> void:
 	for btn in [undo_btn, redo_btn, copy_btn]:
 		btn.visible = receipt
 	confirm_btn.visible = not receipt
-	save_btn.visible = not receipt and (prev.has("turns") or (confirming == "bangun-pagar" and (
-		not prev.get("two_points", false) or prev.get("fence_span", Vector2.ZERO) != Vector2.ZERO
-		or prev.get("stakes", []).size() > 1)))
-	save_btn.disabled = fence_progress >= 0
+	# Pertahankan posisi + Ruas ketika ujung pertama selesai digeser.
+	save_btn.visible = not receipt and (prev.has("turns") or confirming == "bangun-pagar")
+	save_btn.disabled = fence_progress >= 0 or (prev.get("two_points", false)
+		and prev.fence_span == Vector2.ZERO and prev.stakes.size() < 2)
 	if changed:
 		_layout()
 		_layout.call_deferred()
