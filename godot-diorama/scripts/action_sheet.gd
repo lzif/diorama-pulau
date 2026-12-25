@@ -411,6 +411,15 @@ func _apply(card: Button) -> void:
 		_hud._close_sheet()
 
 
+## Bongkar dimulai di luar katalog Bangun, tanpa tahap pratinjau.
+func open_demolition_receipt() -> void:
+	confirming = "hancurkan"
+	receipt = true
+	_catalog.hide()
+	_placement.show()
+	_layout.call_deferred()
+
+
 func _refresh_confirmation() -> void:
 	var prev: Dictionary = _hud._previews.get(confirming, {})
 	var ok := bool(prev.get("ok", false))
@@ -422,11 +431,14 @@ func _refresh_confirmation() -> void:
 		_layout()
 		_layout.call_deferred()
 	if receipt:
+		copy_btn.visible = confirming not in ["hancurkan", "bangun-pohon"]
 		rotate_btn.hide()
 		points_btn.hide()
 		cancel_btn.text = "Selesai"
 		_build_title.text = "%s  ·  Tas %d kayu" % [history_text, wood]
 		_build_detail.text = "Waktu dijeda. Gerak mengakhiri riwayat."
+		if confirming == "hancurkan" and not undo_btn.disabled:
+			_build_detail.text = "+1 kayu. Saksi mengingat.\nWaktu dijeda. Gerak mengakhiri riwayat."
 		if not copy_btn.disabled and prev.get("two_points", false):
 			rotate_btn.text = "Awal baru"
 			rotate_btn.disabled = false
@@ -466,6 +478,11 @@ func _refresh_confirmation() -> void:
 		if ok:
 			_build_detail.text = "Siap. Ketuk atau seret untuk menggeser."
 			_build_detail.add_theme_color_override("font_color", TEAL)
+	if confirming == "bangun-pohon":
+		confirm_btn.text = "Tanam"
+		if fence_progress >= 0:
+			confirm_btn.disabled = true
+			_build_detail.text = "Menanam %d%%. Gerak atau Batal untuk berhenti." % fence_progress
 	if (points_btn.visible or prev.has("turns")) and prev.has("cost_resources"):
 		if not prev.get("two_points", false):
 			_build_cost.text = "Total  ·  " + _build_cost.text

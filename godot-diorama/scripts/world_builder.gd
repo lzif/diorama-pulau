@@ -283,7 +283,8 @@ func hide_structure_by_id(building_id: int, pos: Vector2) -> void:
 				best = entry["root"]
 				best_entry = entry
 	if best != null:
-		_hidden_ids[building_id] = true
+		var saved := {"root": best, "visible": best.visible, "shapes": {}, "bodies": {}}
+		_hidden_ids[building_id] = saved
 		best.visible = false
 		# Bangunan hancur tidak menyisakan dinding tak terlihat,
 		# termasuk collider yang anak parent, bukan anak root.
@@ -293,13 +294,32 @@ func hide_structure_by_id(building_id: int, pos: Vector2) -> void:
 		while not stack.is_empty():
 			var node = stack.pop_back()
 			if node is CollisionShape3D:
+				if saved.shapes.has(node):
+					continue
+				saved.shapes[node] = node.disabled
 				(node as CollisionShape3D).disabled = true
 			if node is StaticBody3D:
+				if saved.bodies.has(node):
+					continue
+				saved.bodies[node] = Vector2i(node.collision_layer, node.collision_mask)
 				(node as StaticBody3D).collision_layer = 0
 				(node as StaticBody3D).collision_mask = 0
 			for child in node.get_children():
 				stack.append(child)
 
+
+## Collider desa bisa berada di luar root dan memakai lapisan berbeda.
+func restore_structure_by_id(building_id: int) -> void:
+	if not _hidden_ids.has(building_id):
+		return
+	var saved: Dictionary = _hidden_ids[building_id]
+	saved.root.visible = saved.visible
+	for shape in saved.shapes:
+		shape.disabled = saved.shapes[shape]
+	for body in saved.bodies:
+		body.collision_layer = saved.bodies[body].x
+		body.collision_mask = saved.bodies[body].y
+	_hidden_ids.erase(building_id)
 
 
 func hide_structure_at(pos: Vector2) -> void:

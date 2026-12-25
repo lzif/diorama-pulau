@@ -296,7 +296,7 @@ func set_guide(text: String) -> void:
 func set_work_progress(label_text: String, frac: float) -> void:
 	# Rangkaian tetap di lembar Bangun. Tampilkan progres di baris petunjuk
 	# supaya panel kerja biasa tidak menimpa tombol.
-	if _actions.confirming == "bangun-pagar" or _previews.get(_actions.confirming, {}).has("turns"):
+	if _actions.confirming.begins_with("bangun-"):
 		var percent := roundi(frac * 100) if label_text != "" else -1
 		if percent != _actions.fence_progress:
 			_actions.fence_progress = percent

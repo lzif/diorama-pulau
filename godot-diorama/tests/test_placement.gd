@@ -172,6 +172,88 @@ func _run() -> void:
 		sim.world.mutate_height(-2, 10, -1)
 		_check("pantai" in sb.build_blocker("rumah", Vector2(-3, 10)),
 			"pusat kering, tepi tapak masuk air")
+	await _trees_and_demolition(game)
 	await Ui.release_scene(game)
 	print("PENEMPATAN: %d PASS %d FAIL" % [passes, failures])
 	quit(1 if failures else 0)
+
+
+func _trees_and_demolition(game) -> void:
+	var sim = game._sim
+	var me = sim.player()
+	var hud = game._hud
+	var sheet = hud._actions
+	var engine = game._engine
+	me.wood = 5
+	me.fatigue = 0
+	me.pos = Vector2(0, 13.4)
+	game._player.global_position = Vector3(0, sim.world.height_at(0, 13.4), 13.4)
+	hud._toggle_sheet("Bangun")
+	engine.sandbox.place_point(Vector2(0, 10))
+	game._refresh_lock_context(me)
+	await _settle()
+	Ui.tap(Ui.cell(hud, "bangun-pohon"))
+	await _settle()
+	var before: Dictionary = game._history.capture(engine)
+	Ui.tap(sheet.confirm_btn)
+	game._update_work(0.5)
+	_check(sheet.confirm_btn.disabled and "Menanam" in sheet._build_detail.text,
+		"tanam satu kali selama animasi")
+	game._update_work(4)
+	await _settle()
+	var tree = sim.world.buildings.back()
+	var planted: Dictionary = game._history.capture(engine)
+	_check(sheet.receipt and not sheet.copy_btn.visible and tree.kind == "pohon-tanam"
+		and me.wood == 4 and game._dynamic_nodes.has(tree.building_id), "tanam mendebit satu kayu")
+	Ui.tap(sheet.undo_btn)
+	await _settle()
+	_check(game._history.capture(engine) == before and not game._dynamic_nodes.has(tree.building_id),
+		"urung tanam memulihkan seluruh dunia")
+	Ui.tap(sheet.redo_btn)
+	await _settle()
+	_check(game._history.capture(engine) == planted and game._dynamic_nodes.has(tree.building_id),
+		"ulangi tanam memulihkan pohon tanpa debit ganda")
+	Ui.tap(sheet.cancel_btn)
+	game._on_game_action("hancurkan", -1, tree.building_id)
+	game._update_work(4)
+	await _settle()
+	var felled: Dictionary = game._history.capture(engine)
+	game._build_command("copy")
+	_check(sheet.receipt and not sheet.copy_btn.visible and not engine.sandbox.copying
+		and me.wood == 5 and not game._dynamic_nodes.has(tree.building_id), "tebang tanpa Salin")
+	Ui.tap(sheet.undo_btn)
+	await _settle()
+	_check(game._history.capture(engine) == planted and game._dynamic_nodes.has(tree.building_id),
+		"urung tebang mengembalikan pohon dan menarik kayu")
+	Ui.tap(sheet.redo_btn)
+	await _settle()
+	_check(game._history.capture(engine) == felled and not game._dynamic_nodes.has(tree.building_id),
+		"ulangi tebang persis")
+	Ui.tap(sheet.cancel_btn)
+	for entry in game._builder.roofs:
+		var home = sim.building_by_id(entry.get("building_id", -1))
+		if home == null or home.kind != "rumah" or entry.collider == null:
+			continue
+		var body: StaticBody3D = entry.collider
+		var layer := body.collision_layer
+		var mask := body.collision_mask
+		me.pos = home.pos + Vector2(0, 3.5)
+		game._player.global_position = Vector3(me.pos.x, sim.world.height_at(me.pos.x, me.pos.y), me.pos.y)
+		before = game._history.capture(engine)
+		game._on_game_action("hancurkan", -1, home.building_id)
+		game._update_work(4)
+		await _settle()
+		var demolished: Dictionary = game._history.capture(engine)
+		_check(sheet.receipt and not entry.root.visible and body.collision_layer == 0,
+			"bongkar rumah mematikan collider")
+		Ui.tap(sheet.undo_btn)
+		await _settle()
+		_check(game._history.capture(engine) == before and entry.root.visible
+			and body.collision_layer == layer and body.collision_mask == mask,
+			"urung bongkar memulihkan penghuni, saksi, rumah dan collider")
+		Ui.tap(sheet.redo_btn)
+		await _settle()
+		_check(game._history.capture(engine) == demolished and not entry.root.visible
+			and body.collision_layer == 0, "ulangi bongkar memulihkan hasil tanpa kayu tambahan")
+		return
+	_check(false, "rumah desa untuk uji bongkar")

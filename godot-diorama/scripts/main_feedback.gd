@@ -348,7 +348,8 @@ static func update_marker_and_ghost(owner) -> void:
 			Color(0.98, 0.62, 0.30), 0.0)
 	else:
 		owner._fx.hide_marker()
-	if owner._sheet_open != "Bangun" or owner._ghost_build_kind == "" or owner._hud._actions.receipt:
+	if owner._sheet_open != "Bangun" or owner._ghost_build_kind == "" or owner._hud._actions.receipt \
+			or (owner._ghost_build_kind == "pohon" and owner._work.active):
 		owner._fx.hide_ghost()
 	elif owner._ghost_build_kind in ["tanah-naik", "tanah-turun"]:
 		var resolved = owner._engine.resolver.resolve(owner._ghost_build_kind,
