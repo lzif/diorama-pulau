@@ -19,6 +19,10 @@ static func attach(rig: Skeleton3D, kirana: bool) -> void:
 	var body := Node3D.new()
 	body.name="Figure"
 	rig.add_child(body)
+	# Keep the overrides alive until every child instance has been released.
+	# The headless renderer can still query them while freeing sibling meshes.
+	var materials: Array[ShaderMaterial] = []
+	body.set_meta(&"_figure_materials",materials)
 	for mesh: MeshInstance3D in original.get_children():
 		mesh.owner=null
 		original.remove_child(mesh)
@@ -33,6 +37,7 @@ static func attach(rig: Skeleton3D, kirana: bool) -> void:
 			mat.resource_name=mesh.mesh.surface_get_material(i).resource_name
 			mat.set_shader_parameter("kirana",kirana)
 			mat.set_shader_parameter("region",["Skin","Limb","Nail","Satin","Strap"].find(mat.resource_name))
+			materials.append(mat)
 			mesh.set_surface_override_material(i,mat)
 	source.free()
 
