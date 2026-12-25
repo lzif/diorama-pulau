@@ -1,0 +1,44 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+Import VRM: res://naia/naia.vrm ----------------------
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+Eyes Blink default=0.0 values=[0.0, 0.5, 1.0, 0.0]
+Face JawWidth default=0.0 values=[0.0, 0.5, 1.0, 0.0]
+Blouse off/on res://addons/Godot-MToon-Shader/mtoon_cull_off.gdshader bones=18
+Glance Head degrees=8.41960577949963 blink=1.00000023841858 PASS
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+Import VRM: res://naia/naia.vrm ----------------------
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+Eyes Blink default=0.0 values=[0.0, 0.5, 1.0, 0.0]
+Face JawWidth default=0.0 values=[0.0, 0.5, 1.0, 0.0]
+Blouse off/on res://addons/Godot-MToon-Shader/mtoon_cull_off.gdshader bones=18
+Glance Head degrees=8.41960577949963 blink=1.00000023841858 PASS
+back.png identical after reimport
+blink.png identical after reimport
+blouse.png identical after reimport
+front.png identical after reimport
+glance.png identical after reimport
+half.png identical after reimport
+jaw.png identical after reimport
+profile.png identical after reimport
+quarter.png identical after reimport
+LAYOUT CHECK: 204 footprint, 0 overlap
+shots-naia-1b/plaza.png (-25.69011, 4.962141, -3.821098) OK
+SHA-256
+c5145e72b02483f09266fcac422b5fcd765a16e523ffe18622081513ddfa6197  art/naia/naia.blend
+0efbb287b9b18eeedce6d83a162cb9f604c96d86d71275f50b2c8b9a256d80b9  godot-diorama/naia/naia.vrm
+0dbb9bab586a5d45fb4ea9aa99bd9e1fb1b0d289e7835b0a559879531189d872  shots-naia-1b/back.png
+c96f20826f9ab8f431d391405f775ed173c3adb7fbd675838d7ae924d8316493  shots-naia-1b/blink.png
+5dff0de7a3af484e24aa9f0f0facc9dda46a6fc87ed1dccdc87850090dd46e8e  shots-naia-1b/blouse.png
+76eab77381afbd83e6f40e34e469f8dfd44f7551a2e5d56e867262b20c0490ae  shots-naia-1b/front.png
+9be49892d1d7cc06d18a203a16387e5753682378db0308360202cace77a2b49b  shots-naia-1b/glance.png
+3332645e721b3c17dfd57e08690f109171bd91fa7c263fbaf270de070f387947  shots-naia-1b/half.png
+119dba2d72599aadf85a5932545d8e6a48a8575d5303cfd00f44e5c074612f48  shots-naia-1b/jaw.png
+933a7ad021f0ce4860b3e22c5882ca2138ee0e8ad9537620da35b20c603cb855  shots-naia-1b/plaza.png
+4ec8709e19e95eba48b28b4e088785a820c945554314198c66147be126aa5e53  shots-naia-1b/profile.png
+c5d1d08b3db2b421be5bc39db0ca0c29e41e3cc0242e3bcbcdf94072c7298cc6  shots-naia-1b/quarter.png
