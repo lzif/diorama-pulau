@@ -164,6 +164,15 @@ func pose_review(gallery: bool) -> void:
 	await capture("sangga-rayu")
 	tap("phase1")
 	advance(60)
+	# Compare silhouettes along the full shot's horizontal axis, in metres.
+	var across: Vector3 = scene.camera.global_basis.x
+	var shoulder: Vector3 = naia.joint("RightUpperArm")
+	var glove: Vector3 = kirana.contacts.Right - shoulder
+	check(glove.length()<.1 and glove.dot(across)<-.025,"Sarung tangan di luar bahu")
+	var feet := [naia.joint("RightFoot"),naia.joint("LeftFoot"),
+			kirana.joint("RightFoot"),kirana.joint("LeftFoot")]
+	for i in range(1,feet.size()):
+		check(across.dot(feet[i]-feet[i-1])>.20,"Jarak kaki Sangga %d"%i)
 	await capture("sangga-gesek")
 	if gallery:
 		await strip("gerak-sangga",14)

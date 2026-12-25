@@ -140,10 +140,10 @@ func pose(beat: float, time: float, drive: float, ease: float, gap: float, blend
 		var step_out := Vector3(sign_x*(.233+.045*s*sign_x),foot.y,.14*sign_x*s-.018*sign_x)
 		foot = foot.lerp(step_out,pivot)+Vector3.UP*.031*sin(PI*pivot)
 		knee = knee.lerp(Vector3(-sign_x*.85,0,s*sign_x*(.67 if rear else .26)),meet)
-		var anchor := Vector3(.236+s*.148,foot.y,.014+s*.143) if rear else Vector3(-.225+s*.081,foot.y,.13-s*.137)
+		var anchor := Vector3(.303+s*.129,foot.y,.014+s*.143) if rear else Vector3(-.306+s*.117,foot.y,.13-s*.137)
 		var plant := smoothstep(0.,.78,support) if leading else smoothstep(.24,1.,support)
 		foot = foot.lerp(anchor,plant)+Vector3.UP*.024*sin(PI*plant)
-		knee = knee.lerp(Vector3(-.65 if rear else 1.72,0,1.+s*.13),support)
+		knee = knee.lerp(Vector3(.04 if rear else 1.72,0,1.+s*.13),support)
 		reach(side,false,foot,knee,facing*Basis(Vector3.UP,s*.13))
 	face(t,time,drive,ease,breath,blend,meet,support)
 
@@ -229,14 +229,14 @@ func arms(pair: Array, beat: float, drive: float, ease: float, blend: float, mee
 		contact = contact.lerp(high,meet)+sweep*sin(PI*meet)
 		elbow = elbow.lerp(pivot_pole,meet)
 		if support>0.:
-			# Wrap the far arm around the shoulder blade, the near arm
+			# Curl the far hand around the outer shoulder, the near arm
 			# around the waist. Naia holds the shoulder and the glove.
 			var hold: Vector3
 			var palm: Basis
 			var support_pole: Vector3
 			if rear and s<0:
-				hold = naia.joint("LeftUpperArm")+Vector3(-.067,-.047,-.035)
-				palm = palm_basis(s,Vector3(-.27,.21,-1.),Vector3(-1,.23,0))
+				hold = naia.joint("RightUpperArm")+Vector3(-.046,-.025,-.064)
+				palm = palm_basis(s,Vector3(-1.,.05,.22),Vector3(.22,-.29,1.))
 				support_pole = Vector3(-.26,-.81,-1.)
 			elif rear:
 				hold = hip+Vector3(-.041,.192+lift*.45,.094)
