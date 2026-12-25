@@ -1,33 +1,35 @@
-# Integrasi main · Diorama Pulau Tes 0.18.0
+# Diorama Pulau Tes 0.19.0
 
-## Merge dan konflik
+## Integrasi dan konflik
 
-Setelah fetch, `origin/lane/e-iki-overhaul` cocok dengan `8092c9df3044dc35a371f92b46ffaa7a2871767d` dan `origin/main` dengan `34a329bd030b4ed2dfc97fbaafe5a997a2159fe4`. Branch `lane/e-integrasi-main` dibuat dari yang pertama. Merge [f0d2ee4](https://github.com/lzif/diorama-pulau/commit/f0d2ee42bab4e7e6dc2a2166e5402f24c7cc0ac6) memiliki kedua induk tersebut dalam urutan itu. Basis bersama `1139a79`.
+Pemeriksaan langsung ke origin, fetch dan merge-base mengonfirmasi `main` di `34a329bd030b4ed2dfc97fbaafe5a997a2159fe4` dan `lane/e-iki-overhaul` di `615bbfb35e620eabce8f018ed8c271d9d1d294c8`. Tag v0.18.0 juga menunjuk ke 615bbfb. GitHub mencatat APK 0.18.0 berukuran 49.776.956 byte dengan SHA-256 yang cocok dengan salinan lokal.
 
-**Nol konflik teks.** Git menggabungkan lima berkas bersama secara otomatis. Tidak ada pemilihan satu sisi secara menyeluruh.
+Branch `lane/e-merge-main` dibuat dari origin/main. [Merge b7ef0a8](https://github.com/lzif/diorama-pulau/commit/b7ef0a888555360b7ecbadd7cbaa90f409007805) memiliki kedua induk di atas dalam urutan itu. **Nol konflik.** Main sudah merupakan ancestor overhaul sehingga tidak ada bagian berkas yang perlu dipilih atau diselesaikan manual. Pohon Git hasil merge identik dengan 615bbfb.
 
-| Berkas bersama | Hasil yang dipertahankan |
+- Dibandingkan main, kode HUD, panel aksi, pagar diagonal, rangkaian dan navigasi di scripts/sim tetap utuh. Perbedaan dalam scripts terbatas pada camera_rig.gd untuk ruang panel dan pemulihan offset, main.gd untuk pembingkaian Kuasa dan main_feedback.gd untuk petunjuk avatar slot.
+- Empat pose dan kontrolnya tetap seperti di 615bbfb. Tidak ada perubahan gameplay, rig atau save untuk rilis ini. Versi Android Tes dan override poles naik dari 0.18.0 (41) ke 0.19.0 (42). Preset Android biasa tetap 0.14.0 (37).
+- Kedua workflow menerima push branch kerja. Godot Mobile juga menerima push main dan memeriksa versi baru. CI mengekspor APK tanpa tanda tangan untuk pemeriksaan internal. Rilis menggunakan preset Android Tes bertanda tangan.
+
+## Bukti visual pada ukuran HP
+
+Saya membuka 12 PNG baru dari Godot 4.8 Vulkan Mobile di Xvfb dengan llvmpipe. Gambar potret 390×844 dan lanskap 844×390. Sentuhan disimulasikan.
+
+| Tampilan | Penilaian |
 | --- | --- |
-| PROGRESS.md dan godot-diorama/README.md | Catatan kedua jalur tetap ada. |
-| scripts/camera_rig.gd | Jarak aman, sudut dan bidang pandang Bangun dari main serta offset panel bawah dan samping dari E. |
-| scripts/main.gd | Input, konfirmasi, biaya, pembatalan dan kelanjutan pagar dari main serta pembingkaian Kuasa dari E. |
-| scripts/main_feedback.gd | Penempatan pagar dari main dan petunjuk tanpa sebutan tudung hijau untuk avatar slot dari E. |
+| [Ghost diagonal](cek/merge-main-019/ghost.png) | Pratinjau hijau toska dan kedua cincin terlihat. Panel bawah terpisah dari rel. Panjang 3,76 m, sudut 29°, 4 kayu, 60 mnt, lelah +8 dan Pasang terbaca. Label status di kiri atas kecil dan kabur. |
+| [Rangkaian](cek/merge-main-019/run.png) | Panel menyebut 2 ruas dan lelah +16. Kayu terpasang, ruas kuning terkunci dan ujung toska bisa dibedakan. Ruas kuning di kanan tampak sangat pendek dari sudut ini. |
+| [Sesudah Pasang](cek/merge-main-019/placed.png) dan [HUD](cek/merge-main-019/hud.png) | Panel melaporkan 2 ruas terpasang dan sisa 4 kayu. Setelah Selesai, analog dan aksi Bicara kembali. Lingkaran efek melintasi rel sesaat. |
+| Peluk [potret](cek/merge-main-019/peluk.png) · [lanskap](cek/merge-main-019/peluk-lanskap.png) | Tangan bertumpuk di pinggang, jari sisi jauh hanya tampak sebagian. |
+| Rangkul [potret](cek/merge-main-019/rangkul.png) · [lanskap](cek/merge-main-019/rangkul-lanskap.png) | Tangan di bahu dan pertemuan telapak dekat gelang terbaca. Sepatu berdekatan. |
+| Tatap [potret](cek/merge-main-019/tatap.png) · [lanskap](cek/merge-main-019/tatap-lanskap.png) | Telapak terangkat bertemu di antara kedua badan. Jari saling menutupi. Rambut hampir bersentuhan di fase Gesek. |
+| Sangga [potret](cek/merge-main-019/sangga.png) · [lanskap](cek/merge-main-019/sangga-lanskap.png) | Kontak di pinggang terlihat, tangan belakang tersembunyi sebagian dan siluet kaki bertumpuk. |
 
-Tidak ada perubahan manual pada gameplay, aset, rig atau adegan. Penyesuaian integrasi meliputi pemicu kedua workflow, versi preset Android Tes dan pemeriksaan versi CI, tes lintas mode, laporan dan bukti visual. Preset Android biasa tetap terpisah. Tidak ada autoload baru. Skema dunia tetap 10. Pagar menyimpan fence_dx dan fence_dz bila perlu, dengan dukungan pagar horizontal lama dan fence_vertical. Album karakter tetap terpisah dari save dunia.
+Pada bingkai Penuh, wajah dan kaki masuk layar. UI tidak menutup wajah di kedua orientasi. Tidak terlihat tembus badan yang mencolok di sampel ini. Tumpang tindih jari dan kaki membuat clipping kecil sulit dipastikan. Uji jarak telapak hanya mengukur jarak ke target rig, sehingga tidak menjamin permukaan model bebas penetrasi di setiap frame.
 
-## Hasil lokal
+## Uji lokal
 
-- Godot 4.8 stable, data uji terisolasi. Impor, menu Tes, adegan mandiri, 36 skrip tests/test_*.gd dan naia/test_chain.gd lulus. Termasuk 177 pemeriksaan simulasi, 28 diagonal, 13 rangkaian dan 13 navigasi. Uji A* mencakup 1.800 rute tanpa menyentuh rel atau tiang, jalan memutar, celah dan tujuan tertutup.
-- Tes baru [test_menu_pulau.gd](godot-diorama/tests/test_menu_pulau.gd) lulus 8 pemeriksaan. Buka Sangga, kembali, bangun dua ruas lewat sentuhan di Pulau dengan karakter slot 001, tutup Bangun, kembali ke adegan lalu buka Pulau biasa. Kamera berpindah tanpa sisa sentuhan. Kedua ruas termuat dari disk dengan arah dan penghalang navigasi yang tepat.
-- Vulkan Mobile dengan llvmpipe di Xvfb lulus di 390×844 dan 844×390. Empat pose, fase, pergantian pose, busana, tempo, jeda, orbit, cubit, pemulihan sudut dan keluar diuji. Uji potret juga membuka Studio, Plaza, Pulau dan slot 001.
-- Pada uji visual tambahan, simulasi yang dibekukan menyisakan peringatan lama setelah uji pembatalan. Saya mengulang dengan simulasi aktif. Mengambil koordinat segera setelah memindahkan pemain menghasilkan 3,75 m dan tujuh kegagalan pada perbandingan terhadap posisi tetap. Setelah menunggu 25 frame agar kamera stabil sebelum memproyeksikan titik, hasilnya 3,76 m dan seluruh 24 pemeriksaan lulus tanpa mengubah kamera atau toleransi. Tangkapan akhir memakai simulasi aktif dan waktu kerja dipercepat melalui skrip uji.
-
-## Penilaian visual
-
-Saya membuka hasil render langsung pada lebar HP.
-
-- [Ghost diagonal](cek/integrasi-main/ghost.png) memperlihatkan kedua cincin ujung, panjang 3,76 m dan sudut 29°. Panel biaya serta tombol Pasang tidak menutupi rel. Label status kiri atas kecil dan agak kabur.
-- [Rangkaian](cek/integrasi-main/run.png) membedakan pagar kayu, ruas terkunci kuning dan ujung hijau. Ruas pendek di kanan tampak rapat dari sudut ini. [Dua ruas terpasang](cek/integrasi-main/placed.png) menyisakan 4 kayu. [HUD setelah Selesai](cek/integrasi-main/hud.png) kembali menampilkan analog dan aksi. Lingkaran efek sempat melintasi pagar.
-- [Peluk](cek/integrasi-main/peluk.png), [Rangkul](cek/integrasi-main/rangkul.png), [Tatap](cek/integrasi-main/tatap.png) dan [Sangga](cek/integrasi-main/sangga.png) menampilkan dua wajah serta kaki dalam bingkai Penuh. Pada Rangkul tangan bertemu dekat gelang. Di Sangga tangan belakang tersembunyi dan siluet kaki berdekatan. [Kontrol lanskap](cek/integrasi-main/kontrol-lanskap.png) berada di kanan, terpisah dari tubuh. Dalam potret tombol berada di atas dan bawah. Tidak terlihat panel menutup wajah pada sampel ini.
-
-Pengujian memakai input sintetis. Instalasi, launcher, sentuhan fisik, performa dan perilaku di berbagai GPU Android belum diuji di HP.
+- Godot 4.8 stable dengan XDG_DATA_HOME terpisah untuk setiap tes. Impor, menu Tes, adegan mandiri, 36 skrip `tests/test_*.gd` dan `naia/test_chain.gd` lulus. Proses pembungkus pertama berakhir dengan status 143 saat tes resume. Log resume selesai dengan 106 lulus. Saya mengulang resume untuk memeriksa kode keluar dan menjalankan seluruh sisa suite secara terpisah.
+- Termasuk 177 pemeriksaan simulasi, 28 diagonal, 13 rangkaian, 13 navigasi dengan 1.800 rute dan 8 pemeriksaan lintas mode. [Tes lintas mode](godot-diorama/tests/test_menu_pulau.gd) membuka Sangga, keluar ke Pulau slot 001, memasang pagar, memeriksa pemulihan kamera dan pergantian mode serta memuat ulang dua ruas beserta arah dan navigasinya.
+- Uji tambahan untuk tangkapan pagar lulus 24 pemeriksaan. Simulasi aktif, posisi pemain diatur, kamera diberi 25 frame untuk stabil sebelum proyeksi dan waktu kerja dipercepat. Batal, biaya, collider, save pagar lama, sambungan, tabrakan, Urung, Pasang, Selesai dan kembali ke adegan diperiksa.
+- `naia/duet/review.gd` lulus pada dua orientasi. Empat pose, tiga fase, semua arah pergantian pose, pergantian di tengah gerak, busana, tempo, jeda, orbit, cubit, sudut kamera, Keluar dan Kembali diperiksa. Galat maksimum titik telapak terhadap target sekitar 0,00000031 m. Potret juga membuka Studio, Plaza, Pulau dan slot. `naia/figure_review.gd` lulus untuk Naia dan Kirana di 576×324.
+- Tidak ditemukan regresi gabungan yang perlu diperbaiki. Instalasi, pembaruan, ikon launcher, sentuhan, performa dan rendering pada Android fisik belum diuji.
