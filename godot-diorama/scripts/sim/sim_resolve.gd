@@ -323,7 +323,7 @@ func _resolve_person_action(r: Dictionary, me, action: String,
 			r["desc"] = "%s, %s, lagi %s" % [nm, near.job, near.activity]
 			var hint: String = e.dialogue.repair_hint(near, me.person_id)
 			if hint != "":
-				if e.dialogue.pending(near, me.person_id).is_empty():
+				if e.dialogue.pending(near, me.person_id).is_empty() and not e.dialogue.outstanding(near, me.person_id).is_empty():
 					hint = "Dengar permintaan " + nm
 				r["desc_short"] = hint
 				r["desc"] = hint

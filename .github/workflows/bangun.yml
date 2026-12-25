@@ -1,7 +1,7 @@
 name: Bangun dan navigasi
 on:
   push:
-    branches: [main, lane/e-ronde10, lane/e-ronde9, lane/e-ronde8, lane/e-ronde7, lane/e-polish-ronde6, 'lane/d-*', lane/e-integrasi-main, lane/e-iki-overhaul, lane/e-merge-main]
+    branches: [main, lane/e-ronde11, lane/e-ronde10, lane/e-ronde9, lane/e-ronde8, lane/e-ronde7, lane/e-polish-ronde6, 'lane/d-*', lane/e-integrasi-main, lane/e-iki-overhaul, lane/e-merge-main]
     paths:
       - '.github/workflows/bangun.yml'
       - '.github/workflows/poles.yml'

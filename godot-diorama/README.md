@@ -1,8 +1,8 @@
 # Diorama Pulau — Godot 4 Android
 
-## Android Tes 0.28.0 · Code 51
+## Android Tes 0.29.0 · Code 52
 
-**Pembaruan dari v0.21.0 sampai v0.27.0** bisa dipasang langsung. Pengguna v0.20.0
+**Pembaruan dari v0.21.0 sampai v0.28.0** bisa dipasang langsung. Pengguna v0.20.0
 perlu membaca [batas migrasi progres](#pembaruan-apk-tes-dan-progres)
 sebelum memasang.
 
@@ -43,6 +43,18 @@ ajakan. Denda faksi tetap berlaku. Bantuan baru mungkin diperlukan karena
 ingatan memudar. Riwayat Ambil sebelum 0.28.0 tidak menyimpan jenis
 barang pada pemilik sehingga tetap mengikuti peluruhan lama.
 
+Sejak 0.29.0, perdamaian dengan pemilik menghentikan penyebaran kabar
+pengambilan itu. Selama pemilik masih hidup dan mengingat perdamaian,
+pilih **Bicara** pada saksi yang absen atau pendengar rumor yang sama.
+Mereka mencabut tuduhannya satu per satu. **Kisah** menunjukkan siapa
+yang bisa diajak ikut. Janji yang ditepati memperpanjang kesempatan ini
+selama penerima masih mengingat janji dan pemberian pada hari itu.
+
+Di **Kronik**, ketuk **Rincian** untuk membaca setiap gelar ketika beberapa
+gelar dicatat pada hari yang sama. **Ringkas** kembali ke rekap harian.
+Saat krisis, lihat hasil kerja yang bisa diperoleh dengan alat saat ini,
+jeda ladang dan hari ketika kepercayaan desa terancam turun lagi.
+
 **Kisah** menunjukkan sisa waktu, jarak penerima, dan tempat membeli
 pangan. Ketika desa krisis, cek selisih terhadap ambang 22 pangan di
 **Kronik**. Bantu Kerja di ladang atau jual pangan ke lapak setempat.
@@ -54,8 +66,8 @@ dan Sisi atau seret adegan untuk melihat tumpuan dari arah lain.
 **Antarwarga** memperlihatkan panutan, keluarga, perawatan serta bantuan
 balik saat kumpul sore. **Reputasi** menampilkan jumlah anggota dan empat
 nilai per faksi untuk tokohmu. Perubahan terakhir dari interaksi seperti
-Bicara, Beri dan Ambil dicatat mulai 0.27.0. Bonus menepati janji dihitung
-sesudah pemberian. Aksi tanpa catatan sebab menghapus keterangan lama
+Bicara, Beri dan Ambil dicatat mulai 0.27.0. Bonus menepati janji dan
+pemberian tampil sebagai satu perubahan sejak 0.29.0. Aksi tanpa catatan sebab menghapus keterangan lama
 ketika mengubah nilai.
 
 [Perbandingan visual dan tangkapan mode](../shots-poles/) direkam di

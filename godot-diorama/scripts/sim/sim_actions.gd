@@ -49,13 +49,14 @@ func _give_take(action: String, me, near) -> String:
 		if item != "makanan" or not e.promises.active_for(near):
 			repayment = e.dialogue.repay(me, near, item)
 		var gift := "%s memberi %s kepada %s." % [me.display_name, item, near.display_name]
-		state.add_reputation(near.faction, me.person_id, 0, 1.0, 2.0, -1.0,
-			"Beri %s ke %s" % [item, near.display_name])
+		var promise_result: String = e.promises.delivered(me, near) if item == "makanan" else ""
+		if promise_result.is_empty():
+			state.add_reputation(near.faction, me.person_id, 0, 1.0, 2.0, -1.0,
+				"Beri %s ke %s" % [item, near.display_name])
 		state.remember(near, "beri", me.person_id, 2.0, gift)
 		# Melihat pemberian tidak sama dengan menerima. Saksi tidak bisa
 		# langsung diajak ikut dan penerima tidak dihitung dua kali.
 		state.witness(me.pos, "lihat-beri", me.person_id, 0.8, gift, state.GIFT_RADIUS, near.person_id)
-		var promise_result: String = e.promises.delivered(me, near) if item == "makanan" else ""
 		return "Kamu memberi %s ke %s." % [item, near.display_name] + promise_result + repayment
 	state.add_reputation(near.faction, me.person_id, 1.5, -1.0, -1.5, 2.0,
 		"Ambil %s dari %s" % [item, near.display_name])

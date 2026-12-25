@@ -97,7 +97,10 @@ func recovery(near, observer) -> void:
 	s.minute_of_day = 1439
 	e.tick()
 	near.pos = me.pos + Vector2(1.8, 0)
-	check("Bicara untuk berdamai" in await read("Kisah", "damai"), "Besok bisa berdamai")
+	var peace := await read("Kisah", "damai")
+	check("Bicara untuk berdamai dengan pemilik" in peace and
+		peace.find(near.display_name, peace.find("Perbaiki hubungan")) < peace.find("dengan pemilik"),
+		"Pemilik terpisah dari saksi saat berdamai")
 	hud._close_panel()
 	await Fixture.refresh(game, near)
 	hud.open_target()
@@ -113,6 +116,52 @@ func recovery(near, observer) -> void:
 	check(not "Kita berdamai" in e.do_action("bicara", id), "Damai tidak berulang")
 	hud._open_panel("Kronik")
 	check("berdamai" in await read("Kronik", "berdamai"), "Damai masuk kronik")
+	check(not dialogue.confirmation(witness, actor).is_empty(), "Saksi absen bisa bertanya sesudah pemilik berdamai")
+	check(Save.save(s, PATH) == OK, "Simpan konfirmasi pemilik")
+	restored = SimEngine.new(SimState.restore(Save.load_dict(PATH), game._world.occupied))
+	var absent = restored.state.person_by_id(witness.person_id)
+	var proof: Dictionary = restored.dialogue.confirmation(absent, actor)
+	check(not proof.is_empty() and proof.owner.person_id == id, "Konfirmasi bertahan saat dimuat")
+	if not proof.is_empty():
+		var event: int = proof.memory.rumor_id
+		check(restored.dialogue._source_by_id(event).is_empty(), "Kabar lama berhenti menyebar")
+		proof.memory.rumor_id = event + 1000
+		check(restored.dialogue.confirmation(absent, actor).is_empty(), "Kejadian lain tidak dicabut")
+		proof.memory.rumor_id = event
+		proof.memory.actor = actor + 1000
+		check(restored.dialogue.confirmation(absent, actor + 1000).is_empty(), "Pelaku lain tidak menerima konfirmasi")
+		proof.memory.actor = actor
+		proof.memory.kind = "rumor"
+		proof.memory.origin_kind = "rumor"
+		check("Tuduhanku kucabut" in restored.dialogue.greeting(absent, restored.state.player()),
+			"Rumor dapat diluruskan tanpa memberi barang")
+	witness.pos = me.pos + Vector2(1.5, 0)
+	witness.loyalty = 1
+	witness.follows_id = -1
+	witness.busy_until_tick = s.tick_count + 300
+	check("kabar damai" in await read("Kisah", "kabar"), "Kisah menunjukkan saksi")
+	await read("Faksi", "kabar-relasi")
+	hud._close_panel()
+	me.wood = 1
+	e.do_action("beri-kayu", witness.person_id)
+	check(not e.followers.can_follow(witness, me), "Hadiah tidak mencabut tuduhan saksi")
+	s.events.clear()
+	hud._toast_queue.clear()
+	hud._show_next_toast()
+	await Fixture.refresh(game, witness)
+	hud.open_target()
+	await capture("kartu-kabar")
+	hud._close_sheet()
+	msg = e.do_action("bicara", witness.person_id)
+	check("mau ikut" in msg and e.followers.can_follow(witness, me), "Kabar damai membuka ajakan yang tertahan")
+	check(dialogue.accusation_for(witness, actor).is_empty() and not dialogue.pending(observer, actor).is_empty(),
+		"Hanya saksi yang diajak bicara mencabut tuduhan")
+	hud.set_message(msg, 2)
+	await capture("saksi")
+	check(not "Kau sudah berdamai" in e.do_action("bicara", witness.person_id), "Konfirmasi hanya sekali")
+	hud._open_panel("Kronik")
+	check("Klarifikasi" in await read("Kronik", "klarifikasi"), "Klarifikasi dicatat")
+
 	# Persiapan krisis dan pemulihan lewat transaksi satu lot pangan.
 	var stall = s.world.find_kind("pasar", "A")
 	s.field_by_village.A = 20.25
@@ -122,7 +171,25 @@ func recovery(near, observer) -> void:
 	me.pos = stall.pos + Vector2(stall.radius + 1, 0)
 	check(Journal._stock(21.999) < 22 and Journal._stock(20.25) == 20.25, "Stok di bawah ambang tidak dibulatkan ke atas")
 	check("Kurang 1,75" in await read("Kisah", "krisis"), "Selisih dari ambang krisis")
-	check("Jual 2 pangan" in await read("Kronik", "stok"), "Jual sesuai penawaran desa")
+	var crisis := await read("Kronik", "stok")
+	check("Jual 2 pangan" in crisis and "cukup untuk pulih" in crisis and "H%d" % (s.day + 3) in crisis,
+		"Penawaran desa, proyeksi dan risiko krisis")
+	s.wood_by_village.A = 0
+	me.fatigue = 95
+	hud._open_panel("Kronik")
+	crisis = await read("Kronik", "lelah")
+	check("Tidur dulu" in crisis and "Jual ditutup" in crisis, "Syarat bantuan yang belum terpenuhi")
+	s.wood_by_village.A = 16
+	me.fatigue = 20
+	var key := "bantu:" + str(s.world.find_kind("ladang", "A").building_id)
+	s.action_cooldowns[key] = s.tick_count + 40
+	me.food = 0
+	hud._open_panel("Kronik")
+	crisis = await read("Kronik", "jeda-ladang")
+	check("Kembali mulai " + e.promises.deadline_text(40) in crisis and "Bekal kurang" in crisis,
+		"Jeda dan kekurangan bekal terbaca")
+	s.action_cooldowns.erase(key)
+	me.food = 2
 	e.do_action("jual-pangan", -1, stall.building_id)
 	check(e.last_result.ok and not s.tension_food and s.tension_help == 1,
 		"Jual memulihkan lumbung")
@@ -156,7 +223,12 @@ func recovery(near, observer) -> void:
 	check(e.last_result.ok and near.follows_id == actor, "Ajakan setelah damai dan bantuan baru")
 	near.hunger = 30
 	near.food = 2
-	check("Bekal tertahan" in await social(0, "pengikut"), "Batas bantuan pengikut")
+	var followers := await social(0, "pengikut")
+	check("Bekal tertahan" in followers, "Batas bantuan pengikut")
+	check(not "Baik 0  ·" in followers and not "Buruk 0  ·" in followers, "Kesan kecil dibedakan dari nol")
+	check("Bekal tertahan" in await social(2, "tertahan"), "Pengikut terdampak dalam reputasi")
+	hud._panel_scroll.scroll_vertical = 9999
+	await capture("tertahan-bawah")
 
 
 func _run() -> void:
@@ -202,6 +274,11 @@ func _run() -> void:
 	text = await read("Kisah", "aktif")
 	check("2/6" in text and near.display_name in text and engine.promises.deadline_text() in text,
 		"Janji menampilkan penerima dan tenggat")
+	var key_give := "beri-makanan:" + str(near.person_id)
+	s.action_cooldowns[key_give] = s.tick_count + 20
+	hud._open_panel("Kisah")
+	check("mulai " + engine.promises.deadline_text(20) in await read("Kisah", "jeda-beri"), "Jeda pemberian")
+	s.action_cooldowns.erase(key_give)
 	text = await read("Gelar", "progres")
 	check("0/6" in text and "14,6 / 15" in text, "Pecahan tepat dan gelar warga terpisah")
 	check("Bicara hari ini" in await read("Faksi", "faksi"), "Pertemuan")
@@ -237,7 +314,16 @@ func _run() -> void:
 		not engine.followers.can_follow(observer, me), "Melihat pemberian bukan menerimanya")
 	check(s.memory_score(near, me.person_id) == 5 and engine.followers.can_follow(near, me),
 		"Penerima dihitung sekali dan bisa diajak ikut")
-	check("Bonus janji" in Journal.page(engine, "Faksi", "Reputasi"), "Bonus tercatat")
+	var rep := Journal.page(engine, "Faksi", "Reputasi")
+	check("Bonus janji" in rep and "Hormat +2" in rep and "Sayang +2" in rep, "Bonus dan pemberian tergabung")
+	check(Save.save(s, PATH) == OK, "Simpan janji tepat waktu")
+	restored = SimEngine.new(SimState.restore(Save.load_dict(PATH), game._world.occupied))
+	var recipient = restored.state.person_by_id(near.person_id)
+	for day in 3:
+		restored.economy._memory_decay_daily()
+		check(restored.followers.can_follow(recipient, restored.state.player()) == (day < 2),
+			"Ingatan serah terima dan janji bersama bertahan dua hari")
+
 	check(engine.last_result.ok and s.food_promise == null, "Serah terima lewat aksi")
 	for key in Journal.STEPS:
 		s.onboarding_done[key] = true
@@ -246,6 +332,15 @@ func _run() -> void:
 	check("menepati" in text and "Selesai" in text and "6/6" in text, "Janji selesai")
 	text = await read("Kronik", "kronik")
 	check(text.find("menepati") < text.find("berjanji"), "Terbaru di atas")
+	check("2 gelar" in text and not "Tangan Berkah" in text, "Ringkas gelar per hari")
+	Ui.tap(hud._menu.title_detail)
+	text = await read("Kronik", "rincian")
+	check("Tangan Berkah" in text and "Tetangga Baik" in text, "Rincian mengembalikan catatan asli")
+	Ui.tap(hud._menu.title_detail)
+	check("2 gelar" in await read("Kronik", "ringkas"), "Ringkas kembali")
+	await read("Faksi", "bonus-relasi")
+	await social(2, "bonus")
+	await social(0, "bonus-kembali")
 	text = await read("Gelar", "gelar")
 	hud._panel_scroll.scroll_vertical = 9999
 	await capture("syarat")
