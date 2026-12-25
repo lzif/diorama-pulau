@@ -267,6 +267,13 @@ static func bind_placement(owner) -> void:
 	var hud = owner._hud
 	var sb = owner._engine.sandbox
 	hud.build_kind_hover.connect(func(kind: String) -> void:
+		# Panel konfirmasi lebih pendek dari katalog. Kembalikan ruang
+		# di atas atap tanpa mengubah jarak kamera atau arah pemain.
+		if hud._sheet_open == "Bangun" and not owner._panel_open:
+			if sb.rotatable(kind):
+				owner._camera_rig.clear_frame()
+			elif sb.rotatable(owner._ghost_build_kind):
+				owner._camera_rig.frame_bottom_sheet()
 		owner._ghost_build_kind = kind
 		if kind == "" and sb.turns != 0:
 			sb.turns = 0
@@ -326,8 +333,9 @@ static func update_marker_and_ghost(owner) -> void:
 			var nav = owner._engine.nav
 			var site = nav.sites.get(b)
 			if site != null and b.kind != "tembok":
-				var color := Color("ef503b") if nav.is_solid_at(site.door) else Color("ffc24c")
-				owner._fx.set_marker(site.door, 0.48, color, 0.62)
+				var blocked: bool = nav.is_solid_at(site.door)
+				var color := Color("ef503b") if blocked else Color("ffc24c")
+				owner._fx.set_marker(site.door, 0.48, color, 0.0 if blocked else 0.62, blocked)
 			else:
 				owner._fx.set_marker(b.pos, minf(b.radius + 0.35, 2.6),
 					Color(1.0, 0.78, 0.38), 0.0)

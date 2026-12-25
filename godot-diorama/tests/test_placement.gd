@@ -34,6 +34,10 @@ func _run() -> void:
 	root.size = Vector2i(390, 844)
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
+	# Lepaskan loop audio sebelum uji headless berakhir di tengah pemutaran.
+	for sound in game._ambient.get_children():
+		if sound is AudioStreamPlayer:
+			sound.stop()
 	game.set_process(false)
 	game._process(0.0)
 	game._player.set_physics_process(false)
@@ -62,6 +66,7 @@ func _run() -> void:
 	game._refresh_lock_context(me)
 	Ui.tap(Ui.cell(hud, "bangun-rumah"))
 	await _settle()
+	_check(is_zero_approx(rig._camera.v_offset), "panel pendek menyisakan ruang untuk atap")
 	_check(sheet.rotate_btn.is_visible_in_tree() and sheet.confirm_btn.disabled
 		and "Kurang 12" in sheet._build_detail.text, "boleh merencanakan tanpa kayu")
 	me.wood = 12
@@ -87,6 +92,7 @@ func _run() -> void:
 	Ui.tap(sheet.rotate_btn)
 	Ui.tap(sheet.cancel_btn)
 	await _settle()
+	_check(rig._camera.v_offset < 0.0, "batal mengembalikan bingkai katalog")
 	_check(sb.turns == 0 and me.wood == 12 and tick == sim.tick_count
 		and sim.world.buildings.size() == count, "batal gratis dan arah pulih")
 	Ui.tap(Ui.cell(hud, "bangun-rumah"))
@@ -143,6 +149,7 @@ func _run() -> void:
 		_check(sb.build_blocker("tembok", beside) != "", "ujung tembok menyentuh rumah")
 		sb.turns = 1
 		_check(sb.build_blocker("tembok", beside) == "", "putar tembok membebaskan tapak")
+		_check("luar pulau" in sb.build_blocker("rumah", Vector2(0, -75)), "tepi tapak di luar peta")
 		sim.world.heights.fill(1.0)
 		sim.world.mutate_height(-2, 10, -1)
 		_check("pantai" in sb.build_blocker("rumah", Vector2(-3, 10)),

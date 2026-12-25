@@ -241,6 +241,8 @@ func _sync_modal() -> void:
 	if not paused:
 		if _sheet_open == "Bangun":
 			_camera_rig.frame_build(_facing())
+			if _engine.sandbox.rotatable(_ghost_build_kind):
+				_camera_rig.clear_frame()
 		return
 	if _sheet_open == "Kuasa":
 		_camera_rig.frame_bottom_sheet()

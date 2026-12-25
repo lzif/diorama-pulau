@@ -98,13 +98,15 @@ func _flat_ring(parent: Node3D, radius: float, color: Color) -> MeshInstance3D:
 
 ## Penanda di badan atau struktur sasaran terkunci.
 func set_marker(pos: Vector2, radius: float, color: Color,
-		tip_height: float = 2.35) -> void:
+		tip_height: float = 2.35, above_obstacle := false) -> void:
 	_marker.visible = true
 	_marker.position = Vector3(pos.x, _ground_y(pos.x, pos.y) + 0.06, pos.y)
 	var s = maxf(radius, 0.55) / 0.62
 	_marker_ring.scale = Vector3(s, 1.0, s)
-	(_marker_ring.mesh as TorusMesh).material.albedo_color = color
-	(_marker_ring.mesh as TorusMesh).material.emission = color
+	var ring := (_marker_ring.mesh as TorusMesh).material as StandardMaterial3D
+	ring.no_depth_test = above_obstacle
+	ring.albedo_color = color
+	ring.emission = color
 	_tip_base = tip_height
 	_marker_tip.position.y = tip_height
 	_marker_tip.visible = radius < 2.0 and tip_height > 0.0
@@ -157,7 +159,9 @@ func set_ghost(pos: Vector2, radius: float, valid: bool,
 	if kind == "pagar" or structure:
 		color = Color("05bba0") if valid else Color("ef4231")
 	if structure:
-		_show_model(kind, turns, color)
+		# Di laut, tampilkan seluruh rancangan yang ditolak di atas air.
+		_ghost.position.y = maxf(0.35, _ghost.position.y)
+		_show_model(kind, turns, Color(color, 0.76 if valid else 0.18))
 	(_ghost_box.material_override as StandardMaterial3D).albedo_color = \
 		Color(color, 0.68 if kind == "pagar" else 0.35)
 	(_ghost_end.mesh as TorusMesh).material.albedo_color = color
@@ -201,7 +205,7 @@ func _show_model(kind: String, turns: int, color: Color) -> void:
 		tip.render_priority = 2
 		arrow.mount(_model, tip).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_model.rotation.y = turns * PI / 2
-	var border := color.darkened(0.35)
+	var border := Color(color.darkened(0.35), 1.0)
 	if _outline.albedo_color != border:
 		_outline.albedo_color = border
 		_tint.set_shader_parameter("tint", color)
