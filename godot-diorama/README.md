@@ -281,7 +281,7 @@ mendukung pembaruan di tempat. Uji retensi save di HP masih diperlukan.
    commit yang akan ditag. Workflow menguji Godot 4.8 dan mengekspor
    Android Tes arm64 dengan template rilis tanpa tanda tangan.
 2. Hanya dispatch dari main menjalankan job `sign` di runner terpisah.
-   Job membaca Actions secrets `DIORAMA_TES_P12_B64` dan
+   Job memakai Android Build Tools 36.0.0 dan membaca Actions secrets `DIORAMA_TES_P12_B64` dan
    `DIORAMA_TES_PASSWORD`, memakai berkas sementara privat, memeriksa
    alignment serta sertifikat di atas dan menghapus berkas saat keluar.
    Jika gagal, hentikan rilis. Jangan mengganti kunci di tiap mesin.
