@@ -116,7 +116,7 @@ func _build_notebook(box: VBoxContainer) -> void:
 	for key in ["Denganmu", "Antarwarga", "Reputasi"]:
 		var button: Button = _hud.wood_button(key, 0, 72)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_color_override("font_disabled_color", Color("8fe5cb"))
+		_mark_current(button)
 		button.add_theme_font_size_override("font_size", 23)
 		button.pressed.connect(_select_social.bind(key))
 		_social.add_child(button)
@@ -146,7 +146,7 @@ func _build_notebook(box: VBoxContainer) -> void:
 	body.add_theme_color_override("default_color", INK)
 	body.add_theme_font_size_override("normal_font_size", 25)
 	body.add_theme_font_size_override("bold_font_size", 25)
-	body.add_theme_constant_override("line_separation", 4)
+	body.add_theme_constant_override("line_separation", 3)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
@@ -156,9 +156,16 @@ func _build_notebook(box: VBoxContainer) -> void:
 	for key in PAGES:
 		var b: Button = _hud.wood_button(key, 0, 78)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_color_override("font_disabled_color", Color("8fe5cb"))
+		_mark_current(b)
 		b.pressed.connect(_hud._open_panel.bind(key))
 		_pages.add_child(b)
+
+
+func _mark_current(button: Button) -> void:
+	var style: StyleBoxFlat = button.get_theme_stylebox("disabled")
+	style.bg_color = Color("16564e")
+	style.border_color = Color("92e1c9")
+	button.add_theme_color_override("font_disabled_color", Color("fff5dc"))
 
 
 func _build_debug(box: VBoxContainer) -> void:

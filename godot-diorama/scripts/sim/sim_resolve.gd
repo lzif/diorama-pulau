@@ -321,6 +321,12 @@ func _resolve_person_action(r: Dictionary, me, action: String,
 		"bicara":
 			r["label"] = "Bicara ke " + nm
 			r["desc"] = "%s, %s, lagi %s" % [nm, near.job, near.activity]
+			var hint: String = e.dialogue.repair_hint(near, me.person_id)
+			if hint != "":
+				if e.dialogue.pending(near, me.person_id).is_empty():
+					hint = "Dengar permintaan " + nm
+				r["desc_short"] = hint
+				r["desc"] = hint
 		"beri-makanan", "ambil-makanan", "beri-kayu", "ambil-kayu":
 			var item = "pangan" if action.ends_with("makanan") else "kayu"
 			var giving = action.begins_with("beri")
@@ -341,6 +347,9 @@ func _resolve_person_action(r: Dictionary, me, action: String,
 						nm, e.promises.deadline_text(state.food_promise.due_tick - state.tick_count)]
 					r["desc_short"] = "Tepati janji · sebelum %s" % \
 						e.promises.deadline_text(state.food_promise.due_tick - state.tick_count)
+				elif not e.dialogue.outstanding(near, me.person_id, "makanan" if item == "pangan" else item).is_empty():
+					r["desc"] = "Ganti 1 %s. Bicara besok untuk berdamai." % item
+					r["desc_short"] = r["desc"]
 			else:
 				var have2 = near.food if item == "pangan" else near.wood
 				r["desc"] = "%s membawa %d %s, saksi mengingat. Hormat −1, sayang −1,5, utang +2" % [
@@ -423,25 +432,9 @@ func _resolve_person_action(r: Dictionary, me, action: String,
 		"ajak-ikut":
 			r["label"] = "Ajak " + nm + " Ikut"
 			r["desc"] = "Minta dia jadi pengikutmu, pekerjaan dan faksinya tetap"
-			if near.follows_id == me.person_id:
-				return _fail(r, "%s sudah mengikutimu." % nm)
-			if near.follows_id >= 0:
-				var leader = state.person_by_id(near.follows_id)
-				return _fail(r, "%s sudah mengikuti %s." % [nm,
-					leader.display_name if leader != null else "orang lain"])
-			if me.follows_id >= 0:
-				return _fail(r, "Kamu sedang mengikuti orang lain, tidak bisa memimpin pengikut.")
-			if near.loyalty < e.followers.MIN_LOYALTY:
-				return _fail(r, "%s belum cukup setia untuk ikut siapa pun." % nm)
-			if e.followers.has_bad_direct_memory(near, me.person_id) \
-					or e.followers.has_live_theft_memory(near, me.person_id):
-				return _fail(r, "%s masih mengingat perbuatan burukmu, dia menolak ikut." % nm)
-			if e.followers.direct_good_memory(near, me.person_id) \
-					< e.followers.MIN_MEMORY:
-				return _fail(r, "%s belum punya ingatan langsung kuat tentang bantuanmu." % nm)
-			if e.followers.followers_of(me.person_id).size() \
-					>= e.followers.MAX_FOLLOWERS:
-				return _fail(r, "Pengikutmu sudah tiga orang, %s tidak bisa ikut." % nm)
+			var refusal: String = e.followers.invite_refusal(me, near)
+			if refusal != "":
+				return _fail(r, refusal)
 		"minta-bekal":
 			r["label"] = "Minta Bekal dari " + nm
 			r["desc"] = "Seporsi dari pengikutmu, tasnya diisi dari lumbung desanya"

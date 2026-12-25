@@ -46,6 +46,119 @@ func social(index: int, label: String) -> String:
 	return await read("Faksi", label)
 
 
+func recovery(near, observer) -> void:
+	var s = game._sim
+	var me = s.player()
+	var e = game._engine
+	var id: int = near.person_id
+	var actor: int = me.person_id
+	var dialogue = e.dialogue
+	var witness = s.person_by_id(102)
+	hud._close_panel()
+	s.onboarding_stage = 99
+	e._advance(60)
+	near.pos = me.pos + Vector2(1.8, 0)
+	observer.pos = me.pos + Vector2(3, 0)
+	witness.pos = me.pos + Vector2(35, 0)
+	check("Beri Pangan" in dialogue.repair_hint(near, actor), "Ganti pada pemilik barang")
+	check(dialogue.repair_hint(observer, actor) == "", "Saksi tidak meminta barang milik tetangga")
+	me.wood = 1
+	e.do_action("beri-kayu", id)
+	check(e.last_result.ok and dialogue.pending(near, actor).is_empty(), "Kayu bukan ganti pangan")
+	s.events.clear()
+	hud._toast_queue.clear()
+	hud._show_next_toast()
+	await Fixture.refresh(game, near)
+	hud.open_target()
+	await capture("kartu-ganti")
+	hud._close_sheet()
+	check("Ganti 1 pangan" in e.resolver.resolve("beri-makanan", id).desc_short, "Pratinjau ganti")
+	var msg: String = e.do_action("beri-makanan", id)
+	check("Barang diganti" in msg and "besok" in dialogue.repair_hint(near, actor), "Ganti barang berhasil")
+	check(not dialogue.pending(observer, actor).is_empty() and dialogue.pending(witness, actor).is_empty(),
+		"Hanya saksi dua kejadian menerima kabar")
+	check("besok" in e.do_action("bicara", id) and not e.followers.can_follow(near, me),
+		"Sapaan sesudah mengganti tidak membuka ajakan seketika")
+	hud._open_panel("Faksi")
+	check("besok" in await social(0, "menunggu"), "Nanti dalam buku")
+	const PATH := "user://recovery.json"
+	check(Save.save(s, PATH) == OK, "Simpan status ganti")
+	var restored = SimEngine.new(SimState.restore(Save.load_dict(PATH), game._world.occupied))
+	var legacy = restored.state.person_by_id(id)
+	for memory in legacy.memories:
+		if memory.kind == "ambil":
+			memory.erase("loss")
+			memory.erase("repaid_day")
+	check(restored.dialogue.repair_hint(legacy, actor).is_empty() and
+		restored.followers.has_live_theft_memory(legacy, actor), "Data lama tidak ditebak dari teks")
+	restored = SimEngine.new(SimState.restore(Save.load_dict(PATH), game._world.occupied))
+	check("besok" in restored.dialogue.repair_hint(restored.state.person_by_id(id), actor),
+		"Ingatan penggantian tersimpan")
+	s.minute_of_day = 1439
+	e.tick()
+	near.pos = me.pos + Vector2(1.8, 0)
+	check("Bicara untuk berdamai" in await read("Kisah", "damai"), "Besok bisa berdamai")
+	hud._close_panel()
+	await Fixture.refresh(game, near)
+	hud.open_target()
+	await capture("kartu-damai")
+	hud._close_sheet()
+	msg = e.do_action("bicara", id)
+	check("Kita berdamai" in msg and not e.followers.has_live_theft_memory(near, actor)
+		and e.followers.has_live_theft_memory(observer, actor), "Damai hanya pada lawan bicara")
+	hud._toast_queue.clear()
+	hud._show_next_toast()
+	hud.set_message(msg, 2)
+	await capture("sapaan")
+	check(not "Kita berdamai" in e.do_action("bicara", id), "Damai tidak berulang")
+	hud._open_panel("Kronik")
+	check("berdamai" in await read("Kronik", "berdamai"), "Damai masuk kronik")
+	# Persiapan krisis dan pemulihan lewat transaksi satu lot pangan.
+	var stall = s.world.find_kind("pasar", "A")
+	s.field_by_village.A = 20.25
+	s.wood_by_village.A = 16
+	e.economy._tension_daily()
+	me.food = 2
+	me.pos = stall.pos + Vector2(stall.radius + 1, 0)
+	check(Journal._stock(21.999) < 22 and Journal._stock(20.25) == 20.25, "Stok di bawah ambang tidak dibulatkan ke atas")
+	check("Kurang 1,75" in await read("Kisah", "krisis"), "Selisih dari ambang krisis")
+	check("Jual 2 pangan" in await read("Kronik", "stok"), "Jual sesuai penawaran desa")
+	e.do_action("jual-pangan", -1, stall.building_id)
+	check(e.last_result.ok and not s.tension_food and s.tension_help == 1,
+		"Jual memulihkan lumbung")
+	hud._open_panel("Kronik")
+	check("Krisis desa A selesai" in await read("Kronik", "pulih"), "Pemulihan tercatat")
+	# Lewat tenggat, lalu bantu sungguhan. Jangan mengubah sejarah ingkar.
+	e._advance(e._cooldown_remaining("janji-pangan", str(actor)))
+	near = Fixture.prepare(game)
+	near.loyalty = 1
+	near.follows_id = -1
+	s.add_reputation(near.faction, actor, 0, -2 - s.reputation[near.faction + ":" + str(actor)][1], 0, 0)
+	e.do_action("janji-pangan", id)
+	check(e.last_result.ok, "Janji baru " + e.last_result.text)
+	e._advance(360)
+	near.pos = me.pos + Vector2(1.8, 0)
+	check("Janji lewat" in await read("Kisah", "ingkar"), "Petunjuk ingkar")
+	await read("Faksi", "ingkar-relasi")
+	check("pulihkan hormat" in await social(2, "ingkar-faksi"), "Pulihkan hormat")
+	me.food = 1
+	msg = e.do_action("beri-makanan", id)
+	check("Bekal terlambat" in msg and not e.followers.can_follow(near, me), "Bekal lewat bukan bonus")
+	s.minute_of_day = 1439
+	e.tick()
+	near.pos = me.pos + Vector2(1.8, 0)
+	check("berdamai" in e.do_action("bicara", id) and "mengingkari" in Journal.page(e, "Kronik"),
+		"Damai tidak menghapus riwayat ingkar")
+	me.wood = 1
+	e.do_action("beri-kayu", id)
+	check("mau ikut" in e.do_action("bicara", id), "Sapaan sesuai kesediaan ikut")
+	e.do_action("ajak-ikut", id)
+	check(e.last_result.ok and near.follows_id == actor, "Ajakan setelah damai dan bantuan baru")
+	near.hunger = 30
+	near.food = 2
+	check("Bekal tertahan" in await social(0, "pengikut"), "Batas bantuan pengikut")
+
+
 func _run() -> void:
 	if OS.get_cmdline_user_args().is_empty():
 		root.size = Vector2i(360, 640)
@@ -198,6 +311,7 @@ func _run() -> void:
 	check(not Save._semantically_valid(old), "Perubahan reputasi rusak ditolak")
 	restored.state.add_reputation("kuil", me.person_id, 0, 100, 0, 0, "Uji batas")
 	check(restored.state.reputation_changes["kuil:1"].delta[1] == 45, "Delta dibatasi nilai maksimum")
+	await recovery(near, observer)
 	healer.alive = false
 	check(not "menyembuhkanku" in Journal.page(engine, "Faksi", "Antarwarga"), "Saring yang wafat")
 	s.add_chronicle("janji", "[b]catatan[/b]")
