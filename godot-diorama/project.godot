@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Diorama Pulau"
 config/version="0.14.0"
-config/version.poles="0.19.0"
+config/version.poles="0.20.0"
 config/description="Prototipe 3D diorama pulau sandbox: medieval, magic, steampunk, makhluk kuno."
 run/main_scene="res://main.tscn"
 run/main_scene.poles="res://naia/tes.tscn"
