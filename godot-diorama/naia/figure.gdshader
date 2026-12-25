@@ -5,6 +5,31 @@ uniform bool kirana;
 uniform bool covered;
 uniform int region;
 
+// Only the duet sets curl on the separate Digits materials. UV.y is
+// the bind pattern coordinate (1 unit = 1.56 / 664 m), shared by both fits.
+// Integrate a bend along the phalanges, keeping the glove cuffs fixed.
+uniform float curl = 0.;
+uniform vec3 left_axis;
+uniform vec3 right_axis;
+uniform vec3 left_down;
+uniform vec3 right_down;
+
+void vertex() {
+	if (curl > 0.) {
+		vec3 outwards = UV.x > 0. ? left_axis : right_axis;
+		vec3 down = UV.x > 0. ? left_down : right_down;
+		float u = clamp((UV.y-373.)/30.,0.,1.);
+		float angle = curl*u;
+		float radius = .07048/curl;
+		float c = cos(angle);
+		float s = sin(angle);
+		VERTEX += radius*((s-angle)*down+(c-1.)*outwards);
+		float x = dot(NORMAL,outwards);
+		float y = dot(NORMAL,down);
+		NORMAL += ((c-1.)*x-s*y)*outwards + ((c-1.)*y+s*x)*down;
+	}
+}
+
 float gaussian(float v) {
 	return exp(-v*v);
 }
