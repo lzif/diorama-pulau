@@ -50,21 +50,22 @@ func _build_explore() -> void:
 	style.content_margin_right = 14
 	style.content_margin_top = 4
 	style.content_margin_bottom = 4
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 0)
-	card.add_child(grid)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	card.add_child(box)
 	for key in ["Badan", "Lapar", "Lelah"]:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		box.add_child(row)
 		var lab: Label = _hud._label(key, 22)
 		_condition_labels.append(lab)
-		grid.add_child(lab)
+		row.add_child(lab)
 		var ink := TEAL if key == "Badan" else ORANGE if key == "Lapar" else Color("9fd48a")
 		var bar := HudMeter.new(Color("0d2420"), ink, 7)
 		bar.value = 50
 		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		grid.add_child(bar)
+		row.add_child(bar)
 		_bars[key] = bar
 	_hud.add_child(card)
 	explore = card
@@ -133,6 +134,7 @@ func layout(vp: Vector2, safe: Vector4, zoom: float) -> void:
 	# Render glyphs at their final size, without scaling the text texture.
 	for label in _condition_labels:
 		label.add_theme_font_size_override("font_size", 40 if portrait else 22)
+		label.custom_minimum_size.x = 124 if portrait else 68
 	for bar in _bars.values():
 		bar.custom_minimum_size.y = 22 if portrait else 12
 	explore.position = Vector2(20 + safe.x, 20 + safe.y)
