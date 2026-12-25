@@ -328,6 +328,17 @@ static func _semantically_valid(d: Dictionary) -> bool:
 	# jadi hanya tipe dictionary yang dicek di sini.
 	if d.has("relations") and not (d["relations"] is Dictionary):
 		return false
+	if d.has("reputation_changes"):
+		if not (d.reputation_changes is Dictionary):
+			return false
+		for change in d.reputation_changes.values():
+			if not (change is Dictionary) or not _is_num(change.get("day")) \
+					or not (change.get("cause") is String) or not (change.get("delta") is Array) \
+					or change.delta.size() != 4:
+				return false
+			for n in change.delta:
+				if not _is_num(n):
+					return false
 	if d.has("reputation"):
 		if not (d["reputation"] is Dictionary):
 			return false

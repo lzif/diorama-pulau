@@ -180,7 +180,7 @@ func answer(action: String, speaker, listener) -> String:
 			state.remember(listener, "bohong", speaker.person_id, -2.0,
 				"Pendatang menyangkal pengambilan yang kulihat sendiri.")
 			state.add_reputation(listener.faction, speaker.person_id,
-				0, -2.0, -1.0, 0)
+				0, -2.0, -1.0, 0, "Bohong pada " + listener.display_name)
 			return "%s melihatnya sendiri. Bantahanmu dia ingat sebagai bohong." \
 				% listener.display_name
 		"rayu":
@@ -201,7 +201,7 @@ func answer(action: String, speaker, listener) -> String:
 			state.remember(listener, "ancam", speaker.person_id, -3.0,
 				"Pendatang mengancamku soal tuduhan pengambilan.")
 			state.add_reputation(listener.faction, speaker.person_id,
-				3.0, -1.0, -2.0, 0)
+				3.0, -1.0, -2.0, 0, "Ancam " + listener.display_name)
 			return "%s mundur ketakutan. Tuduhannya tetap hidup, dia akan menjaga jarak." \
 				% listener.display_name
 	return ""

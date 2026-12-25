@@ -96,7 +96,8 @@ func delivered(me, near) -> String:
 		tick_check()
 		return ""
 	state.food_promise = null
-	state.add_reputation(near.faction, me.person_id, 0, 1.0, 0, 0)
+	state.add_reputation(near.faction, me.person_id, 0, 1.0, 0, 0,
+		"Bonus janji untuk " + near.display_name)
 	state.remember(near, "janji", me.person_id, 3.0,
 		"%s menepati janji seporsi bekal kepadaku." % me.display_name)
 	state.add_chronicle("janji",
@@ -120,7 +121,8 @@ func tick_check() -> void:
 	if state.tick_count < rec.due_tick:
 		return
 	state.food_promise = null
-	state.add_reputation(recipient.faction, actor.person_id, 0, -2.0, -2.0, 0)
+	state.add_reputation(recipient.faction, actor.person_id, 0, -2.0, -2.0, 0,
+		"Ingkar pada " + recipient.display_name)
 	state.remember(recipient, "janji", actor.person_id, -3.0,
 		"%s mengingkari janji seporsi bekal kepadaku." % actor.display_name)
 	var message := "%s mengingkari janji seporsi bekal untuk %s di desa %s." % [

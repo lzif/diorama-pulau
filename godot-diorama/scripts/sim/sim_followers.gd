@@ -278,6 +278,9 @@ func gather_check() -> void:
 		if aid_refusal(p, leader) != "":
 			continue
 		_give_aid(p, leader)
+		# Panutan juga ingat kebaikan pengikut. Bukan syarat ajakan balik.
+		state.remember(leader, "bekal", p.person_id, 1.5,
+			"%s membagikan bekal saat aku lapar." % p.display_name)
 		state.emit("follower", "%s memberi bekal ke %s." % [
 			p.display_name, leader.display_name], p.person_id, p.pos)
 

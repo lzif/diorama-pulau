@@ -84,7 +84,8 @@ func apply_heal(healer, patient) -> int:
 	state.dependence = clampf(state.dependence + 3.0, 0.0, 100.0)
 	healer.miracle_contrib += 3.0
 	if witnesses > 0:
-		state.add_reputation("kuil", healer.person_id, 0, 3.0, 0, 0)
+		state.add_reputation("kuil", healer.person_id, 0, 3.0, 0, 0,
+			"Rawat " + patient.display_name)
 	_check_nabi(healer)
 	return witnesses
 

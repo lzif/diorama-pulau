@@ -56,6 +56,8 @@ var tension_exploit: int = 0
 var tension_resolution: String = ""
 var creature_last_day: int = 0
 var reputation: Dictionary = {}
+# Satu perubahan terakhir per faksi dan pelaku, setelah pembatasan nilai.
+var reputation_changes: Dictionary = {}
 var relations: Dictionary = {}
 var events: Array = []
 var tick_count: int = 0
@@ -328,7 +330,8 @@ func strongest_memory(person, actor_id: int) -> Dictionary:
 
 ## Saksi di sekitar titik mengingat perbuatan, dan rumor lahir.
 func witness(pos: Vector2, kind: String, actor_id: int,
-		strength: float, text: String, radius: float = 14.0) -> int:
+		strength: float, text: String, radius: float = 14.0,
+		exclude_id: int = -1) -> int:
 	# Bangun dan hancurkan berulang tidak membanjiri ingatan saksi.
 	if kind in ["bangun", "hancurkan"]:
 		var key = "witness:" + kind + ":" + str(actor_id)
@@ -342,7 +345,7 @@ func witness(pos: Vector2, kind: String, actor_id: int,
 	var count = 0
 	var heard_by: Array = []
 	for person in persons:
-		if person.person_id == actor_id or not person.alive:
+		if person.person_id in [actor_id, exclude_id] or not person.alive:
 			continue
 		if person.pos.distance_to(pos) <= radius:
 			remember(person, kind, actor_id, strength, text,
@@ -410,13 +413,19 @@ func _check_titles(faction: String, pid: int, v: Array) -> void:
 
 
 func add_reputation(faction: String, pid: int, fear: float, respect: float,
-		love: float, debt: float) -> void:
+		love: float, debt: float, cause: String = "") -> void:
 	var key = faction + ":" + str(pid)
 	var v: Array = reputation.get(key, [0.0, 0.0, 0.0, 0.0])
-	v[0] = clampf(float(v[0]) + fear, -100.0, 100.0)
-	v[1] = clampf(float(v[1]) + respect, -100.0, 100.0)
-	v[2] = clampf(float(v[2]) + love, -100.0, 100.0)
-	v[3] = clampf(float(v[3]) + debt, -100.0, 100.0)
+	var delta := [fear, respect, love, debt]
+	for i in 4:
+		var before := float(v[i])
+		v[i] = clampf(before + delta[i], -100.0, 100.0)
+		delta[i] = v[i] - before
+	if delta.any(func(n): return n != 0):
+		if cause.is_empty():
+			reputation_changes.erase(key)
+		else:
+			reputation_changes[key] = {"day": day, "cause": cause, "delta": delta}
 	reputation[key] = v
 	_check_titles(faction, pid, v)
 
@@ -490,6 +499,7 @@ func to_dict(saved_unix: int) -> Dictionary:
 		"tension_resolution": tension_resolution,
 		"creature_last_day": creature_last_day,
 		"reputation": reputation, "relations": relations,
+		"reputation_changes": reputation_changes,
 		"tick_count": tick_count, "saved_unix": saved_unix,
 	}
 
@@ -596,6 +606,7 @@ static func from_dict(d: Dictionary,
 	s.tension_resolution = String(d.get("tension_resolution", ""))
 	s.creature_last_day = int(d.get("creature_last_day", 0))
 	s.reputation = d.get("reputation", {})
+	s.reputation_changes = d.get("reputation_changes", {})
 	s.relations = d.get("relations", {})
 	s.tick_count = int(d.get("tick_count", 0))
 	const BuildingRecord = preload("res://scripts/sim/building_record.gd")

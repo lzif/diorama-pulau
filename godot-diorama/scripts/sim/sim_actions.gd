@@ -44,17 +44,22 @@ func _give_take(action: String, me, near) -> String:
 			near.wood -= 1
 			me.wood += 1
 	if giving:
-		state.add_reputation(near.faction, me.person_id, 0, 1.0, 2.0, -1.0)
-		state.remember(near, "beri", me.person_id, 2.0,
-			"Pendatang memberi %s." % item)
+		var gift := "%s memberi %s kepada %s." % [me.display_name, item, near.display_name]
+		state.add_reputation(near.faction, me.person_id, 0, 1.0, 2.0, -1.0,
+			"Beri %s ke %s" % [item, near.display_name])
+		state.remember(near, "beri", me.person_id, 2.0, gift)
+		# Melihat pemberian tidak sama dengan menerima. Saksi tidak bisa
+		# langsung diajak ikut dan penerima tidak dihitung dua kali.
+		state.witness(me.pos, "lihat-beri", me.person_id, 0.8, gift, 10.0, near.person_id)
 		var promise_result: String = e.promises.delivered(me, near) if item == "makanan" else ""
 		return "Kamu memberi %s ke %s." % [item, near.display_name] + promise_result
-	state.add_reputation(near.faction, me.person_id, 1.5, -1.0, -1.5, 2.0)
+	state.add_reputation(near.faction, me.person_id, 1.5, -1.0, -1.5, 2.0,
+		"Ambil %s dari %s" % [item, near.display_name])
 	if state.tension_food and item == "makanan" \
 			and near.village == state.tension_village:
 		state.tension_exploit += 1
 	state.witness(me.pos, "ambil", me.person_id, -2.5,
-		"Pendatang mengambil %s dari %s." % [item, near.display_name])
+		"%s mengambil %s dari %s." % [me.display_name, item, near.display_name])
 	return "Kamu mengambil %s dari %s. Dia melihatnya." % [item, near.display_name]
 
 
@@ -187,7 +192,7 @@ func _help_work(me, near, locked_place = null) -> String:
 			float(state.trust_by_village[village]) + 2.0, 0.0, 100.0)
 		if state.witness(b.pos, "bantu-kuil", me.person_id, 1.2,
 				"Pendatang membantu kuil.") > 0:
-			state.add_reputation("kuil", me.person_id, 0, 1.5, 1.0, 0)
+			state.add_reputation("kuil", me.person_id, 0, 1.5, 1.0, 0, "Bantu kuil")
 		# Makanan dari kuil hanya kalau lumbung surplus, dan tidak selalu. Undian hanya saat selesai,
 		# tidak pernah di preview.
 		if float(state.field_by_village[village]) > 40.0 \
@@ -203,7 +208,8 @@ func _help_work(me, near, locked_place = null) -> String:
 	if near != null:
 		state.remember(near, "bantu", me.person_id, 1.5,
 			"Pendatang membantu kerja.")
-		state.add_reputation(near.faction, me.person_id, 0, 1.0, 1.0, -0.5)
+		state.add_reputation(near.faction, me.person_id, 0, 1.0, 1.0, -0.5,
+			"Bantu kerja " + near.display_name)
 	if plan["wage_kind"] == "pangan":
 		state.field_by_village[village] = float(state.field_by_village[village]) - 1.0
 		me.food += 1
