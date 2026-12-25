@@ -41,6 +41,11 @@ func read(tab: String, label: String) -> String:
 	return hud._panel_body.get_parsed_text()
 
 
+func social(index: int, label: String) -> String:
+	Ui.tap(hud._menu._social.get_child(index))
+	return await read("Faksi", label)
+
+
 func _run() -> void:
 	if OS.get_cmdline_user_args().is_empty():
 		root.size = Vector2i(360, 640)
@@ -63,7 +68,15 @@ func _run() -> void:
 	check("0/6" in text and "Belum ada janji" in text, "Kisah awal")
 	check("Belum ada catatan" in await read("Kronik", "kosong"), "Kronik kosong")
 	check("0/6" in await read("Gelar", "terkunci"), "Belum bergelar")
+	check("Belum ada jejak" in await read("Faksi", "kosong-relasi"), "Belum ada ingatan")
+	check("Satu keluarga" in await social(1, "keluarga"), "Keluarga terbaca sejak awal")
+	await social(0, "kembali")
 	Ui.tap(hud._menu._resume)
+	engine.do_action("bicara", near.person_id)
+	check(engine.last_result.ok and Journal._talked(s, near), "Bicara tercatat")
+	s.day += 1
+	check(not Journal._talked(s, near), "Berganti hari")
+	s.day -= 1
 	s.onboarding_done = {"bicara": true, "bantu": true}
 	engine.promises.make(me, near)
 	s.add_reputation("kuil", me.person_id, 0, 14.6, 0, 0)
@@ -74,7 +87,10 @@ func _run() -> void:
 		"Janji menampilkan penerima dan tenggat")
 	text = await read("Gelar", "progres")
 	check("0/6" in text and "14,6 / 15" in text, "Pecahan tepat dan gelar warga terpisah")
-	await read("Faksi", "faksi")
+	check("Bicara hari ini" in await read("Faksi", "faksi"), "Pertemuan")
+	check("Hormat 14,6" in await social(2, "reputasi"), "Angka faksi sesudah bicara")
+	await social(0, "percakapan")
+	check("1 pangan sebelum" in await read("Kronik", "kronik-aktif"), "Janji dalam kronik")
 	const PATH := "user://journal-test.json"
 	check(Save.save(s, PATH) == OK, "Simpan kisah aktif")
 	var restored = SimEngine.new(SimState.restore(Save.load_dict(PATH), game._world.occupied))
@@ -94,7 +110,8 @@ func _run() -> void:
 	check(not hud._toast_award and hud._toast.get_theme_font_size("font_size") == 32, "Gaya pesan kembali normal")
 	s.add_reputation("kuil", me.person_id, 0, -10, 0, 0)
 	me.food = 1
-	engine.promises.delivered(me, near)
+	engine.do_action("beri-makanan", near.person_id)
+	check(engine.last_result.ok and s.food_promise == null, "Serah terima lewat aksi")
 	for key in Journal.STEPS:
 		s.onboarding_done[key] = true
 	hud._open_panel("Kisah")
@@ -105,7 +122,10 @@ func _run() -> void:
 	text = await read("Gelar", "gelar")
 	hud._panel_scroll.scroll_vertical = 9999
 	await capture("syarat")
-	check(hud._panel_scroll.scroll_vertical > 0, "Syarat terbawah terjangkau")
+	check("Ketergantungan" in text and hud._panel_scroll.scroll_vertical <
+		hud._panel_scroll.size.y * 0.5, "Gelar muat atau cukup gulir pendek")
+	if root.size == Vector2i(390, 844):
+		check(hud._panel_scroll.scroll_vertical == 0, "Enam gelar muat di 390")
 	check("1/6" in text and text.count("Tangan Berkah") == 1, "Gelar tetap setelah hormat turun")
 	s.dependence = 75
 	me.miracle_contrib = 76
@@ -118,6 +138,34 @@ func _run() -> void:
 	hud._open_panel("Gelar")
 	text = await read("Gelar", "lengkap")
 	check("6/6" in text and not "Berikutnya" in text, "Gelar lengkap")
+	text = await read("Faksi", "janji")
+	check("Baik 5" in text and "menepati" in text, "Kesan dari pemberian dan janji")
+	# Seorang murid merawat warga di luar jangkauan saksi lainnya.
+	var healer = s.person_by_id(201)
+	var patient = s.person_by_id(202)
+	healer.pos = Vector2(80, 80)
+	patient.pos = healer.pos
+	patient.health = 50
+	patient.loyalty = 1
+	engine.powers.apply_heal(healer, patient)
+	s.minute_of_day = 1020
+	engine.followers.gather_check()
+	text = await social(1, "antarwarga")
+	check(patient.display_name + "  →  " + healer.display_name in text and
+		"Mengikuti" in text and "menyembuhkanku" in text, "Perawatan menghasilkan panutan")
+	engine.do_action("ambil-makanan", near.person_id)
+	check(engine.last_result.ok and s.memory_score(near, me.person_id) == 2.5,
+		"Mengambil bekal mengurangi kesan")
+	text = await social(0, "ambil")
+	check("Baik 2,5" in text and "Buruk" in text, "Kesan berubah, saksi ingat")
+	check(text.count("mengambil makanan") == 1 and text.find("Baik") < text.find("Buruk"),
+		"Saksi dikelompokkan sesudah lawan bicara")
+	check(Save.save(s, PATH) == OK, "Simpan ingatan")
+	restored = SimEngine.new(SimState.restore(Save.load_dict(PATH), game._world.occupied))
+	for key in ["Antarwarga", "Denganmu", "Reputasi"]:
+		check(Journal.page(engine, "Faksi", key) == Journal.page(restored, "Faksi", key), "Muat " + key)
+	healer.alive = false
+	check(not "menyembuhkanku" in Journal.page(engine, "Faksi", "Antarwarga"), "Saring yang wafat")
 	s.add_chronicle("janji", "[b]catatan[/b]")
 	hud._open_panel("Kronik")
 	check("[b]catatan[/b]" in hud._panel_body.get_parsed_text(), "Teks save literal")

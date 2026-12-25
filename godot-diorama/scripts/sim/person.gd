@@ -36,6 +36,9 @@ var miracle_contrib: float = 0.0
 ## terakhir dia memberi bekal. -1 berarti tidak ada.
 var follows_id: int = -1
 var last_aid_day: int = -1
+## Hanya percakapan terakhir, dibedakan per wajah pemain.
+var talk_day: int = -1
+var talk_actor: int = -1
 
 
 func to_dict() -> Dictionary:
@@ -56,6 +59,7 @@ func to_dict() -> Dictionary:
 		"busy_until_tick": busy_until_tick,
 		"miracle_contrib": miracle_contrib,
 		"follows_id": follows_id, "last_aid_day": last_aid_day,
+		"talk_day": talk_day, "talk_actor": talk_actor,
 	}
 
 
@@ -104,4 +108,6 @@ static func from_dict(d: Dictionary) -> RefCounted:
 	p.miracle_contrib = float(d.get("miracle_contrib", 0.0))
 	p.follows_id = int(d.get("follows_id", -1))
 	p.last_aid_day = int(d.get("last_aid_day", -1))
+	p.talk_day = int(d.get("talk_day", -1))
+	p.talk_actor = int(d.get("talk_actor", -1))
 	return p

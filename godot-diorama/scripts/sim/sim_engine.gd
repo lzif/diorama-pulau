@@ -626,6 +626,8 @@ func do_action(action: String, target_person_id: int = -1,
 	var msg = ""
 	match action:
 		"bicara":
+			near.talk_actor = me.person_id
+			near.talk_day = state.day
 			var mood = "lapar" if near.hunger > 70.0 else \
 				"lelah" if near.fatigue > 70.0 else "baik-baik saja"
 			var extra = ""

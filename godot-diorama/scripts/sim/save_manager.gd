@@ -215,7 +215,7 @@ static func _person_ok(entry) -> bool:
 			"death_day", "target_x", "target_z", "heal_progress",
 			"heal_last_learn_day", "busy_until_tick",
 			"miracle_contrib", "follows_id", "last_aid_day",
-			"preferred_heir_id"],
+			"preferred_heir_id", "talk_day", "talk_actor"],
 			["name", "village", "job", "faction", "activity"],
 			["alive", "coarse"]):
 		return false
