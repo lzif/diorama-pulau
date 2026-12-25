@@ -313,7 +313,7 @@ static func update_marker_and_ghost(owner) -> void:
 	owner._fx.mark_rails(templates.library.points)
 	var area = owner._engine.sandbox.area
 	owner._fx.show_area(templates.area if templates.area != null else area,
-		owner._last_previews.get("bangun-area", {}).get("ok", false))
+		owner._last_previews.get("bangun-area", {}).get("ok", false), owner._dynamic_nodes)
 	if owner._sheet_open == "Bangun":
 		var source = templates.source
 		if source != null and source.kind != "pagar":
@@ -335,7 +335,7 @@ static func update_marker_and_ghost(owner) -> void:
 		if b != null:
 			var nav = owner._engine.nav
 			var site = nav.sites.get(b)
-			if site != null and b.kind != "tembok":
+			if site != null and b.kind not in ["tembok", "lentera"]:
 				var blocked: bool = nav.is_solid_at(site.door)
 				var color := Color("ef503b") if blocked else Color("ffc24c")
 				owner._fx.set_marker(site.door, 0.48, color, 0.0 if blocked else 0.62, blocked)

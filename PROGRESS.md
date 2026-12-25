@@ -1,5 +1,19 @@
 # Diorama Pulau · 0.13.0 (code 36)
 
+## Android Tes 0.30.0 (53) · 25 Desember 2026
+
+- [Bangun](godot-diorama/README.md#kendali) menambah jalan tersambung
+  dengan bonus langkah 50% dan biaya rute A* sesuai kecepatan,
+  jembatan kayu 6 m di ceruk barat dermaga dan lentera malam.
+  Skema save tetap 10. Bentuk ceruk memakai delta tinggi yang sudah ada.
+- Pindah mengganti model asal dengan garis emas. Pustaka potret
+  menampilkan tiga entri per halaman. Pemeriksaan Vulkan Mobile
+  390×844 di Linux mencakup pratinjau, penolakan dan hasil.
+- Uji jalur memeriksa fisika pemain, penyeberangan warga, dua daratan
+  terputus, bongkar, riwayat, simpanan, lelah dan tombol Pustaka.
+  Instalasi pembaruan, retensi data, sentuhan dan performa HP fisik
+  masih perlu diuji.
+
 ## Android Tes 0.25.0 (48) · 25 Desember 2026
 
 - Jeda → Kisah menyatukan Janji Seporsi dan jejak panduan dengan

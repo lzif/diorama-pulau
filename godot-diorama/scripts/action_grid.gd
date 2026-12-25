@@ -25,6 +25,7 @@ const ICONS := {
 	"beri-makhluk": "creature", "buru": "hunt", "pompa": "pump",
 	"hancurkan": "destroy", "tanah-naik": "earth_up",
 	"tanah-turun": "earth_down", "bangun-pagar": "fence",
+	"bangun-jalan": "path", "bangun-jembatan": "bridge", "bangun-lentera": "lamp",
 	"bangun-pohon": "tree",
 	"bangun-rumah": "house", "bangun-alat": "tool",
 	"bangun-gudang": "warehouse", "bangun-menara": "tower",
@@ -46,6 +47,7 @@ const SHORT := {
 	"beri-makhluk": "Beri Makan", "sembah": "Sembah",
 	"buru": "Buru", "uap": "Senjata Uap", "kuasa": "Ubah Cuaca",
 	"bangun-pagar": "Pagar",
+	"bangun-jalan": "Jalan Setapak", "bangun-jembatan": "Jembatan", "bangun-lentera": "Lentera",
 	"bangun-pohon": "Tanam Pohon", "bangun-rumah": "Rumah",
 	"bangun-alat": "Alat", "bangun-gudang": "Gudang",
 	"bangun-menara": "Menara", "bangun-tembok": "Tembok",
@@ -106,6 +108,18 @@ class IconBadge:
 				draw_colored_polygon(PackedVector2Array([
 					c + Vector2(0, -20) * s, c + Vector2(12, -6) * s,
 					c + Vector2(-12, -6) * s]), a)
+			"path":
+				for i in 4:
+					draw_circle(c + Vector2(5 if i % 2 else -5, 14 - i * 9) * s, (6 - i * 0.6) * s, cream)
+			"bridge":
+				for x in [-14, 14]:
+					draw_line(c + Vector2(x, -12) * s, c + Vector2(x, 13) * s, wood, 4 * s)
+				draw_arc(c + Vector2(0, 14) * s, 20 * s, PI * 1.2, PI * 1.8, 16, gold, 5 * s)
+				draw_line(c + Vector2(-14, 13) * s, c + Vector2(14, 13) * s, a, 3 * s)
+			"lamp":
+				draw_line(c, c + Vector2(0, 17) * s, wood, 5 * s)
+				draw_circle(c - Vector2(0, 5) * s, 10 * s, gold)
+				draw_line(c + Vector2(-12, -15) * s, c + Vector2(12, -15) * s, a, 4 * s)
 			"fence":
 				for dx in [-13.0, -4.5, 4.5, 13.0]:
 					draw_rect(Rect2(c + Vector2(dx - 2, -14) * s,

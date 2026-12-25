@@ -1,8 +1,8 @@
 # Diorama Pulau — Godot 4 Android
 
-## Android Tes 0.29.0 · Code 52
+## Android Tes 0.30.0 · Code 53
 
-**Pembaruan dari v0.21.0 sampai v0.28.0** bisa dipasang langsung. Pengguna v0.20.0
+**Pembaruan dari v0.21.0 sampai v0.29.0** bisa dipasang langsung. Pengguna v0.20.0
 perlu membaca [batas migrasi progres](#pembaruan-apk-tes-dan-progres)
 sebelum memasang.
 
@@ -176,6 +176,23 @@ tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
   menutup ambang, cincin menjadi merah dan muncul **Akses tertutup**.
   Warga mencari tempat di pelataran atau dekat pusat desa. Singkirkan
   penghalang agar mereka bisa kembali ke pintu.
+- **Bangun → Jalan Setapak** memasang satu ruas di kisi 2 m untuk
+  1 kayu, 10 menit dan lelah +8. Ketuk petak tetangga saat menempatkan
+  salinan untuk menyambung, membelok atau membuat simpang. Di setapak
+  buatanmu, kamu dan warga berjalan 50% lebih cepat. Warga menghitung
+  waktu tempuh saat memilih rute. **Urungkan** dan **Ulangi** juga
+  memulihkan sambungan dan kecepatan.
+- **Jembatan** memerlukan 8 kayu, 75 menit dan lelah +8. Di pantai
+  barat dermaga, hadap ke seberang ceruk lalu ketuk air. Putar dek
+  6 m sampai kedua ujung menapak di darat. Pemain dan warga bisa
+  menyeberang. Tunggu sampai dek kosong sebelum membongkar. Jika save
+  lama sudah memakai lahan ceruk untuk bangunan, orang atau perubahan
+  tanah, bentuk lahan dipertahankan. Jembatan juga bisa dipasang di
+  atas air galian dengan dua tepi yang sesuai.
+- **Lentera** memerlukan 3 kayu, 30 menit dan lelah +8. Pukul
+  18.00–06.00, lampu menyala dan pertambahan lelah harian saat
+  terjaga berkurang separuh dalam radius 4 m bagi pemain dan warga.
+  Beberapa lentera tidak menggandakan manfaat ini.
 - Untuk **Pagar**, pakai **Putar 90°** untuk segmen biasa atau **2 titik**
   untuk menarik pagar ke arah bebas. Ketuk awal lalu akhir, atau seret
   dari awal ke akhir. Kedua titik bisa menempel ke ujung pagar yang ada.
@@ -215,11 +232,12 @@ tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
   Seret kotak di tanah atau ketuk dua sudut berseberangan. Sertakan
   pusat tiap bangunan dan titik tengah tiap ruas yang ingin dipilih.
   Periksa cincin emas dan jumlah objek. Seret ulang untuk mengganti area.
-  Pohon dan fasilitas seperti kuil, pasar, sumur dan ladang tetap di tempat.
+  Jalan, jembatan, pohon, kuil, pasar, sumur dan ladang tetap di tempat.
 - **Salin** memakai biaya katalog untuk setiap bangunan dan ruas,
   termasuk aturan panjang pagar. Rumah desa disalin sebagai rumah pemain.
   **Pindah** hanya berlaku untuk milikmu dalam jangkauan 7 m, dengan
   biaya 0 kayu, 15 menit dan lelah +6 per objek. ID dan kondisi tetap.
+  Jejak emas putus-putus menggantikan model asal selama pratinjau.
   Geser kelompok atau ketuk tujuan, lalu **Putar 90°** untuk memutar
   semua objek mengelilingi pusat susunan. Titik tujuan bangunan dan
   kedua ujung pagar harus dalam 7 m darimu. Biru berarti siap dipasang.
@@ -239,7 +257,7 @@ tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
   **Pasang**. Satu ruas terhalang membatalkan biaya seluruh rangkaian.
 - Pilih **Simpan** pada pratinjau pagar atau bangunan. Beri nama unik
   hingga 24 karakter. **Bangun → Pustaka** menampung 24 template.
-  Pada layar tegak 390×844, tiap halaman memuat hingga lima entri.
+  Pada layar tegak 390×844, tiap halaman memuat hingga tiga entri.
   Pilih **Pakai** pada baris nama untuk menempatkan salinannya, atau **Hapus** lalu
   konfirmasi untuk membuang template tanpa membongkar bangunan.
   Pustaka lokal di `user://build-templates-v1.json` terpisah dari
@@ -253,7 +271,7 @@ tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
   Merah menandai penolakan tanpa biaya. **Batal** kembali ke hasil.
 - Warga memutari tiang dan bisa melewati celah sempit. Sisakan paling
   tidak 1,2 m di antara dua ujung pagar agar ada ruang untuk lewat.
-- Lihat [peta 42 aksi dan aturan sentuh](../DESAIN-UI-090.md)
+- Lihat [peta 45 aksi dan aturan sentuh](../DESAIN-UI-090.md)
   serta [status verifikasi](../PROGRESS.md).
 
 ## Riwayat kendali sebelum 0.9.0

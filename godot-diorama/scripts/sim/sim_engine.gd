@@ -245,7 +245,8 @@ func _update_needs(p, minutes: float) -> void:
 		p.hunger = clampf(p.hunger + minutes * 0.045, 0.0, 100.0)
 	else:
 		p.hunger = clampf(p.hunger + minutes * 0.075, 0.0, 100.0)
-		p.fatigue = clampf(p.fatigue + minutes * 0.075, 0.0, 100.0)
+		var rate := 0.0375 if state.world.sheltered(p.pos, state.minute_of_day) else 0.075
+		p.fatigue = clampf(p.fatigue + minutes * rate, 0.0, 100.0)
 	if p.hunger > 72.0:
 		if p.food > 0:
 			p.food -= 1
@@ -383,7 +384,7 @@ func _move_person(p) -> void:
 		for angle in [0.0, PI / 3, -PI / 3, PI / 2, -PI / 2]:
 			var next: Vector2 = p.pos + away.rotated(angle)
 			if next.distance_squared_to(me.pos) <= p.pos.distance_squared_to(me.pos) \
-					or nav.blocked_step(p.pos, next) or state.world.height_at(next.x, next.y) < 0.35:
+					or nav.blocked_step(p.pos, next) or state.world.walk_height(next) < 0.35:
 				continue
 			p.path.clear()
 			p.pos = next
@@ -408,7 +409,8 @@ func _move_person(p) -> void:
 	var replanned := false
 	while remaining > 0.001 and not p.path.is_empty():
 		var next: Vector2 = p.path[0]
-		var step: Vector2 = p.pos.move_toward(next, remaining)
+		var speed: float = state.world.walk_speed(p.pos)
+		var step: Vector2 = p.pos.move_toward(next, remaining * speed)
 		if nav.blocked_step(origin, step):
 			if origin == p.pos and not replanned:
 				# Posisi lama dapat tersimpan di dalam tapak, misalnya sumur.
@@ -419,7 +421,7 @@ func _move_person(p) -> void:
 			if origin == p.pos:
 				p.path.clear()
 			break
-		remaining -= p.pos.distance_to(step)
+		remaining -= p.pos.distance_to(step) / speed
 		p.pos = step
 		if step != next:
 			break
@@ -443,7 +445,8 @@ func _player_needs() -> void:
 		p.fatigue = clampf(p.fatigue - 0.22, 0.0, 100.0)
 		return
 	p.hunger = clampf(p.hunger + 0.10, 0.0, 100.0)
-	p.fatigue = clampf(p.fatigue + 0.07, 0.0, 100.0)
+	var rate := 0.035 if state.world.sheltered(p.pos, state.minute_of_day) else 0.07
+	p.fatigue = clampf(p.fatigue + rate, 0.0, 100.0)
 	if p.health < 100.0 and p.hunger < 75.0 and p.fatigue < 85.0:
 		p.health = clampf(p.health + 0.02, 0.0, 100.0)
 	if p.hunger > 96.0 or p.fatigue > 98.0:
@@ -454,7 +457,7 @@ func _player_needs() -> void:
 		if not can_eat or p.health > 1.0:
 			p.health = maxf(p.health - 0.05, 0.0)
 	# Bahaya dasar: air dalam menenggelamkan badan lemah.
-	if state.world.height_at(p.pos.x, p.pos.y) < -0.6:
+	if state.world.walk_height(p.pos) < -0.6:
 		p.health = clampf(p.health - 0.35, 0.0, 100.0)
 		if state.tick_count % 30 == 0:
 			state.emit("hazard", "Air dalam, badanmu tenggelam pelan.")
@@ -479,6 +482,7 @@ const ACTION_MINUTES = {
 	"janji-pangan": 5, "bicara": 5, "beri-makanan": 3, "ambil-makanan": 3,
 	"beri-kayu": 3, "ambil-kayu": 3, "bantu": 45, "makan": 10, "makan-lumbung": 10,
 	"pukul": 2, "kuasa": 15, "bangun-pagar": 30,
+	"bangun-jalan": 10, "bangun-jembatan": 75, "bangun-lentera": 30,
 	"bangun-pohon": 20, "hancurkan": 15, "pompa": 5,
 	"bangun-rumah": 120, "bangun-alat": 60, "mengaku": 15, "tanah-naik": 45, "tanah-turun": 45,
 	"bohong": 5, "rayu": 5, "ancam": 5,
@@ -717,7 +721,7 @@ func do_action(action: String, target_person_id: int = -1,
 			msg = "Kamu memukul %s. Warga yang melihat mengingat wajahmu." % near.display_name
 		"bangun-area":
 			msg = sandbox.area.apply(sandbox, resolved, me)
-		"bangun-pagar", "bangun-pohon", "bangun-rumah", "bangun-alat", "bangun-gudang", "bangun-menara", "bangun-tembok", "bangun-mesin", "bangun-tambang":
+		"bangun-jalan", "bangun-jembatan", "bangun-lentera", "bangun-pagar", "bangun-pohon", "bangun-rumah", "bangun-alat", "bangun-gudang", "bangun-menara", "bangun-tembok", "bangun-mesin", "bangun-tambang":
 			msg = sandbox._build_structure(action, me, facing, resolved.spot)
 		"hancurkan":
 			msg = sandbox._destroy_structure(me, building)

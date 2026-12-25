@@ -8,6 +8,15 @@ on:
       - 'godot-diorama/scripts/action_sheet.gd'
       - 'godot-diorama/scripts/action_grid.gd'
       - 'godot-diorama/scripts/area_preview.gd'
+      - 'godot-diorama/scripts/path_view.gd'
+      - 'godot-diorama/scripts/landscape.gd'
+      - 'godot-diorama/scripts/player.gd'
+      - 'godot-diorama/scripts/npc.gd'
+      - 'godot-diorama/scripts/world_pick.gd'
+      - 'godot-diorama/scripts/hud_data.gd'
+      - 'godot-diorama/scripts/sim/world_data.gd'
+      - 'godot-diorama/scripts/sim/sim_state.gd'
+      - 'godot-diorama/tests/test_paths.gd'
       - 'godot-diorama/scripts/sim/build_area.gd'
       - 'godot-diorama/tests/test_build_area.gd'
       - 'godot-diorama/scripts/template_panel.gd'
@@ -69,7 +78,7 @@ jobs:
       - name: Uji penempatan, sentuhan, save dan rute
         run: |
           "$GODOT" --headless --import
-          for suite in build_area build_templates build_history access dialogue followers workplaces placement fence_run diagonal fence_nav action_sheet audit_0130 grid_work; do
+          for suite in paths build_area build_templates build_history access dialogue followers workplaces placement fence_run diagonal fence_nav action_sheet audit_0130 grid_work; do
             echo "::group::$suite"
             log="$RUNNER_TEMP/$suite.log"
             XDG_DATA_HOME="$(mktemp -d)" timeout 120 "$GODOT" --headless --script "tests/test_$suite.gd" 2>&1 | tee "$log"

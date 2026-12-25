@@ -95,6 +95,7 @@ func _ready() -> void:
 	_load_status = String(load_result["status"])
 	_load_blocked = bool(load_result["blocked"])
 	_world_data = WorldData.new()
+	_world_data.prepare_inlet(_saved)
 	_world_data.apply_height_deltas(_saved.get("height_deltas", {}))
 	_builder = WorldBuilder.new()
 	_builder.world_data = _world_data
@@ -103,9 +104,10 @@ func _ready() -> void:
 	_init_sim()
 
 	_player = PlayerScript.new()
+	_player.world_data = _world_data
 	var me = _sim.player()
 	var spawn = Vector3(me.pos.x, 0, me.pos.y)
-	spawn.y = _world_data.height_at(spawn.x, spawn.z) + 0.4
+	spawn.y = _world_data.walk_height(me.pos) + 0.4
 	_player.position = spawn
 	add_child(_player)
 
@@ -561,7 +563,7 @@ func _lock_building(building) -> void:
 			_lock_kind = "struktur"
 	_lock_label = _engine.resolver.building_name(building)
 	var site = _engine.nav.sites.get(building)
-	if site != null and building.kind != "tembok" and _engine.nav.is_solid_at(site.door):
+	if site != null and building.kind not in ["tembok", "lentera"] and _engine.nav.is_solid_at(site.door):
 		_lock_label += " · Akses tertutup"
 	elif building.kind != "pohon":
 		_lock_label += " · Desa " + building.village

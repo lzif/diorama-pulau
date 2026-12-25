@@ -46,7 +46,7 @@ kiri. Angka lengkap tersedia saat jeda.
 3. Tanda **Tahan** dan kemajuan isi menyertai tindakan berisiko. Tahan minimal 0,8 detik sampai penanda kartu berubah menjadi **Lepas**, lalu lepas di dalam untuk menyetujui sekali. Lepas cepat, geser keluar atau kehilangan fokus membatalkan. Peringatan irigasi putus permanen harus terlihat sebelum menghancurkan sumur atau ladang.
 4. Pindah halaman hanya lewat navigasi yang disengaja. Perubahan biaya atau kesiapan memperbarui sel di tempat. Satu jari lain tidak dapat menukar sasaran, membalik halaman atau menyelesaikan tahan.
 
-## Peta 42 aksi
+## Peta 45 aksi
 
 Seusai perkenalan, ketuk warga atau pilih Lainnya pada panelnya untuk tindakan sosial. Sumur yang terjangkau juga bisa dioperasikan dari lembar warga dekat sumur. Bangun tersedia di Semua fitur. Pilihan pesta ikut muncul di lembar sasaran dan Diri saat pesta aktif di sekitar pemain.
 
@@ -68,6 +68,7 @@ Kolom terakhir menyebut ID simulasi yang perlu ditahan. ID lain dalam baris yang
 | Kuasa atau warga | `sembuh`, `uap` | `uap` |
 | Makhluk kuno atau Kuasa | `beri-makhluk`, `sembah`, `buru` | `buru` |
 | Bangun → rancangan | `bangun-pagar`, `bangun-pohon`, `bangun-rumah`, `bangun-alat`, `bangun-gudang`, `bangun-menara`, `bangun-tembok`, `bangun-mesin`, `bangun-tambang` | — |
+| Bangun → jalur dan penerangan | `bangun-jalan`, `bangun-jembatan`, `bangun-lentera` | — |
 | Bangun → tanah | `tanah-naik`, `tanah-turun` | — |
 
 ## Bentuk dan warna

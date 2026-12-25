@@ -6,6 +6,8 @@ const Flora = preload("res://scripts/flora.gd")
 const Paint = preload("res://scripts/island_mesh.gd")
 
 var b
+var _bushes: MultiMesh
+var _shrubs: Array[Transform3D] = []
 
 
 func _build_terrain() -> void:
@@ -109,7 +111,9 @@ void fragment(){
 	vec3 water = mix(sandbar,lagoon,smoothstep(56.,64.,depth));
 	water = mix(water,offshore,smoothstep(62.,91.,depth));
 	float wave = r + .37*swell + .26*sin(dot(p,vec2(-1.2,.77))) + .40*sin(TIME);
-	float surf = 1.-smoothstep(55.8,56.8,wave);
+	// Buih hanya di pantai terbuka. Air di ceruk tetap biru.
+	float surf = smoothstep(53.4,55.3,wave) * (1.-smoothstep(55.8,56.8,wave));
+	water = mix(lagoon, water, smoothstep(47.,55.,depth));
 	float lace = (1.-smoothstep(.04,.34,abs(wave - 57.15))) * (.32 + .22*swell);
 	float crest = (1.-smoothstep(.04,.36,abs(depth - 61.))) * smoothstep(.45,1.5,swell);
 	// Kilap pendek dengan pusat acak agar tak membentuk kisi dari jauh.
@@ -293,14 +297,35 @@ func _build_forest() -> void:
 		var x := cos(ang) * rad
 		var z := sin(ang) * rad
 		var h: float = b._ground_y(x, z)
-		if h > 0.7 and b._is_clear(Vector2(x, z), 0.8):
+		# Di ceruk, undi semak dari kontur lama supaya jumlah undian
+		# sebelum batu (dan seluruh ID batu) tetap sama.
+		var seed_height := Geo.height_at(x, z) if x > -14 and x < -6 and z > 40 else h
+		if seed_height > 0.7 and b._is_clear(Vector2(x, z), 0.8):
 			bush_spots.append(Vector3(x, h, z))
 	# Rumpun rumput di bawah pohon memakai jatah RNG lapisan pucuk lama.
 	var grass: Array[Vector3] = []
 	for p in spots:
 		grass.append(_on_ground(Vector2(p.x, p.z) + Vector2(0.48, -0.31), 0.0))
 	_fill_multimesh(Flora.bouquet(true), grass, 0.0, 0.78, 1.23)
-	_fill_multimesh(Flora.bush(), bush_spots, 0.0, 0.7, 1.4)
+	_bushes = _fill_multimesh(Flora.bush(), bush_spots, 0.0, 0.7, 1.4)
+	for i in bush_spots.size():
+		_shrubs.append(_bushes.get_instance_transform(i))
+
+
+# Pertahankan urutan RNG dan transform asli. Saat bongkar atau urung,
+# hanya semak yang tidak lagi bersinggungan dengan jalur yang kembali.
+func sync_shrubs(world) -> void:
+	var inlet: bool = world.height_at(-10, 46) < 0.35
+	var hidden := Transform3D(Basis().scaled(Vector3.ONE * 0.0001), Vector3.DOWN * 50)
+	for i in _shrubs.size():
+		var pos := _shrubs[i].origin
+		var p := Vector2(pos.x, pos.z)
+		var covered: bool = (inlet and Rect2(-15, 41, 10, 12).has_point(p)) or world.roads.has(p.snapped(Vector2(2, 2)))
+		for bridge in world.bridges:
+			if bridge.edge_distance(p) < 1.5:
+				covered = true
+				break
+		_bushes.set_instance_transform(i, hidden if covered else _shrubs[i])
 
 
 static func _instances(parent: Node3D, mesh: Mesh, count: int, tinted: bool) -> MultiMesh:

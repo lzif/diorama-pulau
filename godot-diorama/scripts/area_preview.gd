@@ -14,6 +14,9 @@ var _border: StandardMaterial3D
 var _tint := ShaderMaterial.new()
 var _models: Array[Node3D] = []
 var _previous := []
+var _hidden: Array[Node3D] = []
+var _origin_paint: StandardMaterial3D
+var _origin_edge: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -24,6 +27,12 @@ func _ready() -> void:
 	_paint.render_priority = 2
 	_tint.shader = preload("res://scripts/build_preview.gdshader")
 	_outline.mesh = _lines
+	_origin_paint = _paint.duplicate()
+	_origin_paint.albedo_color = GOLD
+	_origin_paint.render_priority = 1
+	_origin_edge = _origin_paint.duplicate()
+	_origin_edge.albedo_color = Color("713414")
+	_origin_edge.render_priority = 0
 	_border = _paint.duplicate()
 	_border.no_depth_test = false
 	_outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -47,13 +56,24 @@ func _side(world, a: Vector2, b: Vector2) -> void:
 		_edge(world, a.lerp(b, float(i) / steps), a.lerp(b, float(i + 1) / steps), 0.032)
 
 
+func _origin(world, a: Vector2, b: Vector2, width: float) -> void:
+	var steps := maxi(1, roundi(a.distance_to(b) / 0.46))
+	for i in steps:
+		_edge(world, a.lerp(b, (i + 0.1) / steps), a.lerp(b, (i + 0.9) / steps), width)
+
+
 func _ring(world, center: Vector2, radius: float) -> void:
 	for i in 24:
 		_edge(world, center + Vector2.from_angle(TAU * i / 24) * radius,
 			center + Vector2.from_angle(TAU * (i + 1) / 24) * radius, 0.045)
 
 
-func refresh(world, area: Area, valid: bool) -> void:
+func refresh(world, area: Area, valid: bool, nodes := {}) -> void:
+	if area != _area or area == null or area.operation != "Pindah":
+		for node in _hidden:
+			if is_instance_valid(node):
+				node.show()
+		_hidden.clear()
 	if area != _area or (area != null and area.operation == "" and not _models.is_empty()):
 		for model in _models:
 			model.hide()
@@ -89,6 +109,26 @@ func refresh(world, area: Area, valid: bool) -> void:
 		_lines.surface_end()
 	if area.items.is_empty():
 		return
+	if area.operation == "Pindah":
+		for paint in [_origin_edge, _origin_paint]:
+			var width := 0.1 if paint == _origin_edge else 0.055
+			_lines.surface_begin(Mesh.PRIMITIVE_TRIANGLES, paint)
+			for item in area.items:
+				var node: Node3D = nodes.get(item.source.building_id)
+				if is_instance_valid(node) and node.visible and item.source.owner_person_id > 0:
+					node.hide()
+					_hidden.append(node)
+				if item.kind == "pagar":
+					_origin(world, item.pos - item.span * 0.5, item.pos + item.span * 0.5, width)
+				else:
+					var half := Area.Building.half_size(item.kind, item.turns)
+					if half == Vector2.ZERO:
+						continue
+					var corners := [item.pos - half, item.pos + Vector2(half.x, -half.y),
+						item.pos + half, item.pos + Vector2(-half.x, half.y)]
+					for j in 4:
+						_origin(world, corners[j - 1], corners[j], width)
+			_lines.surface_end()
 	_lines.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _paint)
 	for i in area.items.size():
 		var item := area.items[i]

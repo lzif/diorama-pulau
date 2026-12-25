@@ -38,7 +38,7 @@ const GESTURE_PRIORITY := {"sapa": 1, "raih": 2, "dekap": 2,
 
 
 func _ground_y(x: float, z: float) -> float:
-	return world_data.height_at(x, z) if world_data != null \
+	return world_data.walk_height(Vector2(x, z)) if world_data != null \
 		else Geo.height_at(x, z)
 
 

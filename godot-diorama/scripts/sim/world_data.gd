@@ -136,3 +136,103 @@ func nearest(pos: Vector2, kinds: Array, max_dist: float) -> RefCounted:
 			best_d = d
 			best = b
 	return best
+
+
+# Ceruk pasang di barat dermaga memakai delta biasa. Jangan menimpa
+# tanah buatan, orang atau bangunan dari permainan sebelum ada ceruk.
+func prepare_inlet(saved: Dictionary) -> void:
+	var coast := Rect2(-16, 40, 12, 18)
+	for records in [saved.get("persons", []), saved.get("buildings", [])]:
+		for item in records:
+			if item.get("kind", "") in ["pohon", "batu"]:
+				continue
+			if coast.has_point(Vector2(item.get("x", 0), item.get("z", 0))):
+				return
+	for key in saved.get("height_deltas", {}):
+		var p := Vector2(int(key) % GRID, floori(float(key) / GRID)) * STEP - Vector2.ONE * EXTENT
+		if coast.has_point(p):
+			return
+	for z in range(42, 57, 2):
+		for x in [-12, -10, -8]:
+			var target := -2.3 if x == -10 else 0.65
+			mutate_height(x, z, minf(0, target - height_at(x, z)))
+
+
+const ROAD_SPEED := 1.5
+const DIRECTIONS := [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]
+var roads := {}
+var bridges: Array[RefCounted] = []
+var lanterns: Array[Vector2] = []
+
+
+func index_paths() -> void:
+	roads.clear()
+	bridges.clear()
+	lanterns.clear()
+	for b in buildings:
+		if b.condition <= 0:
+			continue
+		match b.kind:
+			"jalan": roads[b.pos] = true
+			"jembatan": bridges.append(b)
+			"lentera": lanterns.append(b.pos)
+	for p in roads:
+		roads[p] = connections(p)
+
+
+func connections(center: Vector2) -> int:
+	var mask := 0
+	for i in 4:
+		var side: Vector2 = DIRECTIONS[i]
+		if roads.has(center + side * 2):
+			mask |= 1 << i
+		for b in bridges:
+			if b.turns % 2 == i % 2 and b.pos == center + side * 4:
+				mask |= 1 << i
+	return mask
+
+
+func walk_speed(p: Vector2) -> float:
+	if roads.is_empty():
+		return 1.0
+	var center := p.snapped(Vector2(2, 2))
+	if not roads.has(center):
+		return 1.0
+	var d := p - center
+	if d.length_squared() <= 0.49:
+		return ROAD_SPEED
+	var mask: int = roads[center]
+	for i in 4:
+		var dir: Vector2 = DIRECTIONS[i]
+		if mask & (1 << i) and d.dot(dir) > 0 and absf(d.cross(dir)) <= 0.7:
+			return ROAD_SPEED
+	return 1.0
+
+
+# Kemiringan dek sama untuk collider dan pijakan warga.
+func deck_ends(center: Vector2, turns: int) -> Vector2:
+	var delta: Vector2 = DIRECTIONS[posmod(-turns, 4)] * 3
+	var a := center - delta
+	var b := center + delta
+	return Vector2(height_at(a.x, a.y), height_at(b.x, b.y)) + Vector2.ONE * 0.06
+
+
+func walk_height(p: Vector2) -> float:
+	for b in bridges:
+		if b.edge_distance(p) <= 0:
+			var h := deck_ends(b.pos, b.turns)
+			var axis: Vector2 = DIRECTIONS[posmod(-b.turns, 4)]
+			return lerpf(h.x, h.y, 0.5 + (p - b.pos).dot(axis) / 6.0)
+	return height_at(p.x, p.y)
+
+
+static func night(minute: float) -> bool:
+	return minute >= 1080 or minute < 360
+
+
+func sheltered(p: Vector2, minute: float) -> bool:
+	if night(minute):
+		for lamp in lanterns:
+			if lamp.distance_squared_to(p) <= 16:
+				return true
+	return false

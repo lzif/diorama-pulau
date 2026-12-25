@@ -6,7 +6,10 @@ const WIDTH := 0.35
 const MAX_LENGTH := LENGTH * 3
 
 # Ukuran collider lokal. Arah depan +Z, satu putaran positif membawa +Z ke +X.
+const SURFACES := ["jalan", "jembatan"]
 const SIZES := {
+	"jalan": Vector3(2, 0.08, 2), "jembatan": Vector3(6, 0.2, 2),
+	"lentera": Vector3(0.56, 2.35, 0.56),
 	"rumah-pemain": Vector3(3.4, 2.8, 3.0), "gudang": Vector3(3.6, 2.4, 3.0),
 	"menara": Vector3(2.0, 4.4, 2.0), "tembok": Vector3(2.6, 1.6, 0.6),
 	"mesin": Vector3(2.6, 2.2, 2.0), "tambang": Vector3(2.8, 1.8, 1.6),

@@ -25,13 +25,12 @@ const KIND_NAMES = {
 	"pohon-tanam": "Pohon Tanam", "pohon": "Pohon", "alat": "Alat",
 	"gudang": "Gudang", "menara": "Menara", "tembok": "Tembok",
 	"mesin": "Mesin Uap", "tambang": "Tambang", "lampu": "Lampu",
+	"jalan": "Jalan Setapak", "jembatan": "Jembatan", "lentera": "Lentera",
 	"batu": "Batu", "dermaga": "Dermaga", "perahu": "Perahu",
 }
 const WORK_KINDS = ["ladang", "bengkel", "kuil", "pasar", "sumur"]
 const BED_KINDS = ["rumah", "rumah-pemain", "kuil"]
-const DESTROY_KINDS = ["pagar", "peti", "pohon-tanam", "pohon",
-	"rumah", "rumah-pemain", "kuil", "bengkel", "pasar", "sumur",
-	"ladang", "gudang", "menara", "tembok", "alat", "mesin", "tambang"]
+const DESTROY_KINDS = SimSandbox.DESTROY_KINDS
 const PERSON_ACTIONS = ["janji-pangan", "bicara", "beri-makanan", "ambil-makanan",
 	"beri-kayu", "ambil-kayu", "pukul", "mengaku",
 	"bohong", "rayu", "ancam", "minta-rawat", "ajak-ikut",
@@ -261,6 +260,14 @@ func resolve(action: String, person_id: int = -1,
 				return _fail(r, "Terlalu lelah menggali tanah, tidur dulu.")
 			if me.pos.distance_to(spot) > 7.0:
 				return _fail(r, "Titik terlalu jauh, mendekatlah.")
+			# Mutasi beradius 4 m memengaruhi pula sudut sel yang
+			# menginterpolasi tinggi tepat di bawah tapak.
+			for b in state.world.buildings:
+				if b.condition <= 0 or b.kind not in SimSandbox.BuildingRecord.SURFACES:
+					continue
+				var half := SimSandbox.BuildingRecord.half_size(b.kind, b.turns) + Vector2.ONE
+				if SimSandbox.BuildingRecord.box_distance(spot - b.pos, half) < 4.0:
+					return _fail(r, "Bongkar %s dulu sebelum mengubah tanah di dekatnya." % b.kind)
 			if state.world.height_at(spot.x, spot.y) < 0.2:
 				return _fail(r, "Tanah di depanmu air atau pantai, hadap ke darat dulu.")
 			return r
@@ -708,6 +715,10 @@ func _resolve_destroy(r: Dictionary, me, building_id: int,
 			return _fail(r, "Tidak ada struktur cukup dekat untuk dihancurkan.")
 		_set_building(r, target)
 	var target = r["building"]
+	if target.kind == "jembatan":
+		for person in state.persons:
+			if person.alive and target.edge_distance(person.pos) < 0.4:
+				return _fail(r, "Tunggu sampai semua turun dari jembatan.")
 	var own = target.owner_person_id == me.person_id
 	r["label"] = "Hancurkan " + building_name(target)
 	# Sumur dan ladang sama-sama memutus irigasi permanen,

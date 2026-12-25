@@ -185,7 +185,7 @@ static func restore(saved: Dictionary, occupied: Array,
 		fresh_ids[fb.building_id] = true
 	for sb in saved_records:
 		if not fresh_ids.has(sb.building_id) and sb.kind in \
-				["pagar", "peti", "pohon-tanam", "rumah-pemain", "alat", "gudang", "menara", "tembok", "mesin", "tambang"]:
+				["jalan", "jembatan", "lentera", "pagar", "peti", "pohon-tanam", "rumah-pemain", "alat", "gudang", "menara", "tembok", "mesin", "tambang"]:
 			fresh_world.buildings.append(sb)
 	s.world.buildings = fresh_world.buildings
 	s.world.apply_height_deltas(saved.get("height_deltas", {}))

@@ -9,7 +9,7 @@ const Person = preload("res://scripts/sim/person.gd")
 const BuildArea = preload("res://scripts/sim/build_area.gd")
 const MAX_RUN := 4
 const FENCE_SIZE := Vector2(BuildingRecord.LENGTH, BuildingRecord.WIDTH)
-const DESTROY_KINDS = ["pagar", "peti", "pohon-tanam", "pohon",
+const DESTROY_KINDS = ["jalan", "jembatan", "lentera", "pagar", "peti", "pohon-tanam", "pohon",
 	"rumah", "rumah-pemain", "kuil", "bengkel", "pasar", "sumur",
 	"ladang", "gudang", "menara", "tembok", "alat", "mesin", "tambang"]
 
@@ -64,7 +64,7 @@ func copy_build(plan: Dictionary) -> void:
 	if two_points:
 		place_point(anchor + fence_span)
 	else:
-		var offset := Vector2.RIGHT * 3.8
+		var offset := Vector2.RIGHT * (2.0 if plan.action == "bangun-jalan" else 3.8)
 		if plan.action == "bangun-pagar":
 			offset = span().normalized() * 1.91
 		place_point(plan.at + offset)
@@ -170,6 +170,10 @@ static func rotatable(kind: String) -> bool:
 
 ## Biaya pembangunan dari tas pemain.
 static func build_cost(kind: String) -> int:
+	match kind:
+		"jalan": return 1
+		"jembatan": return 8
+		"lentera": return 3
 	return 1 if kind == "pohon" else 12 if kind == "rumah" \
 		else 14 if kind in ["mesin", "tambang"] \
 		else 10 if kind in ["gudang", "menara"] \
@@ -177,6 +181,8 @@ static func build_cost(kind: String) -> int:
 
 
 static func build_radius(kind: String) -> float:
+	if kind == "jembatan": return 3.0
+	if kind == "lentera": return 0.35
 	return 2.2 if kind in ["rumah", "gudang", "menara"] else 0.9
 
 
@@ -202,6 +208,8 @@ func effective_spot(kind: String, me, facing: Vector2) -> Vector2:
 
 
 func snap_spot(kind: String, spot: Vector2) -> Vector2:
+	if kind in BuildingRecord.SURFACES:
+		return spot.snapped(Vector2(2, 2))
 	if kind not in ["pagar", "tembok"]:
 		return spot
 	var step := FENCE_SIZE.x + 0.01 if kind == "pagar" else 2.61
@@ -333,7 +341,7 @@ static func _hits_rail(offset: Vector2, half: Vector2, delta: Vector2) -> bool:
 	return true
 
 
-func _foundation_blocker(spot: Vector2, half: Vector2, obstacles = null) -> String:
+func _foundation_blocker(spot: Vector2, half: Vector2, obstacles = null, kind := "") -> String:
 	# Ekstrem interpolasi bilinear ada di sudut tiap sel yang terpotong tapak.
 	var lo := spot - half
 	var hi := spot + half
@@ -341,6 +349,10 @@ func _foundation_blocker(spot: Vector2, half: Vector2, obstacles = null) -> Stri
 	if not spot.is_finite() or lo.x < -world.EXTENT or lo.y < -world.EXTENT \
 			or hi.x > world.EXTENT or hi.y > world.EXTENT:
 		return "di luar pulau"
+	if kind == "jembatan":
+		var reason := _bridge_blocker(spot)
+		if reason != "":
+			return reason
 	var low := INF
 	var high := -INF
 	var z := lo.y
@@ -348,7 +360,7 @@ func _foundation_blocker(spot: Vector2, half: Vector2, obstacles = null) -> Stri
 		var x := lo.x
 		while true:
 			var h: float = world.height_at(x, z)
-			if h < 0.35:
+			if kind != "jembatan" and h < 0.35:
 				return "tapak masuk air atau pantai"
 			low = minf(low, h)
 			high = maxf(high, h)
@@ -358,7 +370,7 @@ func _foundation_blocker(spot: Vector2, half: Vector2, obstacles = null) -> Stri
 		if z >= hi.y:
 			break
 		z = minf(hi.y, (floorf(z / world.STEP) + 1.0) * world.STEP)
-	if high - low > 0.6:
+	if kind != "jembatan" and high - low > 0.6:
 		return "tanah terlalu miring, cari lahan datar"
 	for b in world.buildings if obstacles == null else obstacles:
 		if b.condition <= 0.0:
@@ -376,6 +388,8 @@ func _foundation_blocker(spot: Vector2, half: Vector2, obstacles = null) -> Stri
 		elif BuildingRecord.box_distance(offset, half) >= b.radius:
 			continue
 		return "bertabrakan dengan " + String(b.kind).replace("-pemain", "").replace("-tanam", "")
+	if kind == "jalan":
+		return ""
 	for p in state.persons:
 		if p.alive and BuildingRecord.box_distance(p.pos - spot, half) < 0.4:
 			return "ada orang di tapak, geser sedikit"
@@ -387,7 +401,9 @@ func build_blocker(kind: String, spot: Vector2) -> String:
 	if kind == "pagar":
 		return _fence_blocker(spot)
 	if rotatable(kind):
-		return _foundation_blocker(spot, BuildingRecord.half_size(record_name(kind), turns))
+		if kind in BuildingRecord.SURFACES and snap_spot(kind, spot) != spot:
+			return "pilih pusat ruas"
+		return _foundation_blocker(spot, BuildingRecord.half_size(record_name(kind), turns), null, kind)
 	if state.world.height_at(spot.x, spot.y) < 0.35:
 		return "tanah di sini air atau pantai"
 	for b in state.world.buildings:
@@ -427,7 +443,10 @@ func _build_structure(action: String, me, facing: Vector2 = Vector2.DOWN, spot :
 	else:
 		rec = _add_structure(kind, record_kind, me, spot, fence_span, turns)
 	e.nav.build(state.world)
-	if kind == "pagar" or rotatable(kind):
+	if kind in BuildingRecord.SURFACES:
+		for person in state.persons:
+			person.path.clear()
+	elif kind == "pagar" or rotatable(kind):
 		e.nav.recheck_paths(state.persons)
 	var label: String = "%d ruas pagar" % count if count > 1 else kind
 	state.witness(spot, "bangun", me.person_id, 1.8, "Pendatang membangun %s." % label)
@@ -452,7 +471,7 @@ func _add_structure(kind: String, record_kind: String, me, spot: Vector2, delta:
 	rec.building_id = state.next_building_id
 	state.next_building_id += 1
 	rec.kind = record_kind
-	if rotatable(kind):
+	if rotatable(kind) and kind != "jalan":
 		rec.turns = rotation
 	rec.fence_vertical = kind == "pagar" and fence_vertical
 	if kind == "pagar":
@@ -495,6 +514,9 @@ func _destroy_structure(me, locked = null) -> String:
 	var best = destroy_target(me, locked)
 	if best == null:
 		return "Tidak ada struktur cukup dekat untuk dihancurkan."
+	if best.kind == "jembatan":
+		for person in state.persons:
+			person.path.clear()
 	var message := _demolish(me, best)
 	e.nav.build(state.world)
 	return message
@@ -589,3 +611,22 @@ func _mutate_terrain(action: String, me, spot: Vector2) -> String:
 		me.person_id, spot)
 	return "Kamu %s tanah, %d sel berubah. Warga melihat." % [
 		"meninggikan" if amount > 0 else "merendahkan", changed]
+
+
+func _bridge_blocker(spot: Vector2) -> String:
+	var world = state.world
+	var axis: Vector2 = world.DIRECTIONS[posmod(-turns, 4)]
+	var ends: Vector2 = world.deck_ends(spot, turns)
+	if world.height_at(spot.x, spot.y) >= 0.35:
+		return "geser tengah dek ke air di barat dermaga"
+	if absf(ends.x - ends.y) > 1.5:
+		return "tinggi kedua tepi terlalu berbeda"
+	for i in range(-6, 7):
+		for side in [-0.8, 0.0, 0.8]:
+			var p: Vector2 = spot + axis * (i * 0.5) + axis.orthogonal() * side
+			var h: float = world.height_at(p.x, p.y)
+			if absi(i) == 6 and (h < 0.35 or p.length() > 53.5):
+				return "kedua ujung harus di darat, coba putar"
+			if h > lerpf(ends.x, ends.y, (i + 6.0) / 12.0) + 0.22:
+				return "tanah menembus dek, geser jembatan"
+	return ""

@@ -2,7 +2,7 @@ extends VBoxContainer
 ## Sublembar Bangun. Daftar dan penamaan tidak mengubah draf penempatan.
 const Templates = preload("res://scripts/sim/build_templates.gd")
 const Area = preload("res://scripts/sim/build_area.gd")
-const PAGE := 5
+const PAGE := 3
 var area: Area
 var area_buttons := {}
 signal naming(active: bool)

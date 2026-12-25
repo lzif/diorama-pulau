@@ -25,6 +25,7 @@ var _fence_meshes := {}
 var _locked_rails: Array[MeshInstance3D] = []
 var _locked_stakes := PackedVector2Array()
 var _model: Node3D
+var _road_at := Vector2.INF
 var _model_kind := ""
 var _tint := ShaderMaterial.new()
 var _outline := StandardMaterial3D.new()
@@ -44,8 +45,8 @@ func _ground_y(x: float, z: float) -> float:
 		else Geo.height_at(x, z)
 
 
-func show_area(area, valid: bool) -> void:
-	_area.refresh(world_data, area, valid)
+func show_area(area, valid: bool, nodes: Dictionary) -> void:
+	_area.refresh(world_data, area, valid, nodes)
 
 
 func _ready() -> void:
@@ -203,13 +204,15 @@ func _show_model(kind: String, turns: int, color: Color) -> void:
 		_outline.no_depth_test = true
 		_outline.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_outline.render_priority = 1
-	if kind != _model_kind:
+	var center := Vector2(_ghost.position.x, _ghost.position.z)
+	if kind != _model_kind or (kind == "jalan" and _road_at != center):
+		_road_at = center
 		if _model != null:
 			_model.hide()
 			_model.queue_free()
 		_model_kind = kind
 		var record := Sandbox.record_name(kind)
-		_model = DynamicView.build_node(record, 100.0, Vector2.ZERO, true)
+		_model = DynamicView.build_node(record, 100.0, Vector2.ZERO, true, world_data, center)
 		_ghost.add_child(_model)
 		for part in _model.find_children("*", "MeshInstance3D", true, false):
 			part.material_override = _tint
@@ -228,8 +231,14 @@ func _show_model(kind: String, turns: int, color: Color) -> void:
 		var tip := _outline.duplicate() as StandardMaterial3D
 		tip.albedo_color = Color("fff6cf")
 		tip.render_priority = 2
-		arrow.mount(_model, tip).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_model.rotation.y = turns * PI / 2
+		var pointer := arrow.mount(_model, tip)
+		pointer.visible = kind not in Sandbox.BuildingRecord.SURFACES
+		pointer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_model.rotation.y = 0 if kind == "jalan" else turns * PI / 2
+	if kind == "jembatan":
+		DynamicView.Paths.fit_bridge(_model, world_data, center, turns, true)
+		_ghost.position.y = _model.position.y
+		_model.position.y = 0
 	var border := Color(color.darkened(0.35), 1.0)
 	if _outline.albedo_color != border:
 		_outline.albedo_color = border

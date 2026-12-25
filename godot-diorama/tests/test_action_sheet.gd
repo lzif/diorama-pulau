@@ -159,7 +159,7 @@ func _test_pages(hud, safe: Vector4) -> void:
 			Ui.tap(sheet.next_btn)
 		hud._close_sheet()
 	var missing := SimPreview.ACTIONS.filter(func(id): return not visited.has(id))
-	_check(missing.is_empty() and visited.size() == 42, "42 aksi tersedia · hilang %s" % [missing])
+	_check(missing.is_empty() and visited.size() == 45, "45 aksi tersedia · hilang %s" % [missing])
 	_check(holds.size() == RISK.size() and holds.has_all(RISK), "dua belas aksi perlu tahan")
 	_check(errors.is_empty(), "teks utuh dan navigasi tetap, inset %s · %s" % [safe, errors])
 

@@ -42,8 +42,8 @@ func _test_categories() -> void:
 	var build: Array = HudData.category_actions("Bangun", "lahan")
 	var powers: Array = HudData.category_actions("Kuasa", "warga")
 	var citizen: Array = HudData.category_actions("Lainnya", "warga")
-	_check("Bangun sembilan rancangan dan dua perubahan tanah",
-		build.size() == 11 and build.has("tanah-naik") and build.has("tanah-turun")
+	_check("Bangun dua belas rancangan dan dua perubahan tanah",
+		build.size() == 14 and build.has("tanah-naik") and build.has("tanah-turun")
 		and not build.has("pompa") and not build.has("hancurkan"))
 	_check("Kuasa menjangkau langit, warga, kuil dan makhluk",
 		powers.has("kuasa") and powers.has("sembuh") and powers.has("uap")

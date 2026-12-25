@@ -30,6 +30,7 @@ var _unreachable := {}
 
 func build(world) -> void:
 	_world = world
+	world.index_paths()
 	_fences.clear()
 	_gaps.clear()
 	_obstacles.clear()
@@ -60,8 +61,23 @@ func build(world) -> void:
 					first = -1
 	for strip in _water:
 		_astar.fill_solid_region(strip, true)
+	# Bobot minimum satu menjaga heuristik oktile tetap sah. Buka
+	# air tepat di tengah dek sebelum menandai rintangan lain.
+	_astar.fill_weight_scale_region(_astar.region, 1.0 if world.roads.is_empty() else world.ROAD_SPEED)
+	for p in world.roads:
+		var c := _to_cell(p)
+		for x in range(c.x - 2, c.x + 3):
+			for y in range(c.y - 2, c.y + 3):
+				var cell := Vector2i(x, y)
+				if _astar.region.has_point(cell) and world.walk_speed(_to_world(cell)) > 1:
+					_astar.set_point_weight_scale(cell, 1.0)
+	for bridge in world.bridges:
+		var half := Building.half_size(bridge.kind, bridge.turns) - Vector2.ONE * CLEARANCE
+		var lo := _to_cell(bridge.pos - half)
+		var hi := _to_cell(bridge.pos + half)
+		_astar.fill_solid_region(Rect2i(lo, hi - lo + Vector2i.ONE), false)
 	for b in world.buildings:
-		if b.condition <= 0.0 or b.kind in ["ladang", "lampu"]:
+		if b.condition <= 0.0 or b.kind in Building.SURFACES or b.kind in ["ladang", "lampu"]:
 			continue
 		var half: Vector2 = Vector2.ONE * (b.radius + CLEARANCE)
 		var padding := 0.0
@@ -208,7 +224,7 @@ func _clear_line(start: Vector2, end: Vector2) -> bool:
 	var steps := maxi(1, ceili(start.distance_to(end) / CELL))
 	for i in steps + 1:
 		var p := start.lerp(end, float(i) / steps)
-		if _world.height_at(p.x, p.y) < 0.35:
+		if _world.walk_height(p) < 0.35:
 			return false
 	return true
 

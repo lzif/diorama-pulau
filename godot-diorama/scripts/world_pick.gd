@@ -28,13 +28,13 @@ static func ground_at(m, pos: Vector2) -> Vector2:
 	var low := 0.0
 	for i in 24:
 		var p := origin + dir * t
-		var ground: float = m._world_data.height_at(p.x, p.z)
+		var ground := maxf(0.16, m._world_data.height_at(p.x, p.z))
 		if p.y <= ground or t > cam.far:
 			# Perhalus potongan terakhir agar dua ujung mengikuti sentuhan.
 			for j in 8:
 				var mid := (low + t) * 0.5
 				p = origin + dir * mid
-				if p.y > m._world_data.height_at(p.x, p.z):
+				if p.y > maxf(0.16, m._world_data.height_at(p.x, p.z)):
 					low = mid
 				else:
 					t = mid
@@ -135,6 +135,8 @@ static func _building_at_hit(m, hit: Dictionary) -> int:
 			return int(id)
 	if hit.collider == m._builder._terrain_body:
 		for b in m._sim.world.buildings:
+			if b.kind == "jalan" and b.condition > 0 and b.edge_distance(Vector2(hit.position.x, hit.position.z)) <= 0:
+				return b.building_id
 			if b.kind != "ladang" or b.condition <= 0.0:
 				continue
 			var field := m._builder.structure_root(b.building_id) as Node3D

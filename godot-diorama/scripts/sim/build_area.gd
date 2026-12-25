@@ -22,7 +22,7 @@ func select(world, a: Vector2, b: Vector2) -> void:
 	rails = 0
 	var bounds := Rect2()
 	for rec in world.buildings:
-		if rec.condition <= 0 or not box.has_point(rec.pos):
+		if rec.kind in Building.SURFACES or rec.condition <= 0 or not box.has_point(rec.pos):
 			continue
 		if rec.kind != "pagar" and not Building.SIZES.has(rec.kind) and rec.kind != "rumah":
 			continue

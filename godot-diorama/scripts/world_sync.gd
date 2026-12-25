@@ -220,7 +220,7 @@ static func sync_identity(main: Node, sim: RefCounted,
 	var fresh = sim.player()
 	player.set_face_identity(fresh.person_id)
 	player.global_position = Vector3(fresh.pos.x,
-		world_data.height_at(fresh.pos.x, fresh.pos.y) + 0.2,
+		world_data.walk_height(fresh.pos) + 0.2,
 		fresh.pos.y)
 	return sim.player_person_id
 
@@ -230,6 +230,7 @@ static func sync_identity(main: Node, sim: RefCounted,
 static func structures(main: Node3D, _sim, _builder, _dynamic_nodes: Dictionary,
 		_world_data) -> void:
 	var seen: Dictionary = {}
+	_builder.landscape.sync_shrubs(_world_data)
 	for b in _sim.world.buildings:
 		if b.kind == "pohon" and b.condition <= 0.0:
 			_builder.hide_tree_at(b.pos)
@@ -238,7 +239,7 @@ static func structures(main: Node3D, _sim, _builder, _dynamic_nodes: Dictionary,
 				"pasar", "sumur", "ladang"]:
 			_builder.hide_structure_by_id(b.building_id, b.pos)
 			continue
-		if b.kind not in ["pagar", "peti", "pohon-tanam",
+		if b.kind not in ["jalan", "jembatan", "lentera", "pagar", "peti", "pohon-tanam",
 				"rumah-pemain", "alat", "gudang", "menara", "tembok",
 				"mesin", "tambang"]:
 			continue
@@ -248,9 +249,14 @@ static func structures(main: Node3D, _sim, _builder, _dynamic_nodes: Dictionary,
 				(_dynamic_nodes[b.building_id] as Node3D).queue_free()
 				_dynamic_nodes.erase(b.building_id)
 			continue
+		var placement := [b.pos, b.turns, b.fence_vertical, b.fence_span]
+		if b.kind == "jalan":
+			placement.append(_world_data.roads[b.pos])
 		if _dynamic_nodes.has(b.building_id):
 			var node = _dynamic_nodes[b.building_id] as Node3D
-			if node.get_meta("placement", []) == [b.pos, b.turns, b.fence_vertical, b.fence_span]:
+			if node.get_meta("placement", []) == placement:
+				if b.kind == "jembatan":
+					continue
 				if b.fence_span != Vector2.ZERO:
 					DynamicView.fit_fence(node, _world_data, b.pos, b.fence_span)
 				else:
@@ -259,8 +265,8 @@ static func structures(main: Node3D, _sim, _builder, _dynamic_nodes: Dictionary,
 			# Pindah dan Urungkan mempertahankan ID, termasuk pagar lama
 			# yang beralih dari arah sumbu ke vektor dua ujung.
 			node.queue_free()
-		var node = DynamicView.build_node(b.kind, b.condition, b.fence_span)
-		node.set_meta("placement", [b.pos, b.turns, b.fence_vertical, b.fence_span])
+		var node = DynamicView.build_node(b.kind, b.condition, b.fence_span, false, _world_data, b.pos)
+		node.set_meta("placement", placement)
 		if b.fence_vertical:
 			node.rotation.y = PI / 2
 		elif b.turns:
@@ -269,6 +275,10 @@ static func structures(main: Node3D, _sim, _builder, _dynamic_nodes: Dictionary,
 			_world_data.height_at(b.pos.x, b.pos.y), b.pos.y)
 		if b.fence_span != Vector2.ZERO:
 			DynamicView.fit_fence(node, _world_data, b.pos, b.fence_span)
+		if b.kind == "jembatan":
+			DynamicView.Paths.fit_bridge(node, _world_data, b.pos, b.turns)
+		if b.kind == "lentera":
+			DynamicView.Paths.illuminate(node, _sim.minute_of_day)
 		main.add_child(node)
 		if b.kind == "mesin":
 			node.set_meta("village", b.village)
@@ -282,5 +292,7 @@ static func structures(main: Node3D, _sim, _builder, _dynamic_nodes: Dictionary,
 static func drive_engines(nodes: Dictionary, sim, delta: float) -> void:
 	for id in nodes:
 		var node: Node3D = nodes[id]
-		if node.has_meta("village"):
+		if node.has_meta("light"):
+			DynamicView.Paths.illuminate(node, sim.minute_of_day)
+		elif node.has_meta("village"):
 			DynamicView.drive(node, sim.coal_by_village[node.get_meta("village")], delta)

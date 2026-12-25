@@ -47,7 +47,7 @@ func _draw_area(game, a: Vector2, b: Vector2) -> void:
 func _shot(game, key: String) -> void:
 	game._update_marker_and_ghost()
 	await _settle()
-	if OS.get_cmdline_user_args().is_empty():
+	if OS.get_cmdline_user_args().is_empty() or (OS.get_cmdline_user_args().has("pindah") and key != "07-pindah"):
 		return
 	await RenderingServer.frame_post_draw
 	var path := OS.get_cmdline_user_args()[0].path_join(key + ".png")
@@ -180,12 +180,14 @@ func _run() -> void:
 	_tap_at(game, Vector2(0, 10.9))
 	await _shot(game, "07-pindah")
 	_check(not sheet.confirm_btn.disabled, "tujuan boleh menimpa tapak sendiri")
+	_check(not game._dynamic_nodes[bench.building_id].visible and not game._dynamic_nodes[fence.building_id].visible,
+		"asal disembunyikan walau tujuan hanya bergeser sedikit")
 	var moved = sb.area.transform_item(sb.area.items[0]).pos
 	var bid = bench.building_id
 	Ui.tap(sheet.confirm_btn)
 	game._update_work(5)
 	await _settle()
-	_check(bench.pos == moved and bench.building_id == bid and sim.world.buildings.size() == count and
+	_check(bench.pos == moved and game._dynamic_nodes[bid].visible and bench.building_id == bid and sim.world.buildings.size() == count and
 		me.wood == old and sim.tick_count == 45 and game._dynamic_nodes[bid].position.x == moved.x,
 		"pindah mempertahankan ID dan memperbarui view")
 	var saved = State.restore(sim.to_dict(0), [])

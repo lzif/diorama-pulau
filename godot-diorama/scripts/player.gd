@@ -4,6 +4,7 @@ extends CharacterBody3D
 const Factory = preload("res://scripts/character_factory.gd")
 const Props = preload("res://scripts/hand_props.gd")
 
+var world_data: RefCounted
 var joystick_vector := Vector2.ZERO
 var camera_yaw := 0.0
 ## Kecepatan jatuh terakhir saat mendarat, dibaca main untuk bahaya.
@@ -157,8 +158,11 @@ func _physics_process(delta: float) -> void:
 	var wish := input_to_wish(input_v, camera_yaw)
 	if wish.length() > 0.01:
 		wish = wish.normalized()
-	velocity.x = wish.x * SPEED * minf(input_v.length(), 1.0)
-	velocity.z = wish.z * SPEED * minf(input_v.length(), 1.0)
+	var speed := SPEED * minf(input_v.length(), 1.0)
+	if world_data != null:
+		speed *= world_data.walk_speed(Vector2(global_position.x, global_position.z))
+	velocity.x = wish.x * speed
+	velocity.z = wish.z * speed
 	var fall_speed = -velocity.y
 	if is_on_floor():
 		velocity.y = -1.0

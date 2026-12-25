@@ -2,6 +2,7 @@ extends RefCounted
 ## Gambar struktur sandbox dinamis arah seni D: miniatur kayu
 ## dicat bersih, aksen teal kuil dan oranye bengkel.
 
+const Paths = preload("res://scripts/path_view.gd")
 const Building = preload("res://scripts/sim/building_record.gd")
 const Geo = preload("res://scripts/geo.gd")
 const Timber = preload("res://scripts/timber.gd")
@@ -33,10 +34,14 @@ static func collider_spec(kind: String) -> Array:
 	return sizes.get(kind, [])
 
 
-static func build_node(kind: String, condition: float, span := Vector2.ZERO, preview := false) -> Node3D:
+static func build_node(kind: String, condition: float, span := Vector2.ZERO, preview := false,
+		world = null, center := Vector2.ZERO) -> Node3D:
 	var node := Node3D.new()
 	var m := Timber.new()
 	match kind:
+		"jalan": Paths.road(m, world.connections(center), center, world)
+		"jembatan": Paths.bridge(m)
+		"lentera": Paths.lantern(m, node, preview)
 		"pagar":
 			fence(m, span.length() if span != Vector2.ZERO else 1.9)
 			node.rotation.y = -span.angle()
@@ -55,7 +60,7 @@ static func build_node(kind: String, condition: float, span := Vector2.ZERO, pre
 		_: return node
 	if kind != "pohon-tanam":
 		m.mount(node)
-	if preview:
+	if preview or kind in Building.SURFACES:
 		return node
 	var spec := collider_spec(kind)
 	if kind == "pagar" and span != Vector2.ZERO:

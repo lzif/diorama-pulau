@@ -347,7 +347,7 @@ func _test_contextual_ui() -> void:
 		and actions.has("pukul"), str(actions))
 	hud._close_sheet()
 	hud._toggle_sheet("Bangun")
-	_check("Bangun punya sembilan rancangan dan dua aksi tanah",
-		hud._sheet.visible and hud._sheet_actions().size() == 11
+	_check("Bangun punya dua belas rancangan dan dua aksi tanah",
+		hud._sheet.visible and hud._sheet_actions().size() == 14
 		and hud._sheet_list.get_child_count() <= 6)
 	hud.queue_free()

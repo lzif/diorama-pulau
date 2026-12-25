@@ -365,6 +365,9 @@ func _update_card(action: String, card: Button) -> void:
 			desc = "Kurang %d kayu" % (cost_wood - wood)
 		elif ok:
 			desc = "Lihat bayangan · lelah +8"
+	if action in ["bangun-jalan", "bangun-jembatan", "bangun-lentera"] and prev.get("can_position", false):
+		desc = info[1]
+		ok = true
 	if not ok and prev.get("can_position", false):
 		ok = true
 		if not prev.has("turns"):
@@ -495,7 +498,7 @@ func _refresh_confirmation() -> void:
 	finish_run = false
 	cancel_btn.text = "Batal"
 	points_btn.visible = confirming == "bangun-pagar"
-	rotate_btn.visible = points_btn.visible or prev.has("turns")
+	rotate_btn.visible = points_btn.visible or (prev.has("turns") and confirming != "bangun-jalan")
 	confirm_btn.custom_minimum_size.x = 130 if rotate_btn.visible else 240
 	_build_detail.add_theme_font_size_override("font_size", 24 if _portrait() else 19)
 	_build_detail.add_theme_color_override("font_color", _hud.CREAM if ok else Color("ffab91"))
@@ -514,6 +517,14 @@ func _refresh_confirmation() -> void:
 		if ok:
 			_build_detail.text = "Siap. Ketuk atau seret untuk menggeser."
 			_build_detail.add_theme_color_override("font_color", TEAL)
+	if confirming == "bangun-jalan":
+		_build_title.text = "Jalan Setapak  ·  Tas %d kayu" % wood
+		if ok:
+			_build_detail.text = "Langkahmu dan warga 50% lebih cepat."
+	if ok and confirming == "bangun-jembatan":
+		_build_detail.text = "Kedua tepi terhubung. Warga bisa lewat."
+	if ok and confirming == "bangun-lentera":
+		_build_detail.text = "Malam hari, lelah bertambah 50% lebih lambat dalam 4 m."
 	if confirming == "bangun-pohon":
 		confirm_btn.text = "Tanam"
 		if fence_progress >= 0:
@@ -563,6 +574,8 @@ func _refresh_area(prev: Dictionary, ok: bool) -> void:
 	_build_detail.text = "Objek bertanda merah akan dibongkar." if deleting else "Siap. Geser atau ketuk tujuan."
 	if working:
 		_build_detail.text = "Bekerja %d%% · Gerak atau Batal untuk berhenti." % fence_progress
+	elif ok and plan.get("operation", "") == "Pindah":
+		_build_detail.text = "Emas = asal · Biru = tujuan. Geser untuk mengatur."
 	elif not ok:
 		_build_detail.text = _reason(prev)
 	_build_detail.add_theme_color_override("font_color", TEAL if ok and not deleting else Color("ffab91"))
@@ -664,8 +677,8 @@ func _portrait() -> bool:
 
 
 static func build_clearance(vp: Vector2) -> float:
-	# Lima baris Pustaka dan navigasi harus bebas dari joystick.
-	return 600.0 * PORTRAIT_SCALE if vp.y >= vp.x * 1.6 else 278.0
+	# Katalog dan navigasi harus bebas dari joystick.
+	return PORTRAIT_CATALOG * PORTRAIT_SCALE if vp.y >= vp.x * 1.6 else 278.0
 
 
 func _layout() -> void:

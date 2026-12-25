@@ -38,6 +38,9 @@ const VERBS := {
 	"hancurkan": ["Hancurkan", "Robohkan struktur terdekat", "15 mnt", true],
 	"tanah-naik": ["Tanah Naik", "Angkat tanah di kakimu", "45 mnt", false],
 	"tanah-turun": ["Tanah Turun", "Turunkan tanah di kakimu", "45 mnt", false],
+	"bangun-jalan": ["Jalan Setapak", "Langkah +50%", "1 kayu · 10 mnt", false],
+	"bangun-jembatan": ["Jembatan", "Hubungkan dua tepi", "8 kayu · 75 mnt", false],
+	"bangun-lentera": ["Lentera", "Kurangi lelah malam", "3 kayu · 30 mnt", false],
 	"bangun-pagar": ["Bangun Pagar", "Pagar kayu sederhana", "2 kayu · 30 mnt", false],
 	"bangun-pohon": ["Tanam Pohon", "Bibit pohon baru", "1 kayu · 20 mnt", false],
 	"bangun-rumah": ["Bangun Rumah", "Rumahmu sendiri", "12 kayu · 120 mnt", false],
@@ -71,7 +74,7 @@ const CONTEXTS := {
 
 const CATEGORIES := {
 	"Bangun": ["bangun-pagar", "bangun-pohon", "bangun-rumah",
-		"bangun-alat", "bangun-gudang", "bangun-menara", "bangun-tembok",
+		"bangun-alat", "bangun-jalan", "bangun-jembatan", "bangun-lentera", "bangun-gudang", "bangun-menara", "bangun-tembok",
 		"bangun-mesin", "bangun-tambang", "tanah-naik", "tanah-turun"],
 	"Kuasa": ["kuasa", "ritual", "sembuh", "uap",
 		"beri-makhluk", "sembah", "buru"],
