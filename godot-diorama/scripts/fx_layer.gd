@@ -124,7 +124,7 @@ func set_player_pos(pos: Vector3) -> void:
 ## Bayangan titik bangun, sama persis dengan titik eksekusi.
 func set_ghost(pos: Vector2, radius: float, valid: bool,
 		kind: String = "", vertical := false, span := Vector2.ZERO, points := false,
-		stakes := PackedVector2Array(), turns := 0) -> void:
+		stakes := PackedVector2Array(), turns := 0, copying := false) -> void:
 	_ghost.visible = true
 	ghost_kind = kind
 	ghost_radius = radius
@@ -158,6 +158,11 @@ func set_ghost(pos: Vector2, radius: float, valid: bool,
 	var color = Color(0.45, 0.95, 0.82) if valid else Color(0.98, 0.45, 0.38)
 	if kind == "pagar" or structure:
 		color = Color("05bba0") if valid else Color("ef4231")
+	if points:
+		# Salinan dipasang utuh. Warna berlaku untuk semua ruasnya.
+		for rail in _locked_rails:
+			if rail.visible:
+				rail.material_override.albedo_color = Color(color, 0.68) if copying else Color("ffb64ddd")
 	if structure:
 		# Di laut, tampilkan seluruh rancangan yang ditolak di atas air.
 		_ghost.position.y = maxf(0.35, _ghost.position.y)

@@ -217,6 +217,42 @@ func _run() -> void:
 	_check(game._engine.last_result.ok and me.wood == 4 and sim.world.buildings.size() == count + 3
 		and sb.anchor.distance_to(d) < 0.02 and "2 ruas terpasang" in sheet._build_title.text,
 		"dua ruas jadi, biaya sesuai dan ujung terakhir siap disambung")
+	await _settle()
+	var after: Dictionary = sim.to_dict(0).duplicate(true)
+	var fatigue: float = me.fatigue
+	game._tick_sim(1)
+	_check(sim.to_dict(0) == after and sheet.receipt and not sheet.undo_btn.disabled,
+		"waktu alami dijeda selama riwayat tersedia")
+	Ui.tap(sheet.undo_btn)
+	await _settle()
+	_check(sheet.receipt and not sheet.redo_btn.disabled and me.wood == 8
+		and sim.world.buildings.size() == count + 1 and sim.tick_count == before,
+		"sekali Urungkan mengangkat kedua ruas")
+	var redo := InputEventKey.new()
+	redo.pressed = true
+	redo.ctrl_pressed = true
+	redo.shift_pressed = true
+	redo.keycode = KEY_Z
+	root.push_input(redo, true)
+	await _settle()
+	_check(sim.to_dict(0) == after and me.fatigue == fatigue and sheet.redo_btn.disabled
+		and game._dynamic_nodes.has(sim.world.buildings.back().building_id),
+		"Ctrl+Shift+Z mengembalikan waktu, biaya, struktur dan dunia")
+	Ui.tap(sheet.copy_btn)
+	await _settle()
+	_check(sb.copying and not sheet.receipt and not sheet.points_btn.visible
+		and "4 kayu" in sheet._build_cost.text and "+16" in sheet._build_cost.text,
+		"salinan memuat dua ruas dengan biaya utuh")
+	var old_span: Vector2 = sb.fence_span
+	Ui.tap(sheet.rotate_btn)
+	_check(sb.fence_span.is_equal_approx(old_span.orthogonal()), "putar kedua ruas sebagai satu bentuk")
+	sb.place_point(me.pos)
+	game._refresh_lock_context(me)
+	Ui.tap(sheet.confirm_btn)
+	_check(sheet.confirm_btn.disabled and not game._work.active and sim.to_dict(0) == after,
+		"salinan terhalang tidak memotong biaya")
+	Ui.tap(sheet.cancel_btn)
+	await _settle()
 	Ui.tap(sheet.cancel_btn)
 	_check(hud._sheet_open == "" and sb.stakes.is_empty() and me.wood == 4,
 		"Selesai kembali bermain tanpa menghapus pagar")

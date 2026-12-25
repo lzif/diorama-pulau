@@ -1,5 +1,18 @@
 # Diorama Pulau · 0.13.0 (code 36)
 
+## Riwayat dan salinan Bangun · 25 Desember 2026
+
+- Android Tes 0.21.0 (44) menambahkan Urungkan, Ulangi dan Salin
+  untuk pagar dan tujuh bangunan. Satu pemasangan memulihkan seluruh
+  lompatan waktu beserta stok, saksi, rute dan keadaan desa. Simpanan
+  tetap skema 10. Riwayat hingga delapan langkah hanya di memori.
+  Lihat [kendali](godot-diorama/README.md#kendali).
+- Godot 4.8 Linux meluluskan 13 pemeriksaan riwayat, 34 diagonal,
+  28 penempatan dan 72 audit. Dalam 12 tampilan Vulkan 390×844,
+  dua ruas memerlukan 6 kayu, 90 menit dan lelah +16. Urungkan
+  memulihkan 10 kayu pukul 08.00, Ulangi menyisakan 4 pukul 09.30.
+  Uji pembaruan, rendering dan sentuh Android fisik masih terbuka.
+
 ## Penempatan dan akses bangunan · 25 Desember 2026
 
 - **Bangun** menampilkan model tujuh struktur, arah depan, tapak,

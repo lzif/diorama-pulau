@@ -1,6 +1,6 @@
 # Diorama Pulau — Godot 4 Android
 
-## 0.14.0 · Code 37
+## Android Tes 0.21.0 · Code 44
 
 APK **Diorama Tes** memakai paket terpisah `id.luki.dioramapulau.poles`.
 Pilih **Studio dan Plaza** untuk membuka creator. Di **Gaya**, pilih Naia
@@ -103,7 +103,7 @@ tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
   lalu turun lagi setelah bebas.
 - **Jeda** memuat status, Diri, Pengaturan dan Semua fitur.
   Ukuran UI, suara, sensitivitas kamera dan tampilan FPS ada di Pengaturan.
-  Waktu berjalan saat memilih lokasi bangunan. Seret bayangan lalu ketuk
+  Waktu berjalan saat memilih lokasi pertama. Seret bayangan lalu ketuk
   **Pasang** untuk membangun di titik itu. Jeda tetap tersedia.
 - Untuk rumah, gudang, menara, tembok, mesin uap, tambang dan alat,
   ketuk tanah atau seret lalu pilih **Putar 90°**. Panah menunjukkan sisi
@@ -123,7 +123,7 @@ tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
 - Untuk membuat belokan, ketuk **+ Ruas**. Ruas yang terkunci menjadi
   emas. Ketuk atau seret ke ujung berikutnya. **Urung** menghapus satu
   ruas terakhir atau titik awal yang tersisa. **Batal** membuang draf
-  dan kembali ke katalog. Pagar yang sudah terpasang tetap ada.
+  dan kembali ke hasil terakhir atau katalog. Pagar yang sudah terpasang tetap ada.
 - Cek panjang dan sudut ruas aktif, stok dan total sebelum **Pasang**.
   Hijau kebiruan menandai ujung aktif. Jika ada masalah, lihat alasan
   di bawah judul. Pasang terkunci sampai seluruh jalur sah.
@@ -136,6 +136,19 @@ tunggu 0,8 detik dan lepaskan di dalam tombol. Geser keluar untuk batal.
   diedit. Setelah berhasil, lanjutkan dari tiang terakhir, pilih
   **Awal baru** atau kembali bermain lewat **Selesai**. Setiap ruas
   tersimpan dan bisa dibongkar sendiri. Draf hanya berlaku selama sesi.
+- Sesudah memasang pagar atau salah satu dari tujuh bangunan, gunakan
+  **Urungkan** (Ctrl+Z) atau **Ulangi** (Ctrl+Shift+Z atau Ctrl+Y).
+  Satu langkah mencakup semua ruas dalam satu pemasangan, termasuk kayu,
+  waktu, lelah dan akibatnya bagi warga. Waktu alami dijeda selama
+  riwayat aktif. **Selesai** atau berjalan menutup riwayat. Batasnya
+  delapan pemasangan. Pemasangan baru menghapus kesempatan mengulangi.
+  Riwayat berakhir juga saat berganti hari, terjadi kematian, dunia
+  berubah di luar pemasangan atau permainan dimuat ulang.
+- **Salin** (Ctrl+C) mengambil pemasangan terakhir yang masih berdiri
+  dalam sesi ini. Geser salinan atau ketuk lokasi baru. Untuk rangkaian,
+  tiang pertama menjadi pusat putaran. Pilih **Putar 90°** bila perlu.
+  Periksa total kayu, menit dan tambahan lelah sebelum **Pasang**.
+  Merah menandai penolakan tanpa biaya. **Batal** kembali ke hasil.
 - Warga memutari tiang dan bisa melewati celah sempit. Sisakan paling
   tidak 1,2 m di antara dua ujung pagar agar ada ruang untuk lewat.
 - Lihat [peta 42 aksi dan aturan sentuh](../DESAIN-UI-090.md)
@@ -241,7 +254,7 @@ dan kuasa dewa penuh, semuanya named limit keputusan pemilik.
 Preset Android Tes memakai kunci tes tersendiri. Preset Android untuk paket
 utama membutuhkan kunci permanen milik koordinator rilis.
 
-Build tes 0.14.0 memakai Godot 4.8.stable.official (6b1d9928d) dan template
+Build tes 0.21.0 memakai Godot 4.8.stable.official (6b1d9928d) dan template
 Android rilis yang sama, OpenJDK 21, Android SDK platform 36 dan
 build-tools 36.1.0. Pasang template di direktori template Godot
 4.8.stable. Arahkan pengaturan editor Android ke JDK dan SDK setempat.
@@ -253,9 +266,9 @@ memerlukan sertifikat yang sama.
 
 ```sh
 godot --headless --path . --import
-godot --headless --path . --export-release "Android Tes" ../diorama-pulau-tes-v0.14.0.apk
-apksigner verify --verbose ../diorama-pulau-tes-v0.14.0.apk
-aapt2 dump badging ../diorama-pulau-tes-v0.14.0.apk
+godot --headless --path . --export-release "Android Tes" ../diorama-pulau-tes-v0.21.0.apk
+apksigner verify --verbose ../diorama-pulau-tes-v0.21.0.apk
+aapt2 dump badging ../diorama-pulau-tes-v0.21.0.apk
 ```
 
 Paket `id.luki.dioramapulau` memakai arm64-v8a, Mobile Vulkan, orientasi

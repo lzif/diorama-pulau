@@ -127,8 +127,8 @@ func _run() -> void:
 		if blocked:
 			resident.pos = site
 		game._update_work(5)
-		resident.pos = old
 		if blocked:
+			resident.pos = old
 			_check(not game._engine.last_result.ok and tick == sim.tick_count and me.wood == 12
 				and me.fatigue == 0 and sim.world.buildings.size() == count,
 				"warga masuk saat kerja, nol debit dan waktu")
@@ -143,6 +143,24 @@ func _run() -> void:
 		var restored = State.restore(sim.to_dict(0), game._world.occupied)
 		_check(restored.building_by_id(b.building_id).turns == 1
 			and Building.from_dict({"kind": "rumah-pemain"}).turns == 0, "save lama dan baru")
+		await _settle()
+		Ui.tap(sheet.undo_btn)
+		await _settle()
+		_check(me.wood == 12 and me.fatigue == 0 and sim.tick_count == tick
+			and not game._dynamic_nodes.has(b.building_id), "urungkan memulihkan tas dan melepas model")
+		Ui.tap(sheet.redo_btn)
+		await _settle()
+		Ui.tap(sheet.copy_btn)
+		await _settle()
+		_check(sb.copying and sb.turns == 1 and sheet.confirm_btn.disabled
+			and "Kurang 12 kayu" in sheet._build_detail.text and "120 mnt" in sheet._build_cost.text,
+			"Salin rumah mempertahankan orientasi dan menjelaskan kekurangan")
+		Ui.tap(sheet.cancel_btn)
+		await _settle()
+		game._player.global_position.x += 0.25
+		game._tick_sim(0)
+		_check(hud._sheet_open == "" and game._history.states.is_empty() and me.wood == 0,
+			"berjalan menutup riwayat tanpa mengubah hasil")
 		me.pos = site + Vector2(0, 4)
 		_check("rumah" in sb.build_blocker("alat", site), "tolak tumpang tindih")
 		var beside := site + Vector2(2.1, 0)

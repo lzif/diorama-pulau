@@ -48,6 +48,7 @@ static func one(e, action: String, person_id: int, building_id: int, facing: Vec
 		"wage_kind": String(r.get("wage_kind", ""))}
 	if r.has("turns"):
 		preview["turns"] = r.turns
+		preview["copying"] = e.sandbox.copying
 		preview["can_position"] = true
 	if action == "bangun-pagar":
 		preview["can_position"] = r.get("can_position", false)
