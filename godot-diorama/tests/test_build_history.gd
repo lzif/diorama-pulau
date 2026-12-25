@@ -49,5 +49,48 @@ func _init() -> void:
 		and sim.world.buildings.is_empty(), "perubahan lokasi warga mengunci ulangi")
 	sim = State.restore({"schema_version": 1, "day": 4, "minute": 485}, [])
 	_check(sim.day == 4 and sim.player() != null, "save lama tanpa riwayat")
+	_check_run()
 	print("RIWAYAT: %d PASS %d FAIL" % [passes, failures])
 	quit(1 if failures else 0)
+
+
+func _check_run() -> void:
+	var sim = State.create([])
+	var engine = EngineSim.new(sim)
+	var history := History.new()
+	var sb = engine.sandbox
+	var me = sim.player()
+	me.pos = Vector2(0, 13.4)
+	me.wood = 12
+	me.fatigue = 0
+	sb.reset_fence(true)
+	sb.place_point(Vector2(-2, 10.9))
+	sb.place_point(Vector2(-0.25, 9.45))
+	sb.extend_fence()
+	sb.place_point(Vector2(1.55, 10))
+	var plan: Dictionary = sb.fence_plan()
+	plan.action = "bangun-pagar"
+	var initial := history.capture(engine)
+	engine.do_action(plan.action)
+	history.record_build(engine, initial, plan)
+	sb.copy_build(plan)
+	sb.place_point(Vector2(-2, 12.3))
+	var preview = engine.resolver.resolve(plan.action)
+	_check(preview.ok and preview.cost_resources.kayu == 6 and preview.cost_minutes == 90
+		and sb.run_count() == 2 and me.wood == 6, "salinan dua ruas gratis hingga dipasang")
+	var first := history.capture(engine)
+	engine.do_action(plan.action)
+	history.record_build(engine, first, plan)
+	_check(engine.last_result.ok and history.cursor == 2 and me.wood == 0
+		and sim.world.buildings.size() == 4 and sim.tick_count == 180, "dua pemasangan terpisah")
+	var second := history.capture(engine)
+	engine.do_action(plan.action)
+	_check(not engine.last_result.ok and history.capture(engine) == second, "stok kurang nol debit")
+	_check(history.step(engine, -1) and history.step(engine, -1) and history.capture(engine) == initial
+		and history.step(engine, 1) and history.capture(engine) == first,
+		"urung dua kali lalu ulangi pertama")
+	sb.place_point(Vector2(-2, 12.5))
+	engine.do_action(plan.action)
+	history.record_build(engine, first, plan)
+	_check(engine.last_result.ok and not history.step(engine, 1) and history.cursor == 2,
+		"pemasangan baru membuang cabang ulangi")

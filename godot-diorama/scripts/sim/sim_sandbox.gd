@@ -20,6 +20,7 @@ var has_spot_override := false
 var turns := 0
 var fence_vertical := false
 var two_points := false
+var copying := false
 # Titik pertama dan belokan yang sudah dikunci. Ruas aktif masih bisa diseret.
 var stakes := PackedVector2Array()
 var anchor: Vector2:
@@ -30,27 +31,58 @@ var fence_span := Vector2.ZERO
 
 func fence_plan() -> Dictionary:
 	return {"fence_vertical": fence_vertical, "fence_span": fence_span,
-		"two_points": two_points, "stakes": stakes.duplicate()}
+		"two_points": two_points, "copying": copying, "stakes": stakes.duplicate()}
 
 
 func load_plan(plan: Dictionary) -> void:
 	fence_vertical = plan.fence_vertical
 	fence_span = plan.fence_span
 	two_points = plan.two_points
+	copying = plan.get("copying", false)
 	stakes = plan.stakes.duplicate()
 
 
 func reset_fence(points := false) -> void:
 	fence_vertical = false
 	two_points = points
+	copying = false
 	stakes.clear()
 	fence_span = Vector2.ZERO
+
+
+## Salinan mempertahankan setiap vektor ruas. Ketuk memindahkan tiang
+## pertama, putar memakai sumbu yang sama tanpa membulatkan sudut.
+func copy_build(plan: Dictionary) -> void:
+	reset_fence()
+	if plan.action == "bangun-pagar":
+		load_plan(plan)
+	turns = plan.get("turns", 0)
+	copying = true
+	if two_points:
+		place_point(anchor + fence_span)
+	else:
+		var offset := Vector2.RIGHT * 3.8
+		if plan.action == "bangun-pagar":
+			offset = span().normalized() * 1.91
+		place_point(plan.at + offset)
+
+
+func rotate_copy() -> void:
+	var pivot := stakes[0]
+	for i in range(1, stakes.size()):
+		stakes[i] = pivot + (stakes[i] - pivot).orthogonal()
+	fence_span = fence_span.orthogonal()
 
 
 func place_point(point: Vector2) -> void:
 	if not two_points:
 		spot_override = point
 		has_spot_override = true
+		return
+	if copying:
+		var shift := point - stakes[0]
+		for i in stakes.size():
+			stakes[i] += shift
 		return
 	var best := 0.45
 	var snapped := point

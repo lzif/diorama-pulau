@@ -22,7 +22,7 @@ func _read(record: RefCounted) -> Dictionary:
 		var names := []
 		for field in record.get_property_list():
 			if field.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and field.name not in [
-					"world", "rng", "events", "temple_trust", "coal", "field_food", "workshop_running"]:
+					"world", "rng", "temple_trust", "coal", "field_food", "workshop_running"]:
 				names.append(field.name)
 		_fields[script] = names
 	var data := {}
@@ -86,7 +86,6 @@ func step(engine, direction: int) -> bool:
 			record.set(key, snapshot.records[record][key])
 	sim.world.buildings = snapshot.buildings
 	sim.rng.state = snapshot.rng
-	sim.events.clear()
 	engine._stagger = snapshot.stagger
 	engine.nav.build(sim.world)
 	engine.nav.retry_at = snapshot.retry

@@ -275,6 +275,8 @@ static func bind_placement(owner) -> void:
 			elif sb.rotatable(owner._ghost_build_kind):
 				owner._camera_rig.frame_bottom_sheet()
 		owner._ghost_build_kind = kind
+		if kind == "":
+			sb.copying = false
 		if kind == "" and sb.turns != 0:
 			sb.turns = 0
 			if hud._sheet_open == "Bangun":
@@ -303,6 +305,8 @@ static func bind_placement(owner) -> void:
 			return
 		elif not sb.two_points:
 			sb.fence_vertical = not sb.fence_vertical
+		elif sb.copying:
+			sb.rotate_copy()
 		elif sb.stakes.is_empty():
 			sb.reset_fence()
 		else:
@@ -344,7 +348,7 @@ static func update_marker_and_ghost(owner) -> void:
 			Color(0.98, 0.62, 0.30), 0.0)
 	else:
 		owner._fx.hide_marker()
-	if owner._sheet_open != "Bangun" or owner._ghost_build_kind == "":
+	if owner._sheet_open != "Bangun" or owner._ghost_build_kind == "" or owner._hud._actions.receipt:
 		owner._fx.hide_ghost()
 	elif owner._ghost_build_kind in ["tanah-naik", "tanah-turun"]:
 		var resolved = owner._engine.resolver.resolve(owner._ghost_build_kind,
@@ -361,7 +365,7 @@ static func update_marker_and_ghost(owner) -> void:
 				owner._fx.hide_ghost()
 				return
 			owner._fx.set_ghost(sb.anchor + sb.fence_span * 0.5, sb.build_radius(kind),
-				prev.ok or (prev.can_position and sb.stakes.size() == 1 and sb.fence_span == Vector2.ZERO), kind, false, sb.fence_span, true, sb.stakes)
+				prev.ok or (prev.can_position and sb.stakes.size() == 1 and sb.fence_span == Vector2.ZERO), kind, false, sb.fence_span, true, sb.stakes, 0, sb.copying)
 			return
 		var plan = owner._last_previews["bangun-" + kind]
 		owner._fx.set_ghost(plan.at, sb.build_radius(kind), plan.ok, kind,

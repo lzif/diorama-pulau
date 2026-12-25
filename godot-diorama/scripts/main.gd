@@ -78,6 +78,7 @@ var _ambient: Node = null
 var _shot_work_hold := false
 var _guide_snoozed := false
 var _ghost_build_kind := ""
+var _history := preload("res://scripts/sim/build_history.gd").new()
 var _sapa_done := false
 var _prune_day := -1
 var _homes_minute := -1
@@ -157,7 +158,9 @@ func _ready() -> void:
 		_stick_target = {})
 	_hud.debug_action.connect(_on_debug_action)
 	_hud.panel_requested.connect(_on_panel_requested)
+	_hud.build_command.connect(_build_command)
 	_hud.sheet_changed.connect(func(which: String) -> void:
+		_history.clear()
 		_sheet_open = which
 		_ghost_build_kind = ""
 		_engine.sandbox.has_spot_override = false
@@ -289,6 +292,7 @@ func _spawn_npcs() -> void:
 
 func _set_time_preset(name: String) -> void:
 	if TIME_PRESETS.has(name):
+		_end_history()
 		_time_target = TIME_PRESETS[name].duplicate()
 		_sim.minute_of_day = {"pagi": 480.0, "senja": 1050.0,
 			"malam": 1260.0}[name]
@@ -390,7 +394,11 @@ func _tick_sim(delta: float) -> void:
 	me.pos = Vector2(_player.global_position.x, _player.global_position.z)
 	# Simpan sisa pecahan tick saat jeda, tanpa mengejar durasi
 	# selama pemain membaca lembar atau menjelajahi menu.
-	if not _modal_open():
+	if not _history.states.is_empty():
+		var snap = _history.states[_history.cursor]
+		if me.pos != snap.records.get(me, {}).get("pos", Vector2.INF) or _sim.tick_count != snap.sim.tick_count:
+			_end_history()
+	if not _modal_open() and _history.states.is_empty():
 		# Delta besar sesudah hitch/resume tidak boleh menjalankan
 		# ratusan tick sinkron dalam satu frame, itu ANR di HP.
 		_tick_acc = minf(_tick_acc + delta, SIM_TICK_SECONDS * 4.0)
@@ -401,7 +409,8 @@ func _tick_sim(delta: float) -> void:
 	if _save_acc >= 30.0:
 		_save_acc = 0.0
 		SaveManager.save(_sim)
-	for e in _sim.events:
+	# Tunda pemberitahuan lompatan waktu sampai pemasangan final.
+	for e in _sim.events if _history.states.is_empty() else []:
 		if e.kind == "jatah":
 			_play_jatah_fx(e)
 		var priority = 2 if e.kind in ["hazard", "death", "hit"] else \
@@ -422,7 +431,8 @@ func _tick_sim(delta: float) -> void:
 					Color(0.80, 0.94, 1.0))
 		elif e.at != Vector2.ZERO and e.kind in ["heal", "learn", "hit"]:
 			_fx.spawn_ring(e.at, Color(0.45, 0.95, 0.85))
-	_sim.events.clear()
+	if _history.states.is_empty():
+		_sim.events.clear()
 	_sync_sun_to_sim()
 	# Jangan menukar nama, target atau biaya di tengah sentuhan.
 	_hud_acc += delta
@@ -436,7 +446,7 @@ func _tick_sim(delta: float) -> void:
 	if _sheet_open == "Bangun":
 		_hud.set_build_stock(me.wood)
 		_hud._refresh_open_sheet()
-	if not _shot_ctx:
+	if not _shot_ctx and _history.states.is_empty():
 		_update_onboarding(me)
 	_hud.set_condition(me.hunger, me.fatigue, me.health)
 	_update_status(me)
@@ -812,6 +822,8 @@ func _update_work(delta: float) -> void:
 	var fence: bool = cfg.action == "bangun-pagar"
 	var preview: Dictionary = sb.fence_plan() if fence else {}
 	var preview_turns: int = sb.turns
+	var track: bool = _sheet_open == "Bangun" and (fence or cfg.has("turns"))
+	var before := _history.capture(_engine) if track else {}
 	if fence:
 		sb.load_plan(cfg)
 	elif cfg.has("turns"):
@@ -821,16 +833,101 @@ func _update_work(delta: float) -> void:
 		cfg["facing"], cfg["at"] if cfg["action"].begins_with("bangun-") or cfg["action"].begins_with("tanah-") else Vector2.INF)
 	sb.turns = preview_turns
 	_work.cleanup(not bool(_engine.last_result.get("ok", false)))
+	if track and _engine.last_result.ok:
+		_sim.events = _sim.events.filter(func(event): return event.kind != "build")
+		cfg.count = sb.run_count() if fence else 1
+		_history.record_build(_engine, before, cfg)
+		if not _history.states.is_empty():
+			_show_receipt()
+			return
+		_hud._close_sheet()
+		return
+	if track and not cfg.get("two_points", false) and _history.states.is_empty():
+		_hud._close_sheet()
 	if fence:
-		if cfg.two_points and _engine.last_result.ok and _ghost_build_kind == "pagar":
-			var tip: Vector2 = sb.anchor + sb.fence_span
-			sb.reset_fence(true)
-			sb.stakes.append(tip)
-		else:
-			sb.load_plan(preview)
+		sb.load_plan(preview)
 		_hud.set_build_stock(_sim.player().wood)
 		_refresh_lock_context(_sim.player())
 		_update_marker_and_ghost()
+
+
+func _end_history() -> void:
+	if _history.states.is_empty():
+		return
+	_history.clear()
+	var sheet = _hud._actions
+	sheet.history_text = ""
+	if sheet.receipt:
+		_hud._close_sheet()
+
+
+func _show_receipt(undone := false) -> void:
+	var sheet = _hud._actions
+	var sb = _engine.sandbox
+	var index := _history.cursor
+	var plan = _history.plans[index if undone else index - 1]
+	var label := "%d ruas" % plan.count if plan.action == "bangun-pagar" else SimPreview.kind_name(plan.target_kind)
+	sheet.history_text = label + (" dibatalkan" if undone else " terpasang")
+	sheet.receipt = true
+	_update_status(_sim.player())
+	_hud.set_condition(_sim.player().hunger, _sim.player().fatigue, _sim.player().health)
+	sheet.undo_btn.disabled = index == 0
+	sheet.redo_btn.disabled = index == _history.plans.size()
+	sheet.copy_btn.disabled = index == 0
+	sb.reset_fence()
+	sb.turns = 0
+	sb.has_spot_override = false
+	if index > 0 and _history.plans[index - 1].get("two_points", false):
+		sb.load_plan(_history.plans[index - 1])
+		var tip: Vector2 = sb.anchor + sb.fence_span
+		sb.reset_fence(true)
+		sb.stakes.append(tip)
+	_hud.set_build_stock(_sim.player().wood)
+	_update_hud_context(_sim.player())
+	_refresh_lock_context(_sim.player())
+	_hud._refresh_open_sheet()
+	_update_marker_and_ghost()
+
+
+func _build_command(command: String) -> void:
+	if command == "cancel" and _sheet_open == "Bangun":
+		_end_history()
+		_cancel_work("Batal, tidak ada biaya.")
+		return
+	if _sheet_open != "Bangun" or _panel_open or _work.active or _history.states.is_empty() \
+			or _hud.action_held() or _tap_pointer != -1:
+		return
+	var sheet = _hud._actions
+	if command == "back":
+		_show_receipt(_history.cursor == 0)
+		return
+	if not sheet.receipt:
+		return
+	if command == "new":
+		sheet.receipt = false
+		_engine.sandbox.reset_fence(true)
+		_refresh_lock_context(_sim.player())
+		_update_marker_and_ghost()
+		return
+	if command == "copy":
+		if _history.cursor > 0:
+			sheet.receipt = false
+			_engine.sandbox.copy_build(_history.plans[_history.cursor - 1])
+			_refresh_lock_context(_sim.player())
+			_update_marker_and_ghost()
+		return
+	var direction := -1 if command == "undo" else 1
+	if _history.step(_engine, direction):
+		_sync_dynamic_structures()
+		_sync_sun_to_sim()
+		_homes_minute = -1
+		_hud_acc = 1.0
+		_fx.hide_floats()
+		_show_receipt(direction < 0)
+		SaveManager.save(_sim)
+	elif _history.states.is_empty():
+		_hud._close_sheet()
+		_hud.set_message("Dunia berubah. Riwayat Bangun ditutup.", 1)
 
 
 func _commit_action(action: String, person_id: int = -1,
@@ -844,7 +941,7 @@ func _commit_action(action: String, person_id: int = -1,
 	var result = _engine.last_result
 	# Perubahan pada penerima harus terbaca meski ia di balik tenda.
 	var target_text = String(result.get("target_float_text", ""))
-	if action == "bangun-pagar" and _engine.sandbox.two_points and result.ok:
+	if _sheet_open == "Bangun" and (action == "bangun-pagar" or _engine.sandbox.rotatable(action.trim_prefix("bangun-"))) and result.ok:
 		_hud._actions.placed = _engine.sandbox.run_count()
 	else:
 		_hud.set_message(msg if target_text == "" else msg + "\n" + target_text, 2)
@@ -912,6 +1009,7 @@ func _sync_dynamic_structures() -> void:
 
 
 func _on_debug_action(action: String) -> void:
+	_end_history()
 	MainFeedback.on_debug_action(self, action)
 
 
@@ -921,7 +1019,7 @@ func _clear_tap() -> void:
 
 
 func _can_tap(pos: Vector2) -> bool:
-	if _sheet_open == "Bangun" and _work.active:
+	if _sheet_open == "Bangun" and (_work.active or (_hud._actions.receipt and not _engine.sandbox.two_points)):
 		return false
 	if _modal_open() or _hud.action_held() or _hud.joystick_active():
 		return false
@@ -934,6 +1032,15 @@ func _can_tap(pos: Vector2) -> bool:
 ## Satu jari dari awal sampai akhir. Seret yang kembali ke titik
 ## semula dan cubit dua jari tetap dihitung sebagai gestur kamera.
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.is_command_or_control_pressed() \
+			and _sheet_open == "Bangun" and _hud._actions.receipt:
+		if event.keycode == KEY_Z:
+			_build_command("redo" if event.shift_pressed else "undo")
+		elif event.keycode == KEY_Y:
+			_build_command("redo")
+		elif event.keycode == KEY_C:
+			_build_command("copy")
+		return
 	var id := MOUSE_POINTER
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		id = event.index
@@ -945,6 +1052,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if Time.get_ticks_msec() < _next_run_drag:
 					return
 				_next_run_drag = Time.get_ticks_msec() + 34
+			_hud._actions.receipt = false
 			if _engine.sandbox.two_points and _engine.sandbox.anchor == Vector2.INF:
 				_engine.sandbox.place_point(WorldPick.ground_at(self, _tap_pos))
 			_engine.sandbox.place_point(WorldPick.ground_at(self, event.position))
@@ -979,6 +1087,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var target := _tap_target
 		_clear_tap()
 		if _sheet_open == "Bangun" and _can_tap(pos):
+			_hud._actions.receipt = false
 			_engine.sandbox.place_point(WorldPick.ground_at(self, pos))
 			_refresh_lock_context(_sim.player())
 			_hud._refresh_open_sheet()

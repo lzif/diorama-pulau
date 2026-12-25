@@ -34,6 +34,11 @@ var confirming := ""
 var fence_progress := -1
 var placed := 0
 var finish_run := false
+var receipt := false
+var history_text := ""
+var undo_btn: Button
+var redo_btn: Button
+var copy_btn: Button
 
 var _hud
 var _which := ""
@@ -136,14 +141,21 @@ func _build_confirmation() -> void:
 	_placement.add_child(controls)
 	cancel_btn = _hud.wood_button("Batal", 108, 68)
 	cancel_btn.pressed.connect(func() -> void:
-		if finish_run:
+		if fence_progress >= 0:
+			_hud.build_command.emit("cancel")
+			reset_confirmation()
+		elif finish_run or receipt:
 			_hud._close_sheet()
+		elif history_text != "":
+			_hud.build_command.emit("back")
 		else:
 			reset_confirmation())
 	controls.add_child(cancel_btn)
 	rotate_btn = _hud.wood_button("Putar 90°", 136, 68, "teal")
 	rotate_btn.pressed.connect(func() -> void:
-		if rotate_btn.visible and not _hud.action_held():
+		if receipt:
+			_hud.build_command.emit("new")
+		elif rotate_btn.visible and not _hud.action_held():
 			_hud.rotate_fence.emit())
 	controls.add_child(rotate_btn)
 	points_btn = _hud.wood_button("2 titik", 108, 68, "teal")
@@ -154,6 +166,17 @@ func _build_confirmation() -> void:
 	confirm_btn = _hud.wood_button("Pasang", 130, 68, "orange")
 	_hud.bind_action(confirm_btn, _apply.bind(confirm_btn), false)
 	controls.add_child(confirm_btn)
+	undo_btn = _hud.wood_button("Urungkan", 122, 68)
+	redo_btn = _hud.wood_button("Ulangi", 104, 68, "teal")
+	copy_btn = _hud.wood_button("Salin", 104, 68, "orange")
+	for pair in [[undo_btn, "undo"], [redo_btn, "redo"], [copy_btn, "copy"]]:
+		var btn: Button = pair[0]
+		controls.add_child(btn)
+		btn.hide()
+		btn.pressed.connect(_hud.build_command.emit.bind(pair[1]))
+	undo_btn.tooltip_text = "Urungkan pemasangan (Ctrl+Z)"
+	redo_btn.tooltip_text = "Ulangi pemasangan (Ctrl+Shift+Z)"
+	copy_btn.tooltip_text = "Salin pemasangan terakhir (Ctrl+C)"
 
 
 func open(which: String) -> void:
@@ -382,13 +405,30 @@ func _apply(card: Button) -> void:
 	# Ambil titik yang disetujui sebelum penutupan mereset bayangan.
 	_hud.game_action.emit(action, int(prev.get("person_id", -1)),
 		int(prev.get("building_id", -1)), String(prev.get("village", "")))
-	if not prev.get("two_points", false):
+	if fence_progress < 0 and not prev.get("two_points", false) and history_text == "":
 		_hud._close_sheet()
 
 
 func _refresh_confirmation() -> void:
 	var prev: Dictionary = _hud._previews.get(confirming, {})
 	var ok := bool(prev.get("ok", false))
+	for btn in [undo_btn, redo_btn, copy_btn]:
+		btn.visible = receipt
+	confirm_btn.visible = not receipt
+	if receipt:
+		rotate_btn.hide()
+		points_btn.hide()
+		cancel_btn.text = "Selesai"
+		_build_title.text = "%s  ·  Tas %d kayu" % [history_text, wood]
+		_build_detail.text = "Waktu dijeda. Gerak mengakhiri riwayat."
+		if not copy_btn.disabled and prev.get("two_points", false):
+			rotate_btn.text = "Awal baru"
+			rotate_btn.disabled = false
+			rotate_btn.show()
+			_build_detail.text = "Waktu dijeda. Ketuk tanah untuk menyambung.\nGerak mengakhiri riwayat."
+		_build_detail.add_theme_color_override("font_color", TEAL)
+		_build_cost.text = "Ctrl+Z  Urungkan    Ctrl+Shift+Z  Ulangi"
+		return
 	var info: Array = HudData.VERBS[confirming]
 	_build_title.text = prev.get("label", info[0])
 	_build_detail.text = _description(confirming, prev) if ok else _reason(prev)
@@ -416,8 +456,25 @@ func _refresh_confirmation() -> void:
 		if ok:
 			_build_detail.text = "Siap. Ketuk atau seret untuk menggeser."
 			_build_detail.add_theme_color_override("font_color", TEAL)
-		elif wood < prev.cost_resources.kayu:
+	if (points_btn.visible or prev.has("turns")) and prev.has("cost_resources"):
+		if not prev.get("two_points", false):
+			_build_cost.text = "Total  ·  " + _build_cost.text
+		if wood < prev.cost_resources.get("kayu", 0):
 			_build_detail.text = "Kurang %d kayu. Tebang pohon dulu." % (prev.cost_resources.kayu - wood)
+		if prev.get("copying", false):
+			_build_title.text = "Salinan  ·  " + _build_title.text.trim_prefix("Pagar  ·  ")
+			if prev.get("two_points", false):
+				_build_title.text = "Salinan pagar  ·  %d ruas  ·  Tas %d kayu" % [
+					prev.stakes.size() - (1 if prev.fence_span == Vector2.ZERO else 0), wood]
+				points_btn.hide()
+				rotate_btn.text = "Putar 90°"
+			if ok:
+				_build_detail.text = "Siap. Geser salinan atau ketuk lokasi baru."
+		if fence_progress >= 0:
+			rotate_btn.disabled = true
+			points_btn.disabled = true
+			confirm_btn.disabled = true
+			_build_detail.text = "Memasang %d%%. Gerak atau Batal untuk berhenti." % fence_progress
 
 
 func _refresh_fence(prev: Dictionary, ok: bool) -> void:
@@ -463,10 +520,7 @@ func _refresh_fence(prev: Dictionary, ok: bool) -> void:
 		heading += "  ·  %s m  ·  %d°" % [meters, angle]
 	_build_title.text = heading + "  ·  Tas %d kayu" % wood
 	_build_cost.text = "Total  ·  %s  ·  lelah +%d" % [prev.cost, count * 8]
-	if working:
-		confirm_btn.disabled = true
-		_build_detail.text = "Memasang %d%%. Gerak atau Batal untuk berhenti." % fence_progress
-	elif ok:
+	if ok:
 		_build_detail.text = "Seret ujung atau pilih + Ruas untuk menyambung."
 		if not active:
 			_build_detail.text = "Seret ke ujung berikutnya atau pasang sekarang."
@@ -475,6 +529,8 @@ func _refresh_fence(prev: Dictionary, ok: bool) -> void:
 
 
 func _clear_confirmation() -> void:
+	receipt = false
+	history_text = ""
 	placed = 0
 	fence_progress = -1
 	if confirming != "":
@@ -531,7 +587,7 @@ func _layout() -> void:
 	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	if catalog_mode:
 		var height := 255.0 if portrait else 200.0
-		for button in [cancel_btn, rotate_btn, points_btn, confirm_btn]:
+		for button in [cancel_btn, rotate_btn, points_btn, confirm_btn, undo_btn, redo_btn, copy_btn]:
 			button.custom_minimum_size.y = 82 if portrait else 68
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_FILL
 		if confirming == "":
