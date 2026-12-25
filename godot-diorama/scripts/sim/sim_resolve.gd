@@ -824,7 +824,9 @@ func _resolve_build(r: Dictionary, me, action: String,
 		cost *= e.sandbox.sections()
 		r["cost_minutes"] *= e.sandbox.sections()
 	var spot = approved_spot if approved_spot != Vector2.INF else e.sandbox.effective_spot(kind, me, facing)
-	var blocker = e.sandbox.build_blocker(kind, spot)
+	if SimSandbox.rotatable(kind):
+		r["can_position"] = true
+		r["turns"] = e.sandbox.turns
 	r["spot"] = spot
 	r["at"] = spot
 	r["label"] = "Tanam Pohon" if kind == "pohon" else "Bangun " + kind_name(kind)
@@ -840,6 +842,7 @@ func _resolve_build(r: Dictionary, me, action: String,
 		r["can_position"] = true
 	if me.pos.distance_to(spot) > 7.0:
 		return _fail(r, "Titik terlalu jauh, mendekatlah.")
+	var blocker = e.sandbox.build_blocker(kind, spot)
 	if blocker != "":
 		return _fail(r, "Tidak bisa bangun di titik depanmu: %s." % blocker)
 	return r

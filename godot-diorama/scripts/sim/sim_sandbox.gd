@@ -17,6 +17,7 @@ var state: RefCounted
 ## Titik ghost yang digeser pemain ketuk/seret di dunia mode Bangun.
 var spot_override := Vector2.ZERO
 var has_spot_override := false
+var turns := 0
 var fence_vertical := false
 var two_points := false
 # Titik pertama dan belokan yang sudah dikunci. Ruas aktif masih bisa diseret.
@@ -120,6 +121,14 @@ func _init(engine: RefCounted) -> void:
 	state = engine.state
 
 
+static func record_name(kind: String) -> String:
+	return "pohon-tanam" if kind == "pohon" else "rumah-pemain" if kind == "rumah" else kind
+
+
+static func rotatable(kind: String) -> bool:
+	return BuildingRecord.SIZES.has(record_name(kind))
+
+
 ## Biaya pembangunan dari tas pemain.
 static func build_cost(kind: String) -> int:
 	return 1 if kind == "pohon" else 12 if kind == "rumah" \
@@ -166,6 +175,10 @@ func snap_spot(kind: String, spot: Vector2) -> Vector2:
 		if spot.distance_squared_to(b.pos) > (step + best_d) * (step + best_d):
 			continue
 		var axis := Vector2.DOWN if b.fence_vertical else Vector2.RIGHT
+		if kind == "tembok":
+			if turns % 2 != b.turns % 2:
+				continue
+			axis = Vector2.DOWN if turns % 2 else Vector2.RIGHT
 		var slots: Array[Vector2] = []
 		for side in [-1.0, 1.0]:
 			if kind == "pagar" and b.fence_vertical != fence_vertical:
@@ -251,6 +264,10 @@ func _segment_blocker(spot: Vector2, delta: Vector2, drawn: bool) -> String:
 	for b in state.world.buildings:
 		if b.condition <= 0.0:
 			continue
+		if BuildingRecord.SIZES.has(b.kind):
+			if _hits_rail(b.pos - spot, BuildingRecord.half_size(b.kind, b.turns), delta):
+				return "terlalu dekat %s" % b.kind
+			continue
 		var limit: float = reach + (BuildingRecord.MAX_LENGTH * 0.5 if b.kind == "pagar" else b.radius)
 		if spot.distance_squared_to(b.pos) > limit * limit:
 			continue
@@ -267,22 +284,75 @@ func _segment_blocker(spot: Vector2, delta: Vector2, drawn: bool) -> String:
 	return ""
 
 
+# Sumbu X, Z, sepanjang dan tegak lurus rel. Sama untuk kedua urutan pemasangan.
+static func _hits_rail(offset: Vector2, half: Vector2, delta: Vector2) -> bool:
+	var u := delta.normalized()
+	for axis: Vector2 in [Vector2.RIGHT, Vector2.DOWN, u, u.orthogonal()]:
+		var extent := half.dot(axis.abs()) + 0.5 * (absf(delta.dot(axis)) + FENCE_SIZE.y * absf(u.cross(axis)))
+		if absf(offset.dot(axis)) >= extent:
+			return false
+	return true
+
+
+func _foundation_blocker(spot: Vector2, half: Vector2) -> String:
+	# Ekstrem interpolasi bilinear ada di sudut tiap sel yang terpotong tapak.
+	var lo := spot - half
+	var hi := spot + half
+	var world = state.world
+	if not spot.is_finite() or lo.x < -world.EXTENT or lo.y < -world.EXTENT \
+			or hi.x > world.EXTENT or hi.y > world.EXTENT:
+		return "di luar pulau"
+	var low := INF
+	var high := -INF
+	var z := lo.y
+	while true:
+		var x := lo.x
+		while true:
+			var h: float = world.height_at(x, z)
+			if h < 0.35:
+				return "tapak masuk air atau pantai"
+			low = minf(low, h)
+			high = maxf(high, h)
+			if x >= hi.x:
+				break
+			x = minf(hi.x, (floorf(x / world.STEP) + 1.0) * world.STEP)
+		if z >= hi.y:
+			break
+		z = minf(hi.y, (floorf(z / world.STEP) + 1.0) * world.STEP)
+	if high - low > 0.6:
+		return "tanah terlalu miring, cari lahan datar"
+	for b in world.buildings:
+		if b.condition <= 0.0:
+			continue
+		var offset: Vector2 = b.pos - spot
+		if offset.length_squared() > 64.0 and b.radius < 5.0:
+			continue
+		if b.kind == "pagar":
+			if not _hits_rail(offset, half, b.span()):
+				continue
+		elif BuildingRecord.SIZES.has(b.kind):
+			var gap := offset.abs() - half - BuildingRecord.half_size(b.kind, b.turns)
+			if maxf(gap.x, gap.y) >= -0.0001:
+				continue
+		elif BuildingRecord.box_distance(offset, half) >= b.radius:
+			continue
+		return "bertabrakan dengan " + String(b.kind).replace("-pemain", "").replace("-tanam", "")
+	for p in state.persons:
+		if p.alive and BuildingRecord.box_distance(p.pos - spot, half) < 0.4:
+			return "ada orang di tapak, geser sedikit"
+	return ""
+
+
 ## Alasan titik bangun tidak sah, kosong bila sah.
 func build_blocker(kind: String, spot: Vector2) -> String:
 	if kind == "pagar":
 		return _fence_blocker(spot)
+	if rotatable(kind):
+		return _foundation_blocker(spot, BuildingRecord.half_size(record_name(kind), turns))
 	if state.world.height_at(spot.x, spot.y) < 0.35:
 		return "tanah di sini air atau pantai"
 	for b in state.world.buildings:
 		if b.condition <= 0.0:
-			continue
-		# Segmen sejenis pakai AABB visualnya: sambung ujung dan
-		# sejajar bersebelahan sah, overlap segmen tetap ditolak.
-		if kind == "tembok" and b.kind == kind:
-			var d: Vector2 = spot - b.pos
-			var limit := Vector2(2.6, 0.6)
-			if absf(d.x) < limit.x and absf(d.y) < limit.y:
-				return "terlalu dekat %s" % b.kind
 			continue
 		if b.edge_distance(spot) < build_radius(kind):
 			return "terlalu dekat %s" % b.kind
@@ -291,8 +361,7 @@ func build_blocker(kind: String, spot: Vector2) -> String:
 
 func _build_structure(action: String, me, facing: Vector2 = Vector2.DOWN, spot := Vector2.INF) -> String:
 	var kind = action.trim_prefix("bangun-")
-	var record_kind = "pohon-tanam" if kind == "pohon" else \
-		"rumah-pemain" if kind == "rumah" else kind
+	var record_kind = record_name(kind)
 	var cost = build_cost(kind) * (sections() if kind == "pagar" else 1)
 	if me.wood < cost:
 		return "Butuh %d kayu untuk bangun %s." % [cost, kind]
@@ -340,6 +409,8 @@ func _add_structure(kind: String, record_kind: String, me, spot: Vector2, delta:
 	rec.building_id = state.next_building_id
 	state.next_building_id += 1
 	rec.kind = record_kind
+	if rotatable(kind):
+		rec.turns = turns
 	rec.fence_vertical = kind == "pagar" and fence_vertical
 	if kind == "pagar":
 		rec.fence_span = delta

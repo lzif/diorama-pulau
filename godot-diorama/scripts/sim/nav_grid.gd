@@ -54,6 +54,8 @@ func build(world) -> void:
 		if b.condition <= 0.0 or b.kind in ["ladang", "lampu"]:
 			continue
 		var half: Vector2 = Vector2.ONE * (b.radius + CLEARANCE)
+		if Building.SIZES.has(b.kind):
+			half = Building.half_size(b.kind, b.turns) + Vector2.ONE * CLEARANCE
 		var padding := 0.0
 		if b.kind == "pagar":
 			padding = GRID_MARGIN - MARGIN

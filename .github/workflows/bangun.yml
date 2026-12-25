@@ -5,6 +5,10 @@ on:
     paths:
       - '.github/workflows/bangun.yml'
       - 'godot-diorama/scripts/action_sheet.gd'
+      - 'godot-diorama/scripts/build_preview.gdshader'
+      - 'godot-diorama/scripts/dynamic_view.gd'
+      - 'godot-diorama/scripts/world_sync.gd'
+      - 'godot-diorama/tests/test_placement.gd'
       - 'godot-diorama/scripts/fx_layer.gd'
       - 'godot-diorama/scripts/hud.gd'
       - 'godot-diorama/scripts/main.gd'
@@ -48,7 +52,7 @@ jobs:
       - name: Uji penempatan, sentuhan, save dan rute
         run: |
           "$GODOT" --headless --import
-          for suite in fence_run diagonal fence_nav action_sheet audit_0130 grid_work; do
+          for suite in placement fence_run diagonal fence_nav action_sheet audit_0130 grid_work; do
             echo "::group::$suite"
             log="$RUNNER_TEMP/$suite.log"
             XDG_DATA_HOME="$(mktemp -d)" timeout 120 "$GODOT" --headless --script "tests/test_$suite.gd" 2>&1 | tee "$log"

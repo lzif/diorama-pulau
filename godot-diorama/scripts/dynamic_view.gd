@@ -2,6 +2,7 @@ extends RefCounted
 ## Gambar struktur sandbox dinamis arah seni D: miniatur kayu
 ## dicat bersih, aksen teal kuil dan oranye bengkel.
 
+const Building = preload("res://scripts/sim/building_record.gd")
 const Geo = preload("res://scripts/geo.gd")
 const Timber = preload("res://scripts/timber.gd")
 const Props = preload("res://scripts/props.gd")
@@ -21,22 +22,18 @@ const FACE := Basis(Vector3.RIGHT, PI/2)
 
 
 static func collider_spec(kind: String) -> Array:
+	if Building.SIZES.has(kind):
+		var size: Vector3 = Building.SIZES[kind]
+		return [Vector3.UP * size.y * 0.5, size]
 	var sizes = {
 		"pagar": [Vector3(0, 0.5, 0), Vector3(1.9, 1.0, 0.35)],
 		"peti": [Vector3(0, 0.4, 0), Vector3(1.0, 0.8, 0.8)],
 		"pohon-tanam": [Vector3(0, 0.8, 0), Vector3(0.5, 1.6, 0.5)],
-		"rumah-pemain": [Vector3(0, 1.4, 0), Vector3(3.4, 2.8, 3.0)],
-		"gudang": [Vector3(0, 1.2, 0), Vector3(3.6, 2.4, 3.0)],
-		"menara": [Vector3(0, 2.2, 0), Vector3(2.0, 4.4, 2.0)],
-		"tembok": [Vector3(0, 0.8, 0), Vector3(2.6, 1.6, 0.6)],
-		"mesin": [Vector3(0, 1.1, 0), Vector3(2.6, 2.2, 2.0)],
-		"tambang": [Vector3(0, 0.9, 0), Vector3(2.8, 1.8, 1.6)],
-		"alat": [Vector3(0, 0.6, 0), Vector3(1.3, 1.2, 0.9)],
 	}
 	return sizes.get(kind, [])
 
 
-static func build_node(kind: String, condition: float, span := Vector2.ZERO) -> Node3D:
+static func build_node(kind: String, condition: float, span := Vector2.ZERO, preview := false) -> Node3D:
 	var node := Node3D.new()
 	var m := Timber.new()
 	match kind:
@@ -58,6 +55,8 @@ static func build_node(kind: String, condition: float, span := Vector2.ZERO) -> 
 		_: return node
 	if kind != "pohon-tanam":
 		m.mount(node)
+	if preview:
+		return node
 	var spec := collider_spec(kind)
 	if kind == "pagar" and span != Vector2.ZERO:
 		spec[1] = Vector3(span.length(), 1.0, 0.35)
