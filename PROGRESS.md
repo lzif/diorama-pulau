@@ -1,5 +1,22 @@
 # Diorama Pulau · 0.13.0 (code 36)
 
+## Rangkaian pagar · 25 Desember 2026
+
+- Di **Bangun → Pagar → 2 titik**, pilih **+ Ruas** untuk mengunci
+  belokan. **Urung** menghapus ruas terakhir. **Pasang** membayar
+  hingga empat ruas sekaligus dan mempertahankan ujung terakhir untuk
+  disambung. **Selesai** kembali bermain. Lihat [panduan](godot-diorama/README.md)
+  dan [audit portrait](UIUX-POLISH-AUDIT.md#ronde-keempat).
+- Seluruh draf diperiksa lagi saat kerja selesai. Satu penghalang
+  membatalkan biaya untuk semua ruas. Draf hanya di memori, setiap
+  ruas jadi memakai record pagar skema 10. Versi dan APK tetap.
+- Godot 4.8 stable di Linux meluluskan 13 pemeriksaan rangkaian,
+  28 pemeriksaan diagonal dan sentuhan, serta 13 pemeriksaan rute.
+  Bandingkan 12 gambar dasar dengan 21 gambar hasil 390×844.
+  [Workflow Bangun](.github/workflows/bangun.yml) menguji enam suite
+  terkait saat berkas yang dipantau berubah di main atau branch lane D.
+  Uji Android fisik masih terbuka.
+
 ## Pagar dua titik dan celah sempit · 25 Desember 2026
 
 - Pilih **Bangun → Pagar → 2 titik**. Ketuk kedua ujung atau seret,

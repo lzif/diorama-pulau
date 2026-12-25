@@ -114,3 +114,33 @@ jalan memutar. Struktur selain pagar masih memakai radius.
 `test_camera_mobile.gd` memeriksa kenaikan bertahap di dua titik Desa B.
 Jarak kamera masih dipangkas segera bila terhalang. Ulangi pada perangkat
 untuk menilai gerakan, keterbacaan, inset, sentuhan dan beban GPU.
+
+## Ronde keempat
+
+Pada `d8c2025`, sentuhan ketiga memindahkan ujung kedua. Untuk membuat
+siku pemain harus memasang, membuka katalog lagi dan membidik tiang kecil.
+Rangkaian mengikuti [Rail planner Factorio](https://wiki.factorio.com/Rail_planner)
+untuk meneruskan dari ujung terakhir dan [Autorail OpenTTD](https://wiki.openttd.org/en/Manual/Building%20tracks)
+untuk memperlihatkan arah selama seretan. Di layar sentuh, angkat jari
+untuk melihat garis tanpa membayar. Ketuk **+ Ruas** untuk menyimpan belokan.
+
+Uji 390×844 di Linux, Godot 4.8 Mobile dengan llvmpipe. Periksa urutan ini
+dari Bangun → Pagar → 2 titik dengan 12 kayu dan lelah 0.
+
+| Langkah | Hasil yang terlihat |
+|---|---|
+| Buat ruas 2,27 m lalu kunci. | Warna berubah dari hijau kebiruan ke emas. Cincin tetap di titik lanjut. Total tetap 4 kayu dan 60 menit. |
+| Tarik balik ke tiang pertama. | Ruas merah, teks menyebut ruas 2 dan 1, Pasang nonaktif. |
+| Belok 1,88 m lalu 1,66 m. | Total 8 kayu, 120 menit dan lelah +24. Urung kembali ke dua ruas seharga 6 kayu. |
+| Masuk Jeda lalu lanjut. | Pengaturan terjangkau. Rencana dan biaya bertahan. |
+| Pasang tiga ruas. | Progres menggantikan petunjuk. Tombol Batal tetap terbuka. Saat selesai, tas berisi 4 kayu dan titik lanjut ada di tiang terakhir. |
+| Seret lagi lalu urungkan. | Hanya draf baru hilang. Selesai menutup Bangun. |
+
+Pratinjau mengambil hasil validasi HUD 4 Hz saat diam. Seret setelah
+belokan pertama memeriksa paling cepat setiap 34 ms. Lepas, konfirmasi
+dan akhir kerja memeriksa langsung. Satu pemasangan memperbarui grid
+sekali. Batas empat ruas membatasi kerja validasi dan waktu simulasi yang
+dimajukan sekaligus. Uji `test_fence_run.gd` untuk biaya, geometri dan
+save, `test_diagonal.gd` untuk sentuhan dan pembatalan saat kerja.
+Teks status lama di kiri atas masih kecil. Verifikasi keterbacaan,
+sentuhan, inset dan waktu frame di Android fisik masih terbuka.
