@@ -263,6 +263,39 @@ static func advance_onboarding(owner, action: String) -> void:
 	s.onboarding_stage = _stage(s, done)
 
 
+static func bind_placement(owner) -> void:
+	var hud = owner._hud
+	var sb = owner._engine.sandbox
+	hud.build_kind_hover.connect(func(kind: String) -> void:
+		owner._ghost_build_kind = kind
+		if kind == "" and (sb.fence_vertical or sb.two_points):
+			if sb.two_points and owner._work.active:
+				owner._cancel_work("Batal, tidak ada biaya.")
+			sb.reset_fence()
+			if hud._sheet_open == "Bangun":
+				owner._refresh_lock_context(owner._sim.player()))
+	hud.draw_fence.connect(func() -> void:
+		if owner._ghost_build_kind != "pagar" or owner._panel_open or owner._work.active:
+			return
+		if not sb.two_points:
+			sb.reset_fence(true)
+		elif owner._engine.resolver.resolve("bangun-pagar").ok:
+			sb.extend_fence()
+		owner._refresh_lock_context(owner._sim.player())
+		owner._update_marker_and_ghost())
+	hud.rotate_fence.connect(func() -> void:
+		if owner._ghost_build_kind != "pagar" or owner._panel_open or owner._work.active:
+			return
+		if not sb.two_points:
+			sb.fence_vertical = not sb.fence_vertical
+		elif sb.stakes.is_empty():
+			sb.reset_fence()
+		else:
+			sb.undo_fence()
+		owner._refresh_lock_context(owner._sim.player())
+		owner._update_marker_and_ghost())
+
+
 static func update_marker_and_ghost(owner) -> void:
 	if owner._sim == null:
 		return
@@ -297,9 +330,20 @@ static func update_marker_and_ghost(owner) -> void:
 		owner._fx.set_ghost(resolved["spot"], 1.6, bool(resolved["ok"]))
 	else:
 		var kind = owner._ghost_build_kind
+		var sb = owner._engine.sandbox
+		if kind == "pagar" and sb.two_points:
+			# Hasil HUD diperbarui saat input dan 4 Hz. Jangan memeriksa
+			# semua ruas setiap frame render.
+			var prev = owner._last_previews["bangun-pagar"]
+			if sb.anchor == Vector2.INF:
+				owner._fx.hide_ghost()
+				return
+			owner._fx.set_ghost(sb.anchor + sb.fence_span * 0.5, sb.build_radius(kind),
+				prev.ok or (prev.can_position and sb.stakes.size() == 1 and sb.fence_span == Vector2.ZERO), kind, false, sb.fence_span, true, sb.stakes)
+			return
 		var plan = owner._engine.resolver.resolve("bangun-" + kind, -1, -1, owner._facing())
-		owner._fx.set_ghost(plan.spot, owner._engine.sandbox.build_radius(kind), plan.ok, kind,
-			owner._engine.sandbox.fence_vertical)
+		owner._fx.set_ghost(plan.spot, sb.build_radius(kind), plan.ok, kind,
+			sb.fence_vertical, sb.fence_span, sb.two_points)
 
 
 static func on_debug_action(owner, action: String) -> void:

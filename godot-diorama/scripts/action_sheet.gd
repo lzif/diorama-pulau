@@ -13,7 +13,7 @@ const TEAL := Color("#92e8d3")
 const ORANGE := Color("#ffb770")
 
 const PORTRAIT_SCALE := 1.8
-const PORTRAIT_CATALOG := 500.0
+const PORTRAIT_CATALOG := 642.0
 
 var panel: PanelContainer
 var list: GridContainer
@@ -29,7 +29,11 @@ var next_btn: Button
 var confirm_btn: Button
 var cancel_btn: Button
 var rotate_btn: Button
+var points_btn: Button
 var confirming := ""
+var fence_progress := -1
+var placed := 0
+var finish_run := false
 
 var _hud
 var _which := ""
@@ -130,16 +134,24 @@ func _build_confirmation() -> void:
 	controls.alignment = BoxContainer.ALIGNMENT_END
 	controls.add_theme_constant_override("separation", GAP)
 	_placement.add_child(controls)
-	cancel_btn = _hud.wood_button("Batal", 140, 68)
-	cancel_btn.pressed.connect(reset_confirmation)
+	cancel_btn = _hud.wood_button("Batal", 108, 68)
+	cancel_btn.pressed.connect(func() -> void:
+		if finish_run:
+			_hud._close_sheet()
+		else:
+			reset_confirmation())
 	controls.add_child(cancel_btn)
-	rotate_btn = _hud.wood_button("Putar 90°", 174, 68, "teal")
+	rotate_btn = _hud.wood_button("Putar 90°", 136, 68, "teal")
 	rotate_btn.pressed.connect(func() -> void:
 		if confirming == "bangun-pagar" and not _hud.action_held():
 			_hud.rotate_fence.emit())
 	controls.add_child(rotate_btn)
-	confirm_btn = _hud.wood_button("Pasang", 178, 68, "orange")
-	confirm_btn.custom_minimum_size = Vector2(240, 68)
+	points_btn = _hud.wood_button("2 titik", 108, 68, "teal")
+	points_btn.pressed.connect(func() -> void:
+		if confirming == "bangun-pagar" and not _hud.action_held():
+			_hud.draw_fence.emit())
+	controls.add_child(points_btn)
+	confirm_btn = _hud.wood_button("Pasang", 130, 68, "orange")
 	_hud.bind_action(confirm_btn, _apply.bind(confirm_btn), false)
 	controls.add_child(confirm_btn)
 
@@ -367,7 +379,8 @@ func _apply(card: Button) -> void:
 	# Ambil titik yang disetujui sebelum penutupan mereset bayangan.
 	_hud.game_action.emit(action, int(prev.get("person_id", -1)),
 		int(prev.get("building_id", -1)), String(prev.get("village", "")))
-	_hud._close_sheet()
+	if not prev.get("two_points", false):
+		_hud._close_sheet()
 
 
 func _refresh_confirmation() -> void:
@@ -377,23 +390,79 @@ func _refresh_confirmation() -> void:
 	_build_title.text = prev.get("label", info[0])
 	_build_detail.text = _description(confirming, prev) if ok else _reason(prev)
 	_build_cost.text = prev.get("cost", info[2])
+	_build_cost.add_theme_font_size_override("font_size", 24 if _portrait() else 20)
+	finish_run = false
+	cancel_btn.text = "Batal"
 	rotate_btn.visible = confirming == "bangun-pagar"
-	_build_detail.add_theme_font_size_override("font_size", 22 if _portrait() else 19)
+	points_btn.visible = rotate_btn.visible
+	confirm_btn.custom_minimum_size.x = 130 if rotate_btn.visible else 240
+	_build_detail.add_theme_font_size_override("font_size", 24 if _portrait() else 19)
 	_build_detail.add_theme_color_override("font_color", _hud.CREAM if ok else Color("ffab91"))
-	if rotate_btn.visible:
-		var angle := "90°" if prev.get("fence_vertical", false) else "0°"
-		_build_title.text = "Pagar  ·  %s  ·  Tas %d kayu" % [angle, wood]
-		if ok:
-			_build_detail.text = "Siap dipasang. Seret untuk memindahkan."
-			_build_detail.add_theme_color_override("font_color", TEAL)
-		_build_cost.text += "  ·  lelah +8"
 	confirm_btn.text = "Terapkan" if confirming.begins_with("tanah-") else "Pasang"
 	confirm_btn.set_meta("action", confirming)
 	confirm_btn.set_meta("preview", prev)
 	confirm_btn.disabled = not ok
+	if rotate_btn.visible:
+		_refresh_fence(prev, ok)
+
+
+func _refresh_fence(prev: Dictionary, ok: bool) -> void:
+	var drawing := bool(prev.get("two_points", false))
+	var delta: Vector2 = prev.get("fence_span", Vector2.ZERO)
+	var stakes: PackedVector2Array = prev.get("stakes", PackedVector2Array())
+	var active := delta != Vector2.ZERO
+	var count := maxi(0, stakes.size() - 1) + (1 if active else 0)
+	var working := fence_progress >= 0
+	var full := count >= int(prev.get("max_run", 4))
+	points_btn.text = "+ Ruas" if drawing else "2 titik"
+	points_btn.disabled = drawing and (working or not active or not ok or full)
+	rotate_btn.text = "Putar 90°" if not drawing else ("Sumbu" if stakes.is_empty() else "Urung")
+	rotate_btn.disabled = working
+	var angle := 90 if prev.get("fence_vertical", false) else 0
+	if drawing:
+		angle = posmod(roundi(rad_to_deg(delta.angle())), 180)
+	var meters := ("%.2f" % (delta.length() if drawing else 1.9)).replace(".", ",")
+	_build_title.text = "Pagar  ·  %s m  ·  %d°  ·  Tas %d kayu" % [meters, angle, wood]
+	_build_cost.text += "  ·  lelah +8"
+	if ok:
+		_build_detail.text = "Siap. Seret atau pilih 2 titik untuk arah bebas."
+		_build_detail.add_theme_color_override("font_color", TEAL)
+	if not drawing:
+		return
+	if count == 0:
+		_build_title.text = "Pagar  ·  2 titik  ·  Tas %d kayu" % wood
+		_build_cost.text = "2 kayu · 30 mnt per 1,9 m · lelah +8 per ruas"
+		if stakes.is_empty():
+			placed = 0
+		if placed > 0:
+			finish_run = true
+			cancel_btn.text = "Selesai"
+			rotate_btn.text = "Awal baru"
+			_build_title.text = "%d ruas terpasang  ·  Tas %d kayu" % [placed, wood]
+		if prev.get("can_position", false):
+			_build_detail.text = "Ketuk awal atau seret untuk membuat ruas." if stakes.is_empty() \
+				else "Ketuk atau seret ke ujung berikutnya."
+			_build_detail.add_theme_color_override("font_color", _hud.CREAM)
+		return
+	var heading := "Pagar  ·  %d ruas" % count
+	if active:
+		heading += "  ·  %s m  ·  %d°" % [meters, angle]
+	_build_title.text = heading + "  ·  Tas %d kayu" % wood
+	_build_cost.text = "Total  ·  %s  ·  lelah +%d" % [prev.cost, count * 8]
+	if working:
+		confirm_btn.disabled = true
+		_build_detail.text = "Memasang %d%%. Gerak atau Batal untuk berhenti." % fence_progress
+	elif ok:
+		_build_detail.text = "Seret ujung atau pilih + Ruas untuk menyambung."
+		if not active:
+			_build_detail.text = "Seret ke ujung berikutnya atau pasang sekarang."
+		elif full:
+			_build_detail.text = "Pasang %d ruas dulu, lalu lanjut dari ujungnya." % count
 
 
 func _clear_confirmation() -> void:
+	placed = 0
+	fence_progress = -1
 	if confirming != "":
 		confirming = ""
 		_hud.build_kind_hover.emit("")
@@ -447,15 +516,15 @@ func _layout() -> void:
 	var available := (right - EDGE - _safe.x) / zoom
 	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	if catalog_mode:
-		var height := 226.0 if portrait else 200.0
-		for button in [cancel_btn, rotate_btn, confirm_btn]:
+		var height := 255.0 if portrait else 200.0
+		for button in [cancel_btn, rotate_btn, points_btn, confirm_btn]:
 			button.custom_minimum_size.y = 82 if portrait else 68
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_FILL
 		if confirming == "":
 			height = PORTRAIT_CATALOG if portrait else 278.0
 			list.columns = 2 if portrait else maxi(1, _displayed.size())
 			for action in _displayed:
-				_cards[action].custom_minimum_size = Vector2(0, 150)
+				_cards[action].custom_minimum_size = Vector2(0, 218 if portrait else 150)
 		panel.position = Vector2(EDGE + _safe.x, bottom - height * zoom)
 		panel.size = Vector2(available, height)
 		return

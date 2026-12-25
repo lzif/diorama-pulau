@@ -1,120 +1,204 @@
 extends RefCounted
-## Navigasi grid A star di atas data dunia, footprint bangunan jadi solid.
+## Grid untuk rute jauh, uji garis kontinu untuk celah di antara sel.
 
-const Sandbox = preload("res://scripts/sim/sim_sandbox.gd")
+const Building = preload("res://scripts/sim/building_record.gd")
 const CLEARANCE := 0.4
-const CELL = 2.0
-const EXTENT = 56.0
+const MARGIN := Building.WIDTH * 0.5 + CLEARANCE
+const CELL := 0.5
+const EXTENT := 56.0
+const LAST := int(EXTENT * 2 / CELL)
+# Setengah langkah ke pusat sel terdekat di tikungan. Jaga agar
+# sisi sel tidak memotong lingkaran di ujung meski kedua simpul bebas.
+const GRID_MARGIN := sqrt(MARGIN * MARGIN + CELL * CELL * 0.25)
 
-var _astar = AStarGrid2D.new()
-var _fences: Array[AABB] = []
+var _astar := AStarGrid2D.new()
+var _fences: Array[RefCounted] = []
+var _fence_bounds := Rect2()
+var _gaps: Array[PackedVector2Array] = []
+var _obstacles: Array[RefCounted] = []
+var _world: RefCounted
+var _heights := PackedFloat32Array()
+var _water: Array[Rect2i] = []
 var _unreachable := {}
 
 
 func build(world) -> void:
+	_world = world
 	_fences.clear()
+	_gaps.clear()
+	_obstacles.clear()
 	_unreachable.clear()
-	_astar.region = Rect2i(0, 0, 57, 57)
+	_astar.region = Rect2i(0, 0, LAST + 1, LAST + 1)
 	_astar.cell_size = Vector2(CELL, CELL)
 	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	_astar.update()
-	# update() mempertahankan sel lama bila ukuran grid tidak berubah.
 	_astar.fill_solid_region(_astar.region, false)
-	# Air dan pantai rendah bukan jalan warga. Heightfield data dunia
-	# adalah sumber kebenarannya, sama dengan yang digambar view.
-	for cy in 57:
-		for cx in 57:
-			var center = _to_world(Vector2i(cx, cy))
-			if world.height_at(center.x, center.y) < 0.35:
-				_astar.set_point_solid(Vector2i(cx, cy), true)
+	# Bangun/bongkar tidak mengubah pantai. Simpan rentang air per baris.
+	if _heights != world.heights:
+		_heights = world.heights.duplicate()
+		_water.clear()
+		for y in LAST + 1:
+			var first := -1
+			for x in LAST + 2:
+				var p := _to_world(Vector2i(x, y))
+				if x <= LAST and world.height_at(p.x, p.y) < 0.35:
+					if first < 0:
+						first = x
+				elif first >= 0:
+					_water.append(Rect2i(first, y, x - first, 1))
+					first = -1
+	for strip in _water:
+		_astar.fill_solid_region(strip, true)
 	for b in world.buildings:
-		if b.condition <= 0.0:
+		if b.condition <= 0.0 or b.kind in ["ladang", "lampu"]:
 			continue
-		if b.kind == "ladang" or b.kind == "lampu":
-			continue
+		var half: Vector2 = Vector2.ONE * (b.radius + CLEARANCE)
+		var padding := 0.0
 		if b.kind == "pagar":
-			_block_fence(b)
+			padding = GRID_MARGIN - MARGIN
+			_add_gaps(b)
+			half = b.span().abs() * 0.5 + Vector2.ONE * GRID_MARGIN
+			var area := Rect2(b.pos - half, half * 2.0)
+			_fence_bounds = area if _fences.is_empty() else _fence_bounds.merge(area)
+			_fences.append(b)
+		else:
+			_obstacles.append(b)
+		var lo := _to_cell(b.pos - half)
+		var hi := _to_cell(b.pos + half)
+		for y in range(lo.y, hi.y + 1):
+			for x in range(lo.x, hi.x + 1):
+				var cell := Vector2i(x, y)
+				if b.edge_distance(_to_world(cell)) < CLEARANCE + padding:
+					_astar.set_point_solid(cell, true)
+
+
+# Celah yang muat satu orang belum tentu punya pusat sel di dalamnya.
+# Simpan pintu masuk dan keluar di tengah dua tiang terdekat.
+func _add_gaps(b) -> void:
+	var half: Vector2 = b.span() * 0.5
+	for other in _fences:
+		if b.pos.distance_squared_to(other.pos) > 64.0:
 			continue
-		var r = int(ceil(b.radius / CELL))
-		var c = _to_cell(b.pos)
-		for dy in range(-r, r + 1):
-			for dx in range(-r, r + 1):
-				var cell = c + Vector2i(dx, dy)
-				if _astar.region.has_point(cell):
-					var center = _to_world(cell)
-					if center.distance_to(b.pos) < b.radius + CLEARANCE:
-						_astar.set_point_solid(cell, true)
+		var old: Vector2 = other.span() * 0.5
+		var pair := Geometry2D.get_closest_points_between_segments(
+			b.pos - half, b.pos + half, other.pos - old, other.pos + old)
+		var width := pair[0].distance_to(pair[1])
+		if width < 2.0 * MARGIN or width > 2.0 * GRID_MARGIN + CELL * 1.42:
+			continue
+		var center := (pair[0] + pair[1]) * 0.5
+		var step := pair[0].direction_to(pair[1]).orthogonal() * GRID_MARGIN
+		_gaps.append(PackedVector2Array([center - step, center + step]))
 
 
-## Pagar bisa tepat di antara baris grid. Tutup setidaknya baris
-## terdekat pada sumbu tipis, sisakan ruang badan di kedua ujung.
-func _block_fence(b) -> void:
-	var size := Sandbox.FENCE_TURNED if b.fence_vertical else Sandbox.FENCE_SIZE
-	_fences.append(AABB(Vector3(b.pos.x - size.x * 0.5, 0, b.pos.y - size.y * 0.5),
-		Vector3(size.x, 1, size.y)))
-	var half := (size * 0.5 + Vector2.ONE * CLEARANCE).max(Vector2.ONE * CELL * 0.5)
-	var lo := Vector2i(((b.pos - half + Vector2.ONE * EXTENT) / CELL).ceil())
-	var hi := Vector2i(((b.pos + half + Vector2.ONE * EXTENT) / CELL).floor())
-	var cells := Rect2i(lo, hi - lo + Vector2i.ONE)
-	_astar.fill_solid_region(cells.intersection(_astar.region), true)
+func _through_gap(start: Vector2, end: Vector2) -> Array[Vector2]:
+	var best: Array[Vector2] = []
+	var limit := start.distance_to(end) + CELL * 4.0
+	for pair in _gaps:
+		var a := pair[0]
+		var b := pair[1]
+		if start.distance_squared_to(b) < start.distance_squared_to(a):
+			a = pair[1]
+			b = pair[0]
+		var length := start.distance_to(a) + a.distance_to(b) + b.distance_to(end)
+		if length < limit and _clear_line(start, a) and _clear_line(a, b) and _clear_line(b, end):
+			limit = length
+			best = [a, b, end]
+	return best
 
 
-## Jalur jadwal tersimpan sampai warga tiba. Setelah membangun,
-## batalkan jalur yang memotong pagar, termasuk langkah diagonal.
 func recheck_fence_paths(persons: Array) -> void:
 	for person in persons:
 		var start: Vector2 = person.pos
 		for point in person.path:
-			if _crosses_fence(start, point):
+			if crosses_fence(start, point):
 				person.path.clear()
 				break
 			start = point
 
 
-func _crosses_fence(start: Vector2, end: Vector2) -> bool:
-	if _fences.is_empty():
+func _near_fences(start: Vector2, end: Vector2) -> bool:
+	return not _fences.is_empty() and _fence_bounds.intersects(
+		Rect2(start.min(end), (end - start).abs()).grow(CELL), true)
+
+
+## Jarak antara seluruh langkah dan rel, termasuk kedua tiang ujung.
+## Izinkan warga dari save lama keluar menjauhi rel di sisi yang sama.
+func crosses_fence(start: Vector2, end: Vector2) -> bool:
+	if start == end or not _near_fences(start, end):
 		return false
-	var a := Vector3(start.x, 0.5, start.y)
-	var b := Vector3(end.x, 0.5, end.y)
-	for fence in _fences:
-		if not fence.has_point(a) and fence.intersects_segment(a, b) != null:
-			return true
+	var bounds := Rect2(start.min(end), (start - end).abs()).grow(MARGIN)
+	for b in _fences:
+		var half: Vector2 = b.span() * 0.5
+		var a: Vector2 = b.pos - half
+		var z: Vector2 = b.pos + half
+		if not bounds.intersects(Rect2(a.min(z), half.abs() * 2.0), true):
+			continue
+		var pair := Geometry2D.get_closest_points_between_segments(start, end, a, z)
+		if pair[0].distance_squared_to(pair[1]) >= MARGIN * MARGIN:
+			continue
+		var offset := start - Geometry2D.get_closest_point_to_segment(start, a, z)
+		if offset.length_squared() < MARGIN * MARGIN and offset.dot(end - start) >= 0.0 \
+				and b.edge_distance(end) > offset.length() - Building.WIDTH * 0.5:
+			continue
+		return true
 	return false
 
 
 func _to_cell(p: Vector2) -> Vector2i:
-	return Vector2i(clampi(int(round((p.x + EXTENT) / CELL)), 0, 56),
-		clampi(int(round((p.y + EXTENT) / CELL)), 0, 56))
+	return Vector2i(((p + Vector2.ONE * EXTENT) / CELL).round()).clampi(0, LAST)
 
 
 func _to_world(c: Vector2i) -> Vector2:
-	return Vector2(-EXTENT + float(c.x) * CELL, -EXTENT + float(c.y) * CELL)
+	return Vector2(c) * CELL - Vector2.ONE * EXTENT
+
+
+func _clear_line(start: Vector2, end: Vector2) -> bool:
+	if crosses_fence(start, end):
+		return false
+	for b in _obstacles:
+		var closest := Geometry2D.get_closest_point_to_segment(b.pos, start, end)
+		if b.edge_distance(closest) < CLEARANCE:
+			return false
+	var steps := maxi(1, ceili(start.distance_to(end) / CELL))
+	for i in steps + 1:
+		var p := start.lerp(end, float(i) / steps)
+		if _world.height_at(p.x, p.y) < 0.35:
+			return false
+	return true
 
 
 func find_path(from: Vector2, to: Vector2) -> Array[Vector2]:
-	var a = _nearest_free(_to_cell(from), from)
-	var b = _nearest_free(_to_cell(to), to)
-	# Jadwal mencoba lagi tiap tick. Jangan mengulang pencarian buntu
-	# sampai susunan pagar atau tujuan berubah.
+	# Jangan membulatkan lintasan bebas ke sel sebelah celah.
+	if _near_fences(from, to):
+		if _clear_line(from, to):
+			return [to]
+		var route := _through_gap(from, to)
+		if not route.is_empty():
+			return route
+	var a := _nearest_free(_to_cell(from), from)
+	var b := _nearest_free(_to_cell(to), to)
 	var key := Vector4i(a.x, a.y, b.x, b.y)
-	var cells: Array[Vector2i] = []
-	if not _unreachable.has(key):
-		cells = _astar.get_id_path(a, b)
-		if cells.is_empty():
-			_unreachable[key] = true
+	if _unreachable.has(key):
+		return [from]
+	var cells := _astar.get_id_path(a, b)
+	if cells.is_empty():
+		_unreachable[key] = true
+		return [from]
+	# Hanya simpan belokan. Sel rapat tidak boleh memperlambat langkah
+	# atau memperbesar simpanan setiap kali warga bepergian.
 	var out: Array[Vector2] = []
-	for c in cells:
-		out.append(_to_world(c))
-	if out.is_empty():
-		# Pertahankan langkah cadangan lama kecuali bila memotong pagar.
-		var fallback := _to_world(b)
-		out.append(from if _crosses_fence(from, fallback) else fallback)
-	else:
-		# Titik akhir tidak dipaksa masuk footprint solid atau air.
-		# Warga berhenti di sel bebas terdekat dari tujuan.
-		var prev := out[-2] if out.size() > 1 else from
-		if not is_solid_at(to) and not _crosses_fence(prev, to):
-			out[-1] = to
+	var prev := from
+	for i in cells.size():
+		if i > 0 and i + 1 < cells.size() and cells[i] - cells[i - 1] == cells[i + 1] - cells[i]:
+			continue
+		var point := _to_world(cells[i])
+		if crosses_fence(prev, point):
+			return [from]
+		out.append(point)
+		prev = point
+	if not is_solid_at(to) and not crosses_fence(prev, to) and prev != to:
+		out.append(to)
 	return out
 
 
@@ -123,13 +207,22 @@ func is_solid_at(p: Vector2) -> bool:
 
 
 func _nearest_free(cell: Vector2i, origin: Vector2) -> Vector2i:
-	if not _astar.is_point_solid(cell) and not _crosses_fence(origin, _to_world(cell)):
+	if not _astar.is_point_solid(cell) and not crosses_fence(origin, _to_world(cell)):
 		return cell
-	for r in range(1, 6):
+	for r in range(1, int(10 / CELL) + 1):
+		var best := cell
+		var dist := INF
 		for dy in range(-r, r + 1):
 			for dx in range(-r, r + 1):
-				var c = cell + Vector2i(dx, dy)
-				if _astar.region.has_point(c) and not _astar.is_point_solid(c) \
-						and not _crosses_fence(origin, _to_world(c)):
-					return c
+				if abs(dx) != r and abs(dy) != r:
+					continue
+				var c := cell + Vector2i(dx, dy)
+				if not _astar.region.has_point(c) or _astar.is_point_solid(c):
+					continue
+				var point := _to_world(c)
+				if point.distance_squared_to(origin) < dist and not crosses_fence(origin, point):
+					best = c
+					dist = point.distance_squared_to(origin)
+		if best != cell:
+			return best
 	return cell

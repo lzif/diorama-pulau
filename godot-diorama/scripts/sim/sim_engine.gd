@@ -47,6 +47,7 @@ var _held_person_id: int = -1
 func _init(state_v: RefCounted) -> void:
 	state = state_v
 	nav.build(state.world)
+	nav.recheck_fence_paths(state.persons)
 	economy = SimEconomy.new(self)
 	death = SimDeath.new(self)
 	actions = SimActions.new(self)
@@ -340,8 +341,9 @@ func _move_person(p) -> void:
 	if me != null and p.pos.distance_to(me.pos) < 3.2 \
 			and state.memory_score(p, me.person_id) < -2.0:
 		var away = (p.pos - me.pos)
-		if away.length() > 0.01:
-			p.pos += away.normalized() * 0.7
+		var step: Vector2 = away.normalized() * 0.7
+		if away.length() > 0.01 and not nav.crosses_fence(p.pos, p.pos + step):
+			p.pos += step
 			p.activity = "menghindar"
 			return
 	# Target jadwal diperbarui berkala, bukan tiap tick. Warga yang
@@ -356,14 +358,23 @@ func _move_person(p) -> void:
 			p.path = nav.find_path(p.pos, dest)
 	if p.path.is_empty():
 		return
-	var next: Vector2 = p.path[0]
-	var to = next - p.pos
-	var speed = (0.78 + float(p.person_id % 5) * 0.055) \
+	# Habiskan jatah langkah pada beberapa ruas pendek agar sel rapat
+	# tidak memperlambat perjalanan. Interpolasi view juga harus bebas.
+	var origin: Vector2 = p.pos
+	var remaining := (0.78 + float(p.person_id % 5) * 0.055) \
 		if not p.coarse else 0.62
-	if to.length() < 0.25:
+	while remaining > 0.001 and not p.path.is_empty():
+		var next: Vector2 = p.path[0]
+		var step: Vector2 = p.pos.move_toward(next, remaining)
+		if nav.crosses_fence(origin, step):
+			if origin == p.pos:
+				p.path.clear()
+			break
+		remaining -= p.pos.distance_to(step)
+		p.pos = step
+		if step != next:
+			break
 		p.path.pop_front()
-	else:
-		p.pos += to.normalized() * minf(speed, to.length())
 
 
 func _player_needs() -> void:
@@ -640,7 +651,9 @@ func do_action(action: String, target_person_id: int = -1,
 			_cooldown_blocked(action, str(near.person_id), 10)
 			near.health = clampf(near.health - 12.0, 20.0, 100.0)
 			near.fatigue = clampf(near.fatigue + 8.0, 0.0, 100.0)
-			near.pos += (near.pos - me.pos).normalized() * 1.2
+			var pushed: Vector2 = near.pos + (near.pos - me.pos).normalized() * 1.2
+			if not nav.crosses_fence(near.pos, pushed):
+				near.pos = pushed
 			near.path.clear()
 			state.add_reputation(near.faction, me.person_id,
 				4.0 + near.fearfulness * 3.0, -3.0, -4.0, 0)

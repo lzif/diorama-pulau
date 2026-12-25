@@ -36,11 +36,13 @@ static func collider_spec(kind: String) -> Array:
 	return sizes.get(kind, [])
 
 
-static func build_node(kind: String, condition: float) -> Node3D:
+static func build_node(kind: String, condition: float, span := Vector2.ZERO) -> Node3D:
 	var node := Node3D.new()
 	var m := Timber.new()
 	match kind:
-		"pagar": fence(m)
+		"pagar":
+			fence(m, span.length() if span != Vector2.ZERO else 1.9)
+			node.rotation.y = -span.angle()
 		"peti": _chest(m)
 		"pohon-tanam":
 			var crown := MeshInstance3D.new()
@@ -57,15 +59,36 @@ static func build_node(kind: String, condition: float) -> Node3D:
 	if kind != "pohon-tanam":
 		m.mount(node)
 	var spec := collider_spec(kind)
+	if kind == "pagar" and span != Vector2.ZERO:
+		spec[1] = Vector3(span.length(), 1.0, 0.35)
 	Geo.collider_box(node, spec[0], spec[1])
 	return node
 
 
-static func fence(m: Timber) -> void:
-	for i in 5:
-		var p := Vector3((i-2)*0.403,0,0)
+# Miringkan rel mengikuti ketinggian kedua ujung, tiang tetap tegak.
+# Collider kotak memanjang sepanjang lereng tanpa meregangkan body fisika.
+static func fit_fence(node: Node3D, world, pos: Vector2, span: Vector2) -> void:
+	var a := pos - span * 0.5
+	var b := pos + span * 0.5
+	var low: float = world.height_at(a.x, a.y)
+	var high: float = world.height_at(b.x, b.y)
+	var rise := high - low
+	node.position.y = (low + high) * 0.5
+	var mesh := node.get_child(0) as MeshInstance3D
+	mesh.basis.x.y = rise / span.length()
+	var body := node.get_child(1) as StaticBody3D
+	body.rotation.z = atan2(rise, span.length())
+	var shape := (body.get_child(0) as CollisionShape3D).shape as BoxShape3D
+	shape.size.x = Vector2(span.length(), rise).length()
+
+
+static func fence(m: Timber, length := 1.9) -> void:
+	var half := length * 0.5 - 0.144
+	var gaps := maxi(1, roundi(half * 2.0 / 0.403))
+	for i in gaps + 1:
+		var p := Vector3(lerpf(-half, half, float(i) / gaps), 0, 0)
 		var h := 0.985 - (i%2)*0.12
-		m.cut([p+Vector3(-0.097,-0.11,0.074),p+Vector3(0.097,-0.11,0.074),
+		m.cut([p+Vector3(-0.097,-0.39,0.074),p+Vector3(0.097,-0.39,0.074),
 			p+Vector3(0.097,h,0.074),p+Vector3(0,h+0.127,0.074),
 			p+Vector3(-0.097,h,0.074)], Vector3.BACK*0.148, WOOD if i%2 else HONEY)
 		if i%2 == 0:
@@ -73,8 +96,8 @@ static func fence(m: Timber) -> void:
 		for y: float in [0.28,0.71]:
 			m.post(p+Vector3(0,y,0.09),0.028,0.047,BRASS,6,FACE)
 	for y: float in [0.28,0.71]:
-		m.board(Vector3(0,y,0),Vector3(1.91,0.126,0.196),BEAM)
-	m.beam(Vector3(-0.803,0.31,-0.08),Vector3(0.803,0.67,-0.08),0.098,0.068,WOOD)
+		m.board(Vector3(0,y,0),Vector3(length,0.126,0.196),BEAM)
+	m.beam(Vector3(-half,0.31,-0.08),Vector3(half,0.67,-0.08),0.098,0.068,WOOD)
 
 
 static func _chest(m: Timber) -> void:

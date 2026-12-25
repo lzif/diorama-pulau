@@ -63,7 +63,7 @@ di `world_sync.gd`. Anggap pagar lama mendatar bila `fence_vertical` tidak ada.
 
 Jalankan `tests/test_audit_0130.gd` dengan direktori data baru. Periksa
 biaya sekali setelah sukses, batal tanpa biaya, tapak silang, muat ulang
-dan pembaruan selama tombol ditekan. Batasi orientasi pada dua sumbu.
+dan pembaruan selama tombol ditekan. Ronde pertama membatasi orientasi pada dua sumbu.
 Siku memakai dua pemasangan. Saat ronde pertama, navigasi warga masih memakai radius struktur.
 Jangan simpulkan performa Vulkan, sentuh fisik atau persistensi Android
 dari Xvfb dan Chromium.
@@ -81,7 +81,66 @@ dibekukan dengan fisika dunia tetap terdaftar.
 | P1 | Perbesar HUD, Jeda dan navigasi kartu saat tinggi mencapai 1,6 kali lebar. Beri ruang untuk pengingat di bawah jam dan teks kartu warga serta Diri. | `test_action_sheet.gd` menguji sentuhan Jeda, status mendesak bersama janji, panduan, kabar, 42 aksi dan 12 penanda tahan. Ulangi halaman dengan inset 0 dan 80 unit kanvas. |
 | P1 | Pagar di antara titik grid bisa dilewati. Ikuti orientasi, periksa rute saat pagar dipasang dan hapus hambatan lama saat menghitung ulang grid. | `test_fence_nav.gd` menguji kedua sumbu, tiga segmen, rute diagonal, tujuan terkepung dan pembongkaran. |
 
-Grid 2 unit masih bisa menutup celah sempit. Bangunan lain memakai radius.
-Pagar tetap dua sumbu. Uji lagi di HP untuk sentuhan fisik, inset sistem,
+Pada akhir ronde kedua, grid 2 unit masih bisa menutup celah sempit. Bangunan lain memakai radius.
+Saat itu pagar masih dua sumbu. Uji lagi di HP untuk sentuhan fisik, inset sistem,
 teks kecil pada Kuasa dan Bangun, serta perubahan sudut dekat bangunan
 bertumpuk. Durasi kabar berturut-turut dan angka kayu melayang masih terbuka.
+
+## Ronde ketiga
+
+Bandingkan `1139a79` dengan mode dua titik. Gambar 390×844 diambil
+dengan Godot 4.8, Mobile Vulkan dan llvmpipe. Kamera dan simulasi
+dikendalikan selama tangkapan. Rancangan sebelum perubahan hanya bisa
+mendatar atau tegak. Gunakan titik tengah yang sama untuk membandingkan.
+
+| Sebelum | Sesudah | Yang terlihat |
+|---|---|---|
+| [Bayangan](shots-uiux/ronde3/ghost-awal.png) | [Dua titik](shots-uiux/ronde3/ghost.png) dan [melebihi batas](shots-uiux/ronde3/invalid.png) | 3,76 m pada 29° memakai 4 kayu dan 60 menit. Pada 6,41 m, Pasang terkunci. Tudung sedikit menutupi bagian bawah rel. |
+| [Mendatar](shots-uiux/ronde3/hasil-awal.png) | [Diagonal](shots-uiux/ronde3/hasil.png) | Tiang tegak dan rel mengikuti lereng. |
+| [Memutar](shots-uiux/ronde3/celah-awal.png) | [Di celah](shots-uiux/ronde3/celah.png) dan [sesudah lewat](shots-uiux/ronde3/lewat.png) | Tujuan dari (1, 7) ke (1, 13). Pada z=10, celah 1,2 m kini dilalui di x=1. Sebelumnya warga memutar ke x=6. |
+| [Kuasa](shots-uiux/ronde3/kuasa-awal.png) dan [Bangun](shots-uiux/ronde3/bangun-awal.png) | [Kuasa](shots-uiux/ronde3/kuasa.png) dan [Bangun](shots-uiux/ronde3/bangun.png) | Kartu lebih tinggi memberi ruang untuk uraian dan biaya. Kuasa menutupi kaki pemain. |
+
+Ulangi `test_diagonal.gd` untuk dua ketukan, seret, batal, biaya,
+pemeriksaan ulang, collider dan save. Vektor opsional `fence_dx` dan
+`fence_dz` menghubungkan ujung pagar di skema 10. Jika vektor tidak
+ada, gunakan `fence_vertical` seperti sebelumnya.
+
+`test_fence_nav.gd` menyapu 180 arah, menguji belokan ke celah di sela
+kolom grid dan jalan keluar dari sudut diagonal. Grid berjarak 0,5 m.
+Rute langsung dan satu celah di antara dua pagar diperiksa terhadap
+geometri aslinya. Rangkaian beberapa celah rapat masih bisa mengharuskan
+jalan memutar. Struktur selain pagar masih memakai radius.
+
+`test_camera_mobile.gd` memeriksa kenaikan bertahap di dua titik Desa B.
+Jarak kamera masih dipangkas segera bila terhalang. Ulangi pada perangkat
+untuk menilai gerakan, keterbacaan, inset, sentuhan dan beban GPU.
+
+## Ronde keempat
+
+Pada `d8c2025`, sentuhan ketiga memindahkan ujung kedua. Untuk membuat
+siku pemain harus memasang, membuka katalog lagi dan membidik tiang kecil.
+Rangkaian mengikuti [Rail planner Factorio](https://wiki.factorio.com/Rail_planner)
+untuk meneruskan dari ujung terakhir dan [Autorail OpenTTD](https://wiki.openttd.org/en/Manual/Building%20tracks)
+untuk memperlihatkan arah selama seretan. Di layar sentuh, angkat jari
+untuk melihat garis tanpa membayar. Ketuk **+ Ruas** untuk menyimpan belokan.
+
+Uji 390×844 di Linux, Godot 4.8 Mobile dengan llvmpipe. Periksa urutan ini
+dari Bangun → Pagar → 2 titik dengan 12 kayu dan lelah 0.
+
+| Langkah | Hasil yang terlihat |
+|---|---|
+| Buat ruas 2,27 m lalu kunci. | Warna berubah dari hijau kebiruan ke emas. Cincin tetap di titik lanjut. Total tetap 4 kayu dan 60 menit. |
+| Tarik balik ke tiang pertama. | Ruas merah, teks menyebut ruas 2 dan 1, Pasang nonaktif. |
+| Belok 1,88 m lalu 1,66 m. | Total 8 kayu, 120 menit dan lelah +24. Urung kembali ke dua ruas seharga 6 kayu. |
+| Masuk Jeda lalu lanjut. | Pengaturan terjangkau. Rencana dan biaya bertahan. |
+| Pasang tiga ruas. | Progres menggantikan petunjuk. Tombol Batal tetap terbuka. Saat selesai, tas berisi 4 kayu dan titik lanjut ada di tiang terakhir. |
+| Seret lagi lalu urungkan. | Hanya draf baru hilang. Selesai menutup Bangun. |
+
+Pratinjau mengambil hasil validasi HUD 4 Hz saat diam. Seret setelah
+belokan pertama memeriksa paling cepat setiap 34 ms. Lepas, konfirmasi
+dan akhir kerja memeriksa langsung. Satu pemasangan memperbarui grid
+sekali. Batas empat ruas membatasi kerja validasi dan waktu simulasi yang
+dimajukan sekaligus. Uji `test_fence_run.gd` untuk biaya, geometri dan
+save, `test_diagonal.gd` untuk sentuhan dan pembatalan saat kerja.
+Teks status lama di kiri atas masih kecil. Verifikasi keterbacaan,
+sentuhan, inset dan waktu frame di Android fisik masih terbuka.

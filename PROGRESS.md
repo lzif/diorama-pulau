@@ -1,5 +1,38 @@
 # Diorama Pulau · 0.13.0 (code 36)
 
+## Rangkaian pagar · 25 Desember 2026
+
+- Di **Bangun → Pagar → 2 titik**, pilih **+ Ruas** untuk mengunci
+  belokan. **Urung** menghapus ruas terakhir. **Pasang** membayar
+  hingga empat ruas sekaligus dan mempertahankan ujung terakhir untuk
+  disambung. **Selesai** kembali bermain. Lihat [panduan](godot-diorama/README.md)
+  dan [audit portrait](UIUX-POLISH-AUDIT.md#ronde-keempat).
+- Seluruh draf diperiksa lagi saat kerja selesai. Satu penghalang
+  membatalkan biaya untuk semua ruas. Draf hanya di memori, setiap
+  ruas jadi memakai record pagar skema 10. Versi dan APK tetap.
+- Godot 4.8 stable di Linux meluluskan 13 pemeriksaan rangkaian,
+  28 pemeriksaan diagonal dan sentuhan, serta 13 pemeriksaan rute.
+  Bandingkan 12 gambar dasar dengan 21 gambar hasil 390×844.
+  [Workflow Bangun](.github/workflows/bangun.yml) menguji enam suite
+  terkait saat berkas yang dipantau berubah di main atau branch lane D.
+  Uji Android fisik masih terbuka.
+
+## Pagar dua titik dan celah sempit · 25 Desember 2026
+
+- Pilih **Bangun → Pagar → 2 titik**. Ketuk kedua ujung atau seret,
+  tempel ke tiang lama, lalu cek arah, panjang dan biaya. Gerak atau
+  batal sebelum selesai tidak memakan kayu. Putar 90° tetap tersedia.
+- Tiang, rel, collider, pratinjau dan save memakai arah yang sama.
+  Skema 10, versi 0.13.0 dan code 36 tetap. Tidak ada rilis baru.
+- Warga memeriksa seluruh langkah terhadap pagar dan memakai celah
+  yang cukup lebar di antara sel. Kartu Kuasa dan Bangun diperbesar di
+  portrait tinggi. Kamera naik bertahap ketika terhalang.
+- Godot 4.8 stable di Linux meluluskan 34 dari 34 suite dengan data
+  terpisah. Uji pagar mencakup dua ketukan, seret, save lama, 1.800
+  rute pada 180 arah, celah 1,20 m dan jalan keluar dari sudut diagonal.
+  [Audit, bukti 390×844 dan batas tersisa](UIUX-POLISH-AUDIT.md#ronde-ketiga).
+  Uji perangkat Android masih terbuka.
+
 ## Kamera, HUD dan rute warga · 25 Desember 2026
 
 - Di dekat sumur dan rumah Desa B, kamera naik untuk membuka pandangan.
@@ -9,7 +42,7 @@
   Pengingat janji berbagi lebar jam. Panduan dan kabar punya kolom sendiri.
 - Pagar mendatar dan tegak menutup sel sesuai arah. Jalur lama yang
   memotong pagar baru dihitung ulang. Setelah dibongkar, sel bisa dilalui lagi.
-  Struktur lain tetap memakai radius. Dua sumbu pagar, skema 10 dan versi tetap.
+  Struktur lain tetap memakai radius. Saat itu pagar masih dua sumbu.
 - Godot 4.8 stable di Linux meluluskan 33 suite dengan data baru per
   suite. Periksa juga 17 pasang gambar 390×844 serta ekspor Web di
   Chromium 156 dari Jeda sampai Dewa dan kembali ke karakter.

@@ -14,6 +14,7 @@ signal mute_changed(muted: bool)
 signal sensitivity_changed(value: float)
 signal build_kind_hover(kind: String)
 signal rotate_fence
+signal draw_fence
 signal stick_candidate(pos: Vector2)
 signal stick_tapped(pos: Vector2)
 signal multitouch_started
@@ -292,6 +293,14 @@ func set_guide(text: String) -> void:
 
 
 func set_work_progress(label_text: String, frac: float) -> void:
+	# Rangkaian tetap di lembar Bangun. Tampilkan progres di baris petunjuk
+	# supaya panel kerja biasa tidak menimpa tombol.
+	if _actions.confirming == "bangun-pagar" and _previews.get("bangun-pagar", {}).get("two_points", false):
+		var percent := roundi(frac * 100) if label_text != "" else -1
+		if percent != _actions.fence_progress:
+			_actions.fence_progress = percent
+			_actions.refresh()
+		return
 	_chrome.set_work(label_text, frac)
 	_primary_btn.visible = not _work_panel.visible
 
