@@ -251,25 +251,39 @@ dan kuasa dewa penuh, semuanya named limit keputusan pemilik.
 
 ## Build ulang APK
 
-Preset Android Tes memakai kunci tes tersendiri. Preset Android untuk paket
-utama membutuhkan kunci permanen milik koordinator rilis.
+### Pembaruan APK Tes dan progres
 
-Build tes 0.21.0 memakai Godot 4.8.stable.official (6b1d9928d) dan template
-Android rilis yang sama, OpenJDK 21, Android SDK platform 36 dan
-build-tools 36.1.0. Pasang template di direktori template Godot
-4.8.stable. Arahkan pengaturan editor Android ke JDK dan SDK setempat.
+**Simpan instalasi v0.20.0 bila progresnya penting.** Sertifikat v0.20.0
+berbeda dari v0.21.0. Android menolak pembaruan di tempat antar kedua
+jalur ini karena nama paketnya sama. Mencopot aplikasi dapat menghapus
+save lokal. Belum ada migrasi progres v0.20.0 ke jalur baru.
 
-Jalankan dari direktori `godot-diorama`. Sediakan jalur kunci rilis,
-alias dan sandi lewat variabel lingkungan ekspor Android milik Godot.
-Jangan menuliskannya ke preset. Pembaruan di atas instalasi lama
-memerlukan sertifikat yang sama.
+Sejak v0.21.0, APK Tes resmi memakai sertifikat SHA-256
+`846c73a3a00c0c21aab3bbf9dea5b03476d1ab7b37169b880b7bea2bd6c068b3`.
+Pasang APK baru langsung di atas v0.21.0 atau penerusnya tanpa mencopot
+aplikasi atau menghapus data. Paket, sertifikat dan kenaikan versionCode
+mendukung pembaruan di tempat. Uji retensi save di HP masih diperlukan.
 
-```sh
-godot --headless --path . --import
-godot --headless --path . --export-release "Android Tes" ../diorama-pulau-tes-v0.21.0.apk
-apksigner verify --verbose ../diorama-pulau-tes-v0.21.0.apk
-aapt2 dump badging ../diorama-pulau-tes-v0.21.0.apk
-```
+### Rilis Android Tes antar lane
+
+1. Setelah kedua CI pada commit main hijau, jalankan
+   `gh workflow run poles.yml --ref main`. Pastikan head run sama dengan
+   commit yang akan ditag. Workflow menguji Godot 4.8 dan mengekspor
+   Android Tes arm64 dengan template rilis tanpa tanda tangan.
+2. Hanya dispatch dari main menjalankan job `sign` di runner terpisah.
+   Job membaca Actions secrets `DIORAMA_TES_P12_B64` dan
+   `DIORAMA_TES_PASSWORD`, memakai berkas sementara privat, memeriksa
+   alignment serta sertifikat di atas dan menghapus berkas saat keluar.
+   Jika gagal, hentikan rilis. Jangan mengganti kunci di tiap mesin.
+3. Unduh hanya hasil job hijau dengan
+   `gh run download ID_RUN -n diorama-tes-arm64-signed`. Cocokkan
+   `sha256sum diorama-tes-arm64.apk` dengan log dan
+   `apksigner verify --print-certs diorama-tes-arm64.apk` dengan
+   fingerprint di atas. Ganti nama sesuai versi sebelum menerbitkan
+   GitHub Release. Artefak unsigned CI push hanya untuk pemeriksaan.
+
+Preset Android untuk paket utama membutuhkan kunci permanen milik
+koordinator rilis.
 
 Paket `id.luki.dioramapulau` memakai arm64-v8a, Mobile Vulkan, orientasi
 sensor landscape dan template bawaan tanpa Gradle.
