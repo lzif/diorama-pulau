@@ -1,5 +1,6 @@
 extends RefCounted
 ## Susun satu halaman saat buku dibuka. Nama dan catatan save selalu teks biasa.
+const Market = preload("res://scripts/sim/sim_market.gd")
 const FACTIONS := {"kuil": "Kuil", "bengkel": "Bengkel",
 	"keluarga-kepala-desa": "Keluarga kepala desa", "warga": "Warga"}
 const AXES := ["Takut", "Hormat", "Sayang", "Utang"]
@@ -52,6 +53,62 @@ static func _talked(s, p) -> bool:
 	return p.talk_actor == s.player_person_id and p.talk_day == s.day
 
 
+static func _stall(s, village: String):
+	var best = null
+	var pos: Vector2 = s.player().pos
+	for b in s.world.buildings:
+		if b.kind == "pasar" and b.condition > 0 and b.village == village:
+			if best == null or pos.distance_squared_to(b.pos) < pos.distance_squared_to(best.pos):
+				best = b
+	return best
+
+
+static func _supply(s, include_sale := false) -> String:
+	var me = s.player()
+	var closest = null
+	for v in ["A", "B"]:
+		var stall = _stall(s, v)
+		if stall == null or not Market.quote(s, v, true).ok:
+			continue
+		if closest == null or me.pos.distance_squared_to(stall.pos) < me.pos.distance_squared_to(closest.pos):
+			closest = stall
+	if closest == null:
+		return "Tak ada lapak yang menjual pangan. Cek upah Bantu Kerja."
+	var deal := Market.quote(s, closest.village, true)
+	var offer := "Pasar %s · %s m · %d kayu untuk %d pangan" % [closest.village,
+		_short(me.pos.distance_to(closest.pos)), -deal.wood_delta, deal.food_delta]
+	if me.wood < -deal.wood_delta:
+		offer += "\nCari kayu dulu atau cek upah kerja."
+	if include_sale:
+		var sale := Market.quote(s, closest.village, false)
+		offer += "\nJual %d pangan untuk %d kayu." % [-sale.food_delta, sale.wood_delta] if sale.ok else "\nJual ditutup · " + sale.reason
+	return offer
+
+
+# Potong dua desimal agar 21,999 belum terlihat mencapai ambang 22.
+static func _stock(food: float) -> float:
+	return floorf(food * 100.0 + 0.000001) / 100.0
+
+
+static func _crisis(engine) -> String:
+	var s = engine.state
+	var v: String = s.tension_village
+	var target: float = engine.economy.THIN_STOCK
+	var missing := snappedf(target - _stock(s.field_by_village[v]), 0.01)
+	var rows: Array[String] = [_heading("Krisis desa %s  ·  sejak H%d" % [v, s.tension_started_day], "87411b")]
+	rows.append("[b]Kurang %s pangan[/b] untuk pulih (%d)." % [_number(missing), target])
+	var field = s.world.find_kind("ladang", v)
+	if field != null and field.condition > 0:
+		rows.append("Bantu Kerja di ladang desa " + _plain(v) + ".")
+	else:
+		rows.append("Bantu Kerja dengan warga desa " + _plain(v) + " jauh dari bengkel dan kuil.")
+	var deal := Market.quote(s, v, false)
+	if _stall(s, v) != null and deal.ok:
+		rows.append("Jual %d pangan di pasar %s · tasmu %d." % [-deal.food_delta, v, s.player().food])
+	rows.append("Bantuan %d kali · Ambil Pangan %d kali" % [s.tension_help, s.tension_exploit])
+	return "\n".join(rows)
+
+
 static func _chronicle(engine) -> String:
 	var s = engine.state
 	var lines: Array[String] = [_clock(s)]
@@ -65,16 +122,17 @@ static func _chronicle(engine) -> String:
 					hungry += 1
 		lines.append("[b]Desa %s  ·  %d warga[/b]  ·  %d butuh bekal" % [village, alive, hungry])
 		lines.append("%s pangan  ·  %s kayu  ·  %s percaya" % [
-			_short(s.field_by_village[village]), _short(s.wood_by_village[village]),
+			_number(_stock(s.field_by_village[village])), _short(s.wood_by_village[village]),
 			_short(s.trust_by_village[village])])
 	if s.tension_food:
-		lines.append("[b]Krisis pangan di desa %s[/b]" % _plain(s.tension_village))
+		lines.append("\n" + _crisis(engine))
 	var status: String = engine.promises.status_text()
 	if status != "":
 		lines.append(_plain(status))
 	if s.chronicle.is_empty():
 		lines.append("\n" + _heading("Belum ada catatan", "87411b"))
-		lines.append("Janji, gelar dan perubahan desa akan tercatat di sini. Buka Kisah untuk memulai Janji Seporsi.")
+		lines.append("Janji, gelar dan perubahan desa tercatat di sini. Buka Kisah untuk mulai.")
+		lines.append(_supply(s, true))
 	var day := -1
 	for i in range(s.chronicle.size() - 1, -1, -1):
 		var entry: Dictionary = s.chronicle[i]
@@ -97,7 +155,7 @@ static func _chronicle(engine) -> String:
 			"aktif" if s.workshop_by_village[v] else "berhenti", _short(s.coal_by_village[v])])
 		lines.append("Pompa %s  ·  Keyakinan %s" % [
 			"aktif" if s.pump_by_village[v] else "mati", _short(s.belief_by_village[v])])
-		if s.chronicle.is_empty():
+		if s.chronicle.size() <= 2:
 			var keepers: Array[String] = []
 			for p in s.persons:
 				if p.alive and p.village == v and p.job == "penjaga lumbung" and p != s.player():
@@ -126,31 +184,61 @@ static func _story(engine) -> String:
 	if status != "":
 		var near = s.person_by_id(rec.recipient_id)
 		lines.append(_heading("Janji Seporsi  ·  Aktif"))
-		lines.append("[b]%s · Desa %s[/b]\nSebelum %s" % [
-			_plain(near.display_name), _plain(rec.village),
-			engine.promises.deadline_text(rec.due_tick - s.tick_count)])
-		lines.append("Pilih Beri Pangan pada penerima." if me.food > 0 else
-			"Cari 1 pangan, lalu pilih Beri Pangan pada penerima.")
-		lines.append("Ingkar mengurangi hormat dan sayang masing-masing 2 poin.")
+		var left: int = rec.due_tick - s.tick_count
+		lines.append("[b]%s · Desa %s · %s m[/b]" % [
+			_plain(near.display_name), _plain(rec.village), _short(me.pos.distance_to(near.pos))])
+		lines.append("Sebelum %s · %d jam %02d mnt lagi" % [
+			engine.promises.deadline_text(left), left / 60, left % 60])
+		if me.food == 0:
+			lines.append(_supply(s))
+		lines.append("[b]Beri Pangan[/b] · serahkan 1 porsi.")
+		lines.append("Faksi %s" % _plain(FACTIONS.get(near.faction, near.faction)))
+		lines.append("Ingkar · hormat −2 dan sayang −2.")
 	else:
 		lines.append(_heading("Janji Seporsi"))
 		if wait > 0:
 			lines.append("[b]Janji berikutnya mulai %s[/b]" % engine.promises.deadline_text(wait))
 		else:
 			lines.append("[b]Belum ada janji aktif[/b]")
-		lines.append("Saat panganmu habis, dekati warga lapar yang kehabisan bekal. Tahan Janji Seporsi, lalu antar 1 pangan dalam 6 jam.")
+		if me.food > 0:
+			lines.append("Ada pangan di tas. Pilih Beri Pangan untuk membantu langsung.")
+		elif wait == 0:
+			lines.append("Dekati warga lapar tanpa bekal.\nTahan Janji Seporsi, lalu antar 1 pangan dalam 6 jam.")
+			lines.append(_supply(s))
 		for i in range(s.chronicle.size() - 1, -1, -1):
 			var entry: Dictionary = s.chronicle[i]
 			if entry.get("kind") == "janji":
 				lines.append("\n" + _heading("Kabar terakhir  ·  Hari %d" % int(entry.day), "87411b"))
 				lines.append(_plain(entry.text))
 				break
+	if s.tension_food:
+		lines.append("\n" + _crisis(engine))
+	var repairs := {}
+	var conversations := {}
+	for p in s.persons:
+		if not p.alive or p == me:
+			continue
+		var hint: String = engine.dialogue.repair_hint(p, me.person_id)
+		if hint != "":
+			var group := repairs if engine.dialogue.pending(p, me.person_id).is_empty() else conversations
+			group.get_or_add(hint, []).append(p)
+	repairs.merge(conversations)
+	if repairs:
+		lines.append("\n" + _heading("Perbaiki hubungan", "87411b"))
+		for hint in repairs:
+			var people: Array = repairs[hint]
+			people.sort_custom(func(a, b):
+				return me.pos.distance_squared_to(a.pos) < me.pos.distance_squared_to(b.pos))
+			var nearest = people.front()
+			var more := " dan %d lainnya" % (people.size() - 1) if people.size() > 1 else ""
+			lines.append("[b]%s[/b]  ·  %s m%s\n%s" % [_plain(nearest.display_name),
+				_short(me.pos.distance_to(nearest.pos)), more, hint])
 	if s.onboarding_stage != 99:
 		var remaining := STEPS.keys().filter(func(key): return not s.onboarding_done.has(key))
 		lines.append("\n" + _heading("Jejak di pulau  ·  %d/%d" % [
 			STEPS.size() - remaining.size(), STEPS.size()]))
 		if remaining.is_empty():
-			lines.append("[b]Selesai[/b] · Enam langkah pertamamu sudah lengkap.")
+			lines.append("[b]Selesai[/b] · Semua langkah tercatat.")
 		else:
 			lines.append("[b]Selanjutnya[/b] · " + STEPS[remaining[0]])
 			var done: Array[String] = []
@@ -167,14 +255,14 @@ static func _story(engine) -> String:
 		if _talked(s, p):
 			names.append(_plain(p.display_name))
 		if p.alive and p.hunger >= 55 and p.food == 0:
-			needy.append("%s (%s)" % [_plain(p.display_name), _plain(p.village)])
+			needy.append("%s (%s · %s m)" % [_plain(p.display_name), _plain(p.village), _short(me.pos.distance_to(p.pos))])
 	lines.append("\n" + _heading("Bicara hari ini  ·  %d" % names.size()))
 	lines.append(", ".join(names) if names else "Belum ada percakapan tercatat.")
 	if status == "":
 		lines.append("\n" + _heading("Butuh bekal  ·  %d" % needy.size(), "87411b"))
 		lines.append(", ".join(needy) if needy else "Belum ada warga lapar tanpa bekal.")
 	lines.append("\n" + _heading("Belum disapa hari ini"))
-	lines.append(_nearby(s, 2, true))
+	lines.append(_nearby(s, 3 if status != "" else 2, true))
 	if s.onboarding_stage == 99:
 		lines.append("\n" + _heading("Agenda desa", "87411b"))
 		lines.append(_agenda(s))
@@ -291,13 +379,26 @@ static func _personal(engine) -> String:
 	var bad := 0
 	var accusations := 0
 	var ready: Array[String] = []
+	var repairs := {}
+	var conversations := {}
 	for p in s.persons:
 		if not p.alive or p == me:
 			continue
 		var memory: Dictionary = s.strongest_memory(p, me.person_id)
 		var notes: Array[String] = []
+		var hint: String = engine.dialogue.repair_hint(p, me.person_id)
+		if hint != "":
+			var group := repairs if engine.dialogue.pending(p, me.person_id).is_empty() else conversations
+			group.get_or_add(hint, []).append(_plain(p.display_name))
 		if p.follows_id == me.person_id:
 			notes.append("Mengikutimu")
+			var reason: String = engine.followers.aid_refusal_after_restock(p, me)
+			var limits := {"hari ini": "sudah berbagi hari ini", "lapar": "sedang lapar", "krisis": "krisis desa",
+				"faksi": "hormat faksi negatif", "bekal": "persediaan kurang"}
+			if reason != "":
+				notes.append("Bekal tertahan · " + limits[reason])
+			elif me.hunger > 70.0:
+				notes.append("Bisa dimintai bekal")
 		if _talked(s, p):
 			notes.append("Bicara hari ini")
 		if engine.promises.active_for(p):
@@ -308,6 +409,8 @@ static func _personal(engine) -> String:
 		if p.follows_id < 0:
 			if engine.followers.can_follow(p, me):
 				ready.append(_plain(p.display_name))
+			elif not engine.dialogue.outstanding(p, me.person_id).is_empty():
+				notes.append("Urusan belum selesai · menolak ikut")
 			elif memory.get("kind") != "ambil" and engine.followers.has_live_theft_memory(p, me.person_id):
 				notes.append("Ingat barang yang diambil · menolak ikut")
 		var score: float = s.memory_score(p, me.person_id)
@@ -336,6 +439,9 @@ static func _personal(engine) -> String:
 		good, bad, engine.followers.followers_of(me.person_id).size()])
 	if accusations:
 		lines.append("[b]Jawab tuduhan[/b]  ·  %d warga" % accusations)
+	repairs.merge(conversations)
+	for hint in repairs:
+		lines.append("[b]%s[/b]  ·  %s" % [hint, ", ".join(repairs[hint])])
 	if ready:
 		lines.append("[b]Bisa diajak ikut[/b]  ·  " + ", ".join(ready))
 	if rows:
@@ -345,7 +451,7 @@ static func _personal(engine) -> String:
 	else:
 		lines.append("Belum ada jejak. Coba Bicara atau Beri Pangan kepada warga.")
 	if s.tension_food:
-		lines.append("\n[b]Krisis desa %s[/b]  ·  Pengikut di sana menahan bekal." % _plain(s.tension_village))
+		lines.append("\n[b]Krisis desa %s[/b]  ·  Pengikut menahan bekal. Cek stok di Kronik." % _plain(s.tension_village))
 	lines.append("\n" + _heading("Warga terdekat"))
 	lines.append(_nearby(s, 3))
 	if count <= 1:
@@ -361,7 +467,7 @@ static func _personal(engine) -> String:
 						hungry += 1
 			lines.append("[b]Desa %s[/b]  ·  %d pengikut  ·  %d butuh bekal" % [v, followers, hungry])
 	lines.append("\n" + _heading("Ajakan ikut", "87411b"))
-	lines.append("Warga setia bisa ikut setelah diberi bekal atau dirawat. Saksi yang masih ingat kamu mengambil barang akan menolak.")
+	lines.append("Warga setia bisa ikut setelah diberi bekal atau dirawat. Ingkar dan pengambilan bisa menghalangi ajakan. Setelah berdamai, beri bantuan baru.")
 	return "\n".join(lines)
 
 
@@ -427,7 +533,9 @@ static func _factions(s) -> String:
 				has_changes = true
 				row += "\n[b]H%d  ·  %s[/b]\n%s" % [last.day, _plain(last.cause), "  ·  ".join(changes)]
 		if v[1] < 0:
-			row += "\n[color=#87411b]Pengikut faksi ini menolak memberi bekal.[/color]"
+			row += "\n[color=#87411b]Agar bisa minta bekal, pulihkan hormat ke 0.[/color]"
+			if members:
+				row += "\nBicara atau beri pangan pada anggota faksi ini."
 		lines.append(row)
 	if not has_changes:
 		lines.append(_heading("Hormat dan bekal", "87411b") +

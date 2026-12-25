@@ -9,6 +9,7 @@ const Geo = preload("res://scripts/geo.gd")
 const PromiseRecord = preload("res://scripts/sim/promise_record.gd")
 
 const SCHEMA_VERSION = 10
+const GIFT_RADIUS := 10.0
 const NAMES_A = ["Sari", "Bimo", "Ratri", "Danu", "Wulan", "Agus",
 	"Intan", "Rudi", "Maya", "Eko", "Laras", "Joko", "Nia", "Bambang",
 	"Dewi", "Tono"]
@@ -299,15 +300,17 @@ func emit(kind: String, message: String, pid: int = -1,
 ## event_kind mencatat jenis kejadian asal salinan rumor.
 func remember(person, kind: String, actor_id: int, strength: float,
 		text: String, rumor_id: int = -1,
-		origin_kind: String = "langsung", event_kind: String = "") -> void:
-	person.memories.append({"kind": kind, "actor": actor_id,
+		origin_kind: String = "langsung", event_kind: String = "") -> Dictionary:
+	var memory := {"kind": kind, "actor": actor_id,
 		"strength": strength, "day": day, "text": text,
 		"rumor_id": rumor_id, "origin_kind": origin_kind,
-		"event_kind": event_kind})
+		"event_kind": event_kind}
+	person.memories.append(memory)
 	person.memories.sort_custom(func(a, b):
 		return absf(float(a["strength"])) > absf(float(b["strength"])))
 	while person.memories.size() > 8:
 		person.memories.pop_back()
+	return memory
 
 
 ## Skor ingatan warga tentang aktor, positif baik negatif buruk.
@@ -331,7 +334,7 @@ func strongest_memory(person, actor_id: int) -> Dictionary:
 ## Saksi di sekitar titik mengingat perbuatan, dan rumor lahir.
 func witness(pos: Vector2, kind: String, actor_id: int,
 		strength: float, text: String, radius: float = 14.0,
-		exclude_id: int = -1) -> int:
+		exclude_id: int = -1, owner_id: int = -1, item := "") -> int:
 	# Bangun dan hancurkan berulang tidak membanjiri ingatan saksi.
 	if kind in ["bangun", "hancurkan"]:
 		var key = "witness:" + kind + ":" + str(actor_id)
@@ -348,8 +351,10 @@ func witness(pos: Vector2, kind: String, actor_id: int,
 		if person.person_id in [actor_id, exclude_id] or not person.alive:
 			continue
 		if person.pos.distance_to(pos) <= radius:
-			remember(person, kind, actor_id, strength, text,
+			var memory := remember(person, kind, actor_id, strength, text,
 				rumor_id, "langsung", kind)
+			if person.person_id == owner_id and kind == "ambil":
+				memory.loss = item
 			heard_by.append(person.person_id)
 			count += 1
 	if count > 0 and absf(strength) >= 1.5:

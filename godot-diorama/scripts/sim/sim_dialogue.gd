@@ -23,7 +23,7 @@ func accusation_for(listener, speaker_id: int) -> Dictionary:
 	for m in listener.memories:
 		if int(m.get("actor", -1)) != speaker_id:
 			continue
-		if float(m.get("strength", 0.0)) >= 0.0:
+		if m.has("repaid_day") or float(m.get("strength", 0.0)) >= 0.0:
 			continue
 		var kind = String(m.get("kind", ""))
 		var origin = String(m.get("origin_kind", "langsung"))
@@ -40,6 +40,99 @@ func accusation_for(listener, speaker_id: int) -> Dictionary:
 	return {"memory": best,
 		"origin_kind": String(best.get("origin_kind", "langsung")),
 		"rumor_id": int(best.get("rumor_id", -1))}
+
+
+## Kaitkan ganti rugi dengan ingatan orang yang kehilangan barang.
+## Save lama tanpa jenis barang tak boleh ditebak dari kalimat tampilannya.
+func outstanding(person, actor_id: int, item := "") -> Dictionary:
+	for m in person.memories:
+		if int(m.get("actor", -1)) != actor_id or float(m.get("strength", 0)) >= 0 \
+				or m.get("origin_kind", "langsung") != "langsung" or m.has("repaid_day"):
+			continue
+		var loss: String = "makanan" if m.get("kind") == "janji" else m.get("loss", "")
+		if loss in ["makanan", "kayu"] and (item == "" or loss == item):
+			return m
+	return {}
+
+
+func pending(person, actor_id: int) -> Dictionary:
+	var first := {}
+	for m in person.memories:
+		if int(m.get("actor", -1)) == actor_id and m.get("kind") in ["ambil", "janji"] \
+				and m.has("repaid_day") \
+				and (first.is_empty() or m.repaid_day < first.repaid_day):
+			first = m
+	return first
+
+
+func repair_hint(person, actor_id: int) -> String:
+	var paid := pending(person, actor_id)
+	if not paid.is_empty():
+		return "Bicara untuk berdamai" if state.day > paid.repaid_day else "Bicara besok untuk berdamai"
+	var owed := outstanding(person, actor_id)
+	if owed.is_empty():
+		return ""
+	if owed.kind == "janji":
+		return "Janji lewat · Beri Pangan"
+	return "Ganti dengan Beri " + ("Kayu" if owed.loss == "kayu" else "Pangan")
+
+
+func repay(me, person, item: String) -> String:
+	var owed := outstanding(person, me.person_id, item)
+	if owed.is_empty():
+		return ""
+	owed.repaid_day = state.day
+	if owed.kind == "janji":
+		return " Bekal terlambat. Bicara besok untuk berdamai."
+	# Hanya saksi yang hadir saat pengembalian dan melihat kejadian yang sama.
+	var event_id := int(owed.get("rumor_id", -1))
+	for p in state.persons:
+		if p == person or not p.alive or p.pos.distance_to(me.pos) > state.GIFT_RADIUS:
+			continue
+		for m in p.memories:
+			if m.get("kind") == "ambil" and int(m.get("actor", -1)) == me.person_id \
+					and event_id >= 0 and int(m.get("rumor_id", -1)) == event_id:
+				m.repaid_day = state.day
+	return " Barang diganti. Bicara besok untuk berdamai."
+
+
+## Satu percakapan menyelesaikan satu kejadian. Bekas buruknya tetap
+## dihitung dan memudar seperti biasa. Tidak ada bonus reputasi kedua.
+func greeting(person, me) -> String:
+	var paid := pending(person, me.person_id)
+	if not paid.is_empty() and state.day > paid.repaid_day:
+		var cause := "janji yang terlambat" if paid.kind == "janji" else "barang yang diambil"
+		var note := "%s dan %s berdamai soal %s." % [me.display_name, person.display_name, cause]
+		paid.erase("repaid_day")
+		paid.erase("loss")
+		paid.kind = "damai"
+		paid.text = note
+		paid.day = state.day
+		paid.strength *= 0.5
+		paid.rumor_id = -1
+		state.add_chronicle("damai", note)
+		return "Kita berdamai soal %s." % cause
+	if not paid.is_empty():
+		return "Bekalnya sudah sampai. Kita bicara lagi besok." if paid.kind == "janji" else "Barangnya sudah diganti. Kita bicara lagi besok."
+	var owed := outstanding(person, me.person_id)
+	if not owed.is_empty():
+		if owed.kind == "janji":
+			return "Kau terlambat. Aku masih menunggu seporsi pangan."
+		return "Tolong ganti %s yang kau ambil dariku." % ("kayu" if owed.loss == "kayu" else "pangan")
+	var mem: Dictionary = state.strongest_memory(person, me.person_id)
+	if mem.is_empty():
+		return ""
+	if not accusation_for(person, me.person_id).is_empty():
+		return ""
+	if person.follows_id < 0 and e.followers.can_follow(person, me):
+		return "Kau menepati janji. Aku mau ikut." if mem.get("kind") == "janji" else "Aku ingat bantuanmu. Aku mau ikut."
+	match mem.get("kind"):
+		"janji": return "Kau menepati janji. Terima kasih untuk bekalnya."
+		"beri": return "Pemberianmu waktu itu sangat membantu."
+		"sembuh": return "Terima kasih sudah merawatku."
+		"bantu": return "Pekerjaanku lebih ringan berkatmu."
+		"damai": return "Senang kita sudah berdamai."
+	return "Aku ingat. " + String(mem.get("text", ""))
 
 
 ## Satu kalimat jatah hari ini dari mulut yang terlibat.

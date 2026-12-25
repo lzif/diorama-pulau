@@ -630,6 +630,7 @@ func do_action(action: String, target_person_id: int = -1,
 			near.talk_day = state.day
 			var mood = "lapar" if near.hunger > 70.0 else \
 				"lelah" if near.fatigue > 70.0 else "baik-baik saja"
+			var greeting: String = dialogue.greeting(near, me)
 			var extra = ""
 			var promise_text = promises.person_text(near)
 			if promise_text != "":
@@ -650,9 +651,6 @@ func do_action(action: String, target_person_id: int = -1,
 			if not _cooldown_blocked(action, str(near.person_id), 30):
 				state.add_reputation(near.faction, me.person_id, 0, 0.4, 0.6, 0,
 					"Bicara dengan " + near.display_name)
-			var mem = state.strongest_memory(near, me.person_id)
-			if not mem.is_empty():
-				extra += " Dia ingat: " + String(mem["text"])
 			extra += festival.invite_text(near.village)
 			if near.follows_id == me.person_id:
 				extra += " Dia pengikutmu. Ketuk namanya untuk minta bekal."
@@ -670,8 +668,11 @@ func do_action(action: String, target_person_id: int = -1,
 					"aku lihat sendiri"
 					if String(accusation["origin_kind"]) == "langsung"
 					else "aku dengar dari orang")
-			msg = "%s (%s) lagi %s, sekarang %s.%s" % [
-				near.display_name, near.job, near.activity, mood, extra]
+			if greeting != "":
+				msg = "%s · %s%s" % [near.display_name, greeting, extra]
+			else:
+				msg = "%s (%s) lagi %s, sekarang %s.%s" % [
+					near.display_name, near.job, near.activity, mood, extra]
 		"janji-pangan":
 			msg = promises.make(me, near)
 		"bohong", "rayu", "ancam":

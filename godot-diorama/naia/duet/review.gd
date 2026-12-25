@@ -101,6 +101,10 @@ func check_sangga() -> void:
 	for p in scene.pair:
 		var face: Vector2 = scene.camera.unproject_position(p.joint("Head"))
 		check(scene.hud.stage.grow(-28).has_point(face),"Ruang wajah Sangga")
+	check(kirana.contacts.Right.y > naia.joint("RightUpperArm").y,
+		"Sarung tangan di atas bahu Naia")
+	check(kirana.joint("RightLowerArm").y > naia.joint("LeftLowerArm").y + .08,
+		"Siku penyangga lebih tinggi dari lengan yang merangkul")
 	check(kirana.contacts.Left.y-naia.contacts.Right.y>.072,"Pisah tangan di pinggang")
 	check(naia.joint("LeftHand").y-naia.joint("LeftLowerArm").y>.105,
 		"Lengan bawah terlihat di belakang bahu")

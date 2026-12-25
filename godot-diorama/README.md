@@ -1,8 +1,8 @@
 # Diorama Pulau — Godot 4 Android
 
-## Android Tes 0.27.0 · Code 50
+## Android Tes 0.28.0 · Code 51
 
-**Pembaruan dari v0.21.0 sampai v0.26.0** bisa dipasang langsung. Pengguna v0.20.0
+**Pembaruan dari v0.21.0 sampai v0.27.0** bisa dipasang langsung. Pengguna v0.20.0
 perlu membaca [batas migrasi progres](#pembaruan-apk-tes-dan-progres)
 sebelum memasang.
 
@@ -31,6 +31,25 @@ penerima dan +0,8 pada saksi dalam 10 m. Melihat pemberian saja belum
 cukup untuk ikut. Mengambil barang di depan saksi bisa membuat mereka
 menolak ikut meski jumlah kesan masih positif. Buku menampilkan ingatan
 terkuat beserta sumber dan harinya. Ingatan memudar setiap hari.
+
+Sejak 0.28.0, jika mengambil barang, pilih **Beri Pangan** atau **Beri Kayu**
+sesuai barang yang diambil pada pemiliknya. Untuk janji yang terlewat,
+antar satu pangan. Janji aktif pada orang yang sama didahulukan. Satu
+pemberian hanya mengganti satu kejadian. Setelah hari berganti, pilih
+**Bicara** untuk berdamai dengan penerima dan masing-masing saksi yang
+melihat pengambilan serta pengembalian. Lihat nama mereka di **Denganmu**.
+Ingatan buruk berkurang separuh dan kejadian itu tidak lagi menghalangi
+ajakan. Denda faksi tetap berlaku. Bantuan baru mungkin diperlukan karena
+ingatan memudar. Riwayat Ambil sebelum 0.28.0 tidak menyimpan jenis
+barang pada pemilik sehingga tetap mengikuti peluruhan lama.
+
+**Kisah** menunjukkan sisa waktu, jarak penerima, dan tempat membeli
+pangan. Ketika desa krisis, cek selisih terhadap ambang 22 pangan di
+**Kronik**. Bantu Kerja di ladang atau jual pangan ke lapak setempat.
+Jumlah bantuan tidak menjamin pemulihan, stok desa yang menentukan.
+
+Di **Sangga**, kedua tangan atas bertumpu di bahu. Coba sudut Penuh
+dan Sisi atau seret adegan untuk melihat tumpuan dari arah lain.
 
 **Antarwarga** memperlihatkan panutan, keluarga, perawatan serta bantuan
 balik saat kumpul sore. **Reputasi** menampilkan jumlah anggota dan empat

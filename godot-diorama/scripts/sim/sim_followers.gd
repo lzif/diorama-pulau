@@ -59,7 +59,8 @@ func has_bad_direct_memory(person, leader_id: int) -> bool:
 	for m in person.memories:
 		if int(m.get("actor", -1)) == leader_id \
 				and String(m.get("origin_kind", "langsung")) == "langsung" \
-				and float(m.get("strength", 0.0)) <= -3.0:
+				and (float(m.get("strength", 0.0)) <= -3.0 \
+					or (m.get("kind") == "janji" and float(m.get("strength", 0.0)) < 0.0)):
 			return true
 	return false
 
@@ -98,9 +99,7 @@ func can_follow(person, leader) -> bool:
 	return true
 
 
-func invite(me, near) -> String:
-	if near == null:
-		return "Dekati warga yang pernah kamu tolong untuk diajak ikut."
+func invite_refusal(me, near) -> String:
 	if near.follows_id == me.person_id:
 		return "%s sudah mengikutimu." % near.display_name
 	if near.follows_id >= 0:
@@ -114,14 +113,25 @@ func invite(me, near) -> String:
 			% near.display_name
 	if has_bad_direct_memory(near, me.person_id) \
 			or has_live_theft_memory(near, me.person_id):
-		return "%s masih mengingat perbuatan burukmu, dia menolak ikut." \
-			% near.display_name
+		var hint: String = e.dialogue.repair_hint(near, me.person_id)
+		if hint == "":
+			hint = "Tunggu sampai ingatan buruknya mereda"
+		return "%s menolak ikut. %s." % [near.display_name, hint]
 	if direct_good_memory(near, me.person_id) < MIN_MEMORY:
 		return "%s belum punya ingatan langsung kuat tentang bantuanmu." \
 			% near.display_name
 	if followers_of(me.person_id).size() >= MAX_FOLLOWERS:
 		return "Pengikutmu sudah tiga orang, %s tidak bisa ikut." \
 			% near.display_name
+	return ""
+
+
+func invite(me, near) -> String:
+	if near == null:
+		return "Dekati warga yang pernah kamu tolong untuk diajak ikut."
+	var reason := invite_refusal(me, near)
+	if reason != "":
+		return reason
 	near.follows_id = me.person_id
 	state.emit("follower", "%s sekarang mengikutimu." % near.display_name,
 		near.person_id, near.pos)
