@@ -18,6 +18,8 @@ var _player_ring: MeshInstance3D
 var _ghost: Node3D
 var _ghost_fence: MeshInstance3D
 var _fence_meshes := {}
+var _locked_rails: Array[MeshInstance3D] = []
+var _locked_stakes := PackedVector2Array()
 var _ghost_box: MeshInstance3D
 var _ghost_ring: MeshInstance3D
 var _ghost_end: MeshInstance3D
@@ -113,7 +115,8 @@ func set_player_pos(pos: Vector3) -> void:
 
 ## Bayangan titik bangun, sama persis dengan titik eksekusi.
 func set_ghost(pos: Vector2, radius: float, valid: bool,
-		kind: String = "", vertical := false, span := Vector2.ZERO, points := false) -> void:
+		kind: String = "", vertical := false, span := Vector2.ZERO, points := false,
+		stakes := PackedVector2Array()) -> void:
 	_ghost.visible = true
 	ghost_kind = kind
 	ghost_radius = radius
@@ -130,24 +133,8 @@ func set_ghost(pos: Vector2, radius: float, valid: bool,
 	_ghost_box.visible = kind != "pagar"
 	_ghost_fence.visible = kind == "pagar" and (not points or span.length() > 0.04)
 	var orientation := -span.angle() if points else (PI / 2 if vertical else 0.0)
-	# Cache satu mesh per jumlah sela. Seretan berikutnya cukup mengubah skala.
-	var gaps := clampi(roundi((span.length() - 0.288) / 0.403), 1, 13) if points else 4
-	var length := gaps * 0.403 + 0.288
-	if not _fence_meshes.has(gaps):
-		var timber := Timber.new()
-		preload("res://scripts/dynamic_view.gd").fence(timber, length)
-		_fence_meshes[gaps] = timber.mesh()
-	_ghost_fence.mesh = _fence_meshes[gaps]
-	var frame := Basis(Vector3.UP, orientation)
-	if points:
-		var a := pos - span * 0.5
-		var b := pos + span * 0.5
-		var low := _ground_y(a.x, a.y)
-		var high := _ground_y(b.x, b.y)
-		_ghost.position.y = (low + high) * 0.5 + 0.05
-		frame.x *= maxf(0.01, span.length() / length)
-		frame.x.y = (high - low) / length
-	_ghost_fence.basis = frame
+	_ghost.position.y = _fit_rail(_ghost_fence, pos, span, orientation, points)
+	_show_locked_rails(stakes)
 	_ghost_end.visible = points and span != Vector2.ZERO
 	_ghost_ring.position = Vector3(0, 0.1, 0)
 	if points:
@@ -169,8 +156,55 @@ func set_ghost(pos: Vector2, radius: float, valid: bool,
 	(_ghost_ring.mesh as TorusMesh).material.emission = color
 
 
+func _fit_rail(rail: MeshInstance3D, pos: Vector2, span: Vector2, orientation: float, points: bool) -> float:
+	var pos_y := _ghost.position.y
+	# Cache satu mesh per jumlah sela. Seretan berikutnya cukup mengubah skala.
+	var gaps := clampi(roundi((span.length() - 0.288) / 0.403), 1, 13) if points else 4
+	var length := gaps * 0.403 + 0.288
+	if not _fence_meshes.has(gaps):
+		var timber := Timber.new()
+		preload("res://scripts/dynamic_view.gd").fence(timber, length)
+		_fence_meshes[gaps] = timber.mesh()
+	rail.mesh = _fence_meshes[gaps]
+	var frame := Basis(Vector3.UP, orientation)
+	if points:
+		var a := pos - span * 0.5
+		var b := pos + span * 0.5
+		var low := _ground_y(a.x, a.y)
+		var high := _ground_y(b.x, b.y)
+		pos_y = (low + high) * 0.5 + 0.05
+		frame.x *= maxf(0.01, span.length() / length)
+		frame.x.y = (high - low) / length
+	rail.basis = frame
+	return pos_y
+
+
+# Rel terkunci berwarna emas. Posisi dunia tetap selama ujung aktif digeser.
+func _show_locked_rails(stakes: PackedVector2Array) -> void:
+	if stakes == _locked_stakes:
+		return
+	_locked_stakes = stakes.duplicate()
+	while _locked_rails.size() < stakes.size() - 1:
+		var rail := MeshInstance3D.new()
+		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rail.material_override = _ghost_fence.material_override.duplicate()
+		rail.material_override.albedo_color = Color("ffb64ddd")
+		add_child(rail)
+		_locked_rails.append(rail)
+	for i in _locked_rails.size():
+		var rail := _locked_rails[i]
+		rail.visible = i + 1 < stakes.size()
+		if rail.visible:
+			var mid := (stakes[i] + stakes[i + 1]) * 0.5
+			var delta := stakes[i + 1] - stakes[i]
+			var y := _fit_rail(rail, mid, delta, -delta.angle(), true)
+			rail.position = Vector3(mid.x, y, mid.y)
+
+
 func hide_ghost() -> void:
 	_ghost.visible = false
+	if not _locked_stakes.is_empty():
+		_show_locked_rails(PackedVector2Array())
 
 
 func spawn_ring(pos: Vector2, color: Color) -> void:

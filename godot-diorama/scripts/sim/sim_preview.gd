@@ -43,9 +43,8 @@ static func all(e, person_id: int, building_id: int,
 			"wage_kind": String(r.get("wage_kind", ""))}
 		if action == "bangun-pagar":
 			out[action]["can_position"] = r.get("can_position", false)
-			out[action]["fence_vertical"] = e.sandbox.fence_vertical
-			out[action]["two_points"] = e.sandbox.two_points
-			out[action]["fence_span"] = e.sandbox.fence_span
+			out[action].merge(e.sandbox.fence_plan())
+			out[action]["max_run"] = e.sandbox.MAX_RUN
 		if r.has("market_wood"):
 			out[action]["market_wood"] = r.market_wood
 			out[action]["market_help"] = r.market_help

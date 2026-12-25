@@ -6,6 +6,7 @@ const Geo = preload("res://scripts/geo.gd")
 const BuildingRecord = preload("res://scripts/sim/building_record.gd")
 const Person = preload("res://scripts/sim/person.gd")
 
+const MAX_RUN := 4
 const FENCE_SIZE := Vector2(BuildingRecord.LENGTH, BuildingRecord.WIDTH)
 const DESTROY_KINDS = ["pagar", "peti", "pohon-tanam", "pohon",
 	"rumah", "rumah-pemain", "kuil", "bengkel", "pasar", "sumur",
@@ -19,12 +20,23 @@ var has_spot_override := false
 var fence_vertical := false
 var two_points := false
 # Titik pertama dan belokan yang sudah dikunci. Ruas aktif masih bisa diseret.
-const MAX_RUN := 4
 var stakes := PackedVector2Array()
 var anchor: Vector2:
 	get:
 		return stakes[-1] if not stakes.is_empty() else Vector2.INF
 var fence_span := Vector2.ZERO
+
+
+func fence_plan() -> Dictionary:
+	return {"fence_vertical": fence_vertical, "fence_span": fence_span,
+		"two_points": two_points, "stakes": stakes.duplicate()}
+
+
+func load_plan(plan: Dictionary) -> void:
+	fence_vertical = plan.fence_vertical
+	fence_span = plan.fence_span
+	two_points = plan.two_points
+	stakes = plan.stakes.duplicate()
 
 
 func reset_fence(points := false) -> void:
@@ -302,7 +314,7 @@ func _build_structure(action: String, me, facing: Vector2 = Vector2.DOWN, spot :
 	if kind == "pagar" and two_points:
 		var points := run_points()
 		for i in range(1, points.size()):
-			rec = _add_structure(kind, record_kind, me, (points[i - 1] + points[i]) * 0.5,
+			_add_structure(kind, record_kind, me, (points[i - 1] + points[i]) * 0.5,
 				points[i] - points[i - 1])
 	else:
 		rec = _add_structure(kind, record_kind, me, spot, fence_span)
@@ -310,6 +322,7 @@ func _build_structure(action: String, me, facing: Vector2 = Vector2.DOWN, spot :
 	if kind == "pagar":
 		e.nav.recheck_fence_paths(state.persons)
 	var label: String = "%d ruas pagar" % count if count > 1 else kind
+	state.witness(spot, "bangun", me.person_id, 1.8, "Pendatang membangun %s." % label)
 	state.emit("build", "Kamu membangun %s." % label, me.person_id, spot)
 	if kind == "rumah":
 		state.add_chronicle("rumah", "Pendatang membangun rumah sendiri.")
@@ -337,8 +350,6 @@ func _add_structure(kind: String, record_kind: String, me, spot: Vector2, delta:
 	rec.owner_person_id = me.person_id
 	rec.condition = 25.0 if kind == "pohon" else 100.0
 	state.world.buildings.append(rec)
-	state.witness(spot, "bangun", me.person_id, 1.8,
-		"Pendatang membangun %s." % kind)
 	return rec
 
 

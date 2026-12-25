@@ -70,6 +70,7 @@ const MOUSE_POINTER := -2
 var _tap_pointer := -1
 var _tap_pos := Vector2.ZERO
 var _tap_time := 0
+var _next_run_drag := 0
 var _tap_target: Dictionary = {}
 var _stick_target: Dictionary = {}
 var _work: Node3D = null
@@ -183,26 +184,7 @@ func _ready() -> void:
 		_sim.onboarding_stage = 99
 		_update_onboarding(_sim.player())
 		SaveManager.save(_sim))
-	_hud.build_kind_hover.connect(func(kind: String) -> void:
-		_ghost_build_kind = kind
-		if kind == "" and (_engine.sandbox.fence_vertical or _engine.sandbox.two_points):
-			_engine.sandbox.reset_fence()
-			if _hud._sheet_open == "Bangun":
-				_refresh_lock_context(_sim.player()))
-	_hud.draw_fence.connect(func() -> void:
-		if _ghost_build_kind == "pagar" and not _panel_open:
-			_engine.sandbox.reset_fence(true)
-			_refresh_lock_context(_sim.player())
-			_update_marker_and_ghost())
-	_hud.rotate_fence.connect(func() -> void:
-		if _ghost_build_kind != "pagar" or _panel_open:
-			return
-		if _engine.sandbox.two_points:
-			_engine.sandbox.reset_fence()
-		else:
-			_engine.sandbox.fence_vertical = not _engine.sandbox.fence_vertical
-		_refresh_lock_context(_sim.player())
-		_update_marker_and_ghost())
+	MainFeedback.bind_placement(self)
 	_fx = FxLayer.new()
 	_fx.world_data = _world_data
 	add_child(_fx)
@@ -420,6 +402,8 @@ func _tick_sim(delta: float) -> void:
 		var priority = 2 if e.kind in ["hazard", "death", "hit"] else \
 			1 if e.kind in ["title", "festival", "succession",
 				"tension", "weather", "janji"] else 0
+		if e.kind == "build" and _engine.sandbox.two_points:
+			continue
 		if not e.message.begins_with("Debug: "):
 			_hud.set_message(e.message, priority)
 		if e.kind == "weather" and e.at != Vector2.ZERO:
@@ -667,7 +651,8 @@ func _on_hud_action(action: String, person_id: int, building_id: int,
 			or now.get("market_wood", 0) != prev.get("market_wood", 0) \
 			or now.get("market_help", 0) != prev.get("market_help", 0) \
 			or (action == "bangun-pagar" and (prev.fence_vertical != _engine.sandbox.fence_vertical \
-				or prev.fence_span != _engine.sandbox.fence_span)) \
+				or prev.fence_span != _engine.sandbox.fence_span \
+				or prev.stakes != _engine.sandbox.stakes)) \
 			or now.cost_resources != prev.cost_resources \
 			or now.cost_text != prev.cost or now.get("wage_kind", "") != prev.wage_kind:
 		_hud.set_message("Aksi, sasaran atau biaya berubah. Cek lagi, belum ada biaya.", 1)
@@ -735,20 +720,20 @@ func _on_game_action(action: String, person_id: int = -1,
 	var fall_dir: Vector2 = (at - me.pos)
 	fall_dir = fall_dir.normalized() if fall_dir.length() > 0.05 \
 		else facing
-	_work.begin({"action": action, "actor_id": me.person_id,
+	var cfg := {"action": action, "actor_id": me.person_id,
 		"person_id": person_id,
 		"building_id": int(resolved["building_id"])
 			if building != null else building_id,
 		"village": village, "facing": facing, "at": at,
 		"target_kind": target_kind, "label": label,
-		"fence_vertical": _engine.sandbox.fence_vertical,
-		"fence_span": _engine.sandbox.fence_span,
 		"fall_dir": fall_dir,
 		"approved_wage": String(resolved.get("wage_kind", ""))
 			if action == "bantu" else "",
 		"approved_person_id": int(resolved.get("person_id", -1)),
-		"approved_building_id": int(resolved.get("building_id", -1))},
-		_builder, _world_data, shake_node)
+		"approved_building_id": int(resolved.get("building_id", -1))}
+	if action == "bangun-pagar":
+		cfg.merge(_engine.sandbox.fence_plan())
+	_work.begin(cfg, _builder, _world_data, shake_node)
 	_player.start_work(WorkAction.tool_for(action, target_kind), at)
 	_hud.set_work_progress(label + " · gerak untuk batal", 0.0)
 
@@ -809,22 +794,26 @@ func _update_work(delta: float) -> void:
 				"cost_minutes": 0, "food_delta": 0, "wood_delta": 0}
 			_hud.set_message(cancel_msg, 2)
 			return
-	# Commit memakai sasaran dan arah hadap saat aksi dimulai.
-	# Resolver di do_action memvalidasi ulang: sasaran pergi
-	# atau berubah batal nol biaya, pohon dipulihkan.
-	# Lembar sudah ditutup. Pakai orientasi yang disetujui selama
-	# validasi ulang dan pemasangan, terpisah dari pratinjau berikutnya.
-	var preview_span: Vector2 = _engine.sandbox.fence_span
-	var preview_vertical: bool = _engine.sandbox.fence_vertical
-	if cfg["action"] == "bangun-pagar":
-		_engine.sandbox.fence_vertical = cfg["fence_vertical"]
-		_engine.sandbox.fence_span = cfg["fence_span"]
+	# Validasi ulang seluruh rencana yang disetujui saat kerja dimulai.
+	var sb = _engine.sandbox
+	var fence: bool = cfg.action == "bangun-pagar"
+	var preview: Dictionary = sb.fence_plan() if fence else {}
+	if fence:
+		sb.load_plan(cfg)
 	_commit_action(String(cfg["action"]), int(cfg["person_id"]),
 		int(cfg["building_id"]), String(cfg["village"]),
 		cfg["facing"], cfg["at"] if cfg["action"].begins_with("bangun-") or cfg["action"].begins_with("tanah-") else Vector2.INF)
-	_engine.sandbox.fence_vertical = preview_vertical
-	_engine.sandbox.fence_span = preview_span
 	_work.cleanup(not bool(_engine.last_result.get("ok", false)))
+	if fence:
+		if cfg.two_points and _engine.last_result.ok and _ghost_build_kind == "pagar":
+			var tip: Vector2 = sb.anchor + sb.fence_span
+			sb.reset_fence(true)
+			sb.stakes.append(tip)
+		else:
+			sb.load_plan(preview)
+		_hud.set_build_stock(_sim.player().wood)
+		_refresh_lock_context(_sim.player())
+		_update_marker_and_ghost()
 
 
 func _commit_action(action: String, person_id: int = -1,
@@ -838,7 +827,10 @@ func _commit_action(action: String, person_id: int = -1,
 	var result = _engine.last_result
 	# Perubahan pada penerima harus terbaca meski ia di balik tenda.
 	var target_text = String(result.get("target_float_text", ""))
-	_hud.set_message(msg if target_text == "" else msg + "\n" + target_text, 2)
+	if action == "bangun-pagar" and _engine.sandbox.two_points and result.ok:
+		_hud._actions.placed = _engine.sandbox.run_count()
+	else:
+		_hud.set_message(msg if target_text == "" else msg + "\n" + target_text, 2)
 	if not bool(result.get("ok", false)):
 		var reject_at: Vector2 = result.get("at", me.pos)
 		_fx.spawn_ring(reject_at, Color(0.98, 0.42, 0.36))
@@ -851,7 +843,8 @@ func _commit_action(action: String, person_id: int = -1,
 			int(result.get("person_id", -1)), null)
 		if target_node != null and not is_instance_valid(target_node):
 			target_node = null
-		if target_text == "" and action not in ["bantu", "beli-pangan", "jual-pangan"]:
+		if target_text == "" and action not in ["bantu", "beli-pangan", "jual-pangan"] \
+				and not (action == "bangun-pagar" and _engine.sandbox.two_points):
 			# Hasil kerja dan barter terbaca di pesan, di atas lapak mudah tertutup.
 			_fx.spawn_float(at, String(result.get("float_text", "")),
 				Color(1.0, 0.92, 0.72))
@@ -911,6 +904,8 @@ func _clear_tap() -> void:
 
 
 func _can_tap(pos: Vector2) -> bool:
+	if _sheet_open == "Bangun" and _work.active:
+		return false
 	if _modal_open() or _hud.action_held() or _hud.joystick_active():
 		return false
 	for rect in _hud.excluded_rects():
@@ -928,7 +923,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenDrag or event is InputEventMouseMotion:
 		if _sheet_open == "Bangun" and id == _tap_pointer \
 				and _can_tap(event.position):
-			# Seret di dunia menggeser ghost, bukan kamera.
+			# Rangkaian maksimal 30 Hz saat diseret. Lepas selalu presisi.
+			if _engine.sandbox.stakes.size() > 1:
+				if Time.get_ticks_msec() < _next_run_drag:
+					return
+				_next_run_drag = Time.get_ticks_msec() + 34
 			if _engine.sandbox.two_points and _engine.sandbox.anchor == Vector2.INF:
 				_engine.sandbox.place_point(WorldPick.ground_at(self, _tap_pos))
 			_engine.sandbox.place_point(WorldPick.ground_at(self, event.position))
@@ -951,6 +950,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_tap_target = WorldPick.at(self, pos)
 		_tap_pointer = id
 		_tap_pos = pos
+		_next_run_drag = 0
 		_tap_time = Time.get_ticks_msec()
 	elif id == _tap_pointer:
 		var target := _tap_target
