@@ -174,8 +174,10 @@ func _build_confirmation() -> void:
 		controls.add_child(btn)
 		btn.hide()
 		btn.pressed.connect(_hud.build_command.emit.bind(pair[1]))
-	undo_btn.tooltip_text = "Urungkan pemasangan (Ctrl+Z)"
-	redo_btn.tooltip_text = "Ulangi pemasangan (Ctrl+Shift+Z)"
+	if DisplayServer.is_touchscreen_available():
+		return
+	undo_btn.tooltip_text = "Urungkan (Ctrl+Z)"
+	redo_btn.tooltip_text = "Ulangi (Ctrl+Shift+Z)"
 	copy_btn.tooltip_text = "Salin pemasangan terakhir (Ctrl+C)"
 
 
@@ -416,6 +418,9 @@ func _refresh_confirmation() -> void:
 	for btn in [undo_btn, redo_btn, copy_btn]:
 		btn.visible = receipt
 	confirm_btn.visible = not receipt
+	if changed:
+		_layout()
+		_layout.call_deferred()
 	if receipt:
 		rotate_btn.hide()
 		points_btn.hide()
@@ -591,9 +596,12 @@ func _layout() -> void:
 	var available := (right - EDGE - _safe.x) / zoom
 	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	if catalog_mode:
+		_build_cost.visible = not receipt or not (portrait or DisplayServer.is_touchscreen_available())
+		var controls := cancel_btn.get_parent() as HBoxContainer
+		controls.add_theme_constant_override("separation", 16 if receipt else GAP)
 		var height := 255.0 if portrait else 200.0
 		for button in [cancel_btn, rotate_btn, points_btn, confirm_btn, undo_btn, redo_btn, copy_btn]:
-			button.custom_minimum_size.y = 82 if portrait else 68
+			button.custom_minimum_size.y = (96 if receipt else 82) if portrait else 68
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_FILL
 		if confirming == "":
 			height = PORTRAIT_CATALOG if portrait else 278.0
