@@ -1,7 +1,7 @@
 name: Bangun dan navigasi
 on:
   push:
-    branches: [main, 'lane/d-*']
+    branches: [main, 'lane/d-*', lane/e-integrasi-main, lane/e-iki-overhaul]
     paths:
       - '.github/workflows/bangun.yml'
       - 'godot-diorama/scripts/action_sheet.gd'

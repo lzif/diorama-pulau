@@ -1,7 +1,7 @@
 name: Godot Mobile · Studio dan Pulau
 on:
   push:
-    branches: [lane/e-integrasi-sistem, lane/e-poles-badan-apk, lane/e-iki-overhaul, lane/e-adegan-ronde2, lane/e-adegan-ronde3, lane/e-adegan-ronde4]
+    branches: [lane/e-integrasi-sistem, lane/e-poles-badan-apk, lane/e-iki-overhaul, lane/e-adegan-ronde2, lane/e-adegan-ronde3, lane/e-adegan-ronde4, lane/e-integrasi-main]
 permissions:
   contents: read
 jobs:
@@ -29,7 +29,9 @@ jobs:
           godot --headless --quit-after 3 res://naia/tes.tscn 2>&1 | tee "$RUNNER_TEMP/menu.log"
           godot --headless --quit-after 5 res://naia/duet/duet.tscn 2>&1 | tee "$RUNNER_TEMP/scene.log"
           godot --headless -s res://tests/test_grid_work.gd 2>&1 | tee "$RUNNER_TEMP/grid.log"
-          if grep 'ERROR:' "$RUNNER_TEMP"/{import,menu,scene,grid}.log; then exit 1; fi
+          XDG_DATA_HOME="$(mktemp -d)" godot --headless -s res://tests/test_menu_pulau.gd 2>&1 | tee "$RUNNER_TEMP/pulau.log"
+          grep "TES PULAU: .* 0 FAIL" "$RUNNER_TEMP/pulau.log"
+          if grep 'ERROR:' "$RUNNER_TEMP"/{import,menu,scene,grid,pulau}.log; then exit 1; fi
       - name: Slider dan pakaian di Vulkan Mobile
         run: |
           sudo apt-get update -qq
@@ -69,7 +71,7 @@ jobs:
           if grep 'ERROR:' "$RUNNER_TEMP/export.log"; then exit 1; fi
           aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
           "$aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging"
-          grep -F "package: name='id.luki.dioramapulau.poles' versionCode='40' versionName='0.17.0'" "$RUNNER_TEMP/badging"
+          grep -F "package: name='id.luki.dioramapulau.poles' versionCode='41' versionName='0.18.0'" "$RUNNER_TEMP/badging"
           grep -Fx "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging"
           if grep 'application-debuggable' "$RUNNER_TEMP/badging"; then exit 1; fi
           icon=res/mipmap-anydpi-v26/icon.xml
@@ -80,7 +82,7 @@ jobs:
           done
           sha256sum "$apk"
       - uses: actions/upload-artifact@v4
-        if: ${{ !startsWith(github.ref_name, 'lane/e-adegan-ronde') && github.ref_name != 'lane/e-iki-overhaul' }}
+        if: ${{ !startsWith(github.ref_name, 'lane/e-adegan-ronde') && github.ref_name != 'lane/e-iki-overhaul' && github.ref_name != 'lane/e-integrasi-main' }}
         with:
           name: diorama-tes-arm64-unsigned
           path: ${{ runner.temp }}/diorama-tes-arm64-unsigned.apk

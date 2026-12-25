@@ -1,38 +1,33 @@
-# Ronde 4 · Diorama Tes 0.17.0 · Naia dan Kirana
+# Integrasi main · Diorama Pulau Tes 0.18.0
 
-[Galeri](cek/duet/) · [Kontrol 390×844](cek/duet/sangga-dekat.png) · [360×640](cek/duet/pendek.png) · [844×390](cek/duet/lanskap.png)
+## Merge dan konflik
 
-**18+** Kedua karakter dewasa. Beberapa tangkapan layar memuat ketelanjangan.
+Setelah fetch, `origin/lane/e-iki-overhaul` cocok dengan `8092c9df3044dc35a371f92b46ffaa7a2871767d` dan `origin/main` dengan `34a329bd030b4ed2dfc97fbaafe5a997a2159fe4`. Branch `lane/e-integrasi-main` dibuat dari yang pertama. Merge [f0d2ee4](https://github.com/lzif/diorama-pulau/commit/f0d2ee42bab4e7e6dc2a2166e5402f24c7cc0ac6) memiliki kedua induk tersebut dalam urutan itu. Basis bersama `1139a79`.
 
-## Coba Sangga
+**Nol konflik teks.** Git menggabungkan lima berkas bersama secara otomatis. Tidak ada pemilihan satu sisi secara menyeluruh.
 
-Buka **Adegan intim 18+**, pilih **Tatap** dan **Dekat**, lalu ketuk **Sangga**. Naia menekuk lutut dan bersandar miring. Kirana membuka pijakan dan menyangga punggung serta pinggang Naia. Perhatikan tangan saat keduanya merendah. Di **Wajah**, perubahan tatapan dari Rayu ke Gesek lalu Reda lebih mudah terlihat.
+| Berkas bersama | Hasil yang dipertahankan |
+| --- | --- |
+| PROGRESS.md dan godot-diorama/README.md | Catatan kedua jalur tetap ada. |
+| scripts/camera_rig.gd | Jarak aman, sudut dan bidang pandang Bangun dari main serta offset panel bawah dan samping dari E. |
+| scripts/main.gd | Input, konfirmasi, biaya, pembatalan dan kelanjutan pagar dari main serta pembingkaian Kuasa dari E. |
+| scripts/main_feedback.gd | Penempatan pagar dari main dan petunjuk tanpa sebutan tudung hijau untuk avatar slot dari E. |
 
-Keempat sudut dan pose bisa dipilih langsung. Warna hijau menandai sudut dan warna persik menandai tujuan pose serta fase. Seret untuk memutar, cubit untuk zum, ketuk sudut aktif untuk mengembalikan bingkai. Tombol − dan + mengatur tempo dari 0,5× hingga 2× dalam langkah 0,25×. Ketuk angkanya untuk kembali ke 1×. Memilih pose lain atau fase melanjutkan gerak dari jeda.
+Tidak ada perubahan manual pada gameplay, aset, rig atau adegan. Penyesuaian integrasi meliputi pemicu kedua workflow, versi preset Android Tes dan pemeriksaan versi CI, tes lintas mode, laporan dan bukti visual. Preset Android biasa tetap terpisah. Tidak ada autoload baru. Skema dunia tetap 10. Pagar menyimpan fence_dx dan fence_dz bila perlu, dengan dukungan pagar horizontal lama dan fence_vertical. Album karakter tetap terpisah dari save dunia.
 
-Tombol [busana per karakter](cek/duet/campur.png) menampilkan kondisi sekarang. Ketuk untuk berpindah dari Lengkap ke Pakaian dalam, Telanjang, lalu Lengkap. [Jeda dan kamera manual](cek/duet/jeda.png) memperlihatkan petunjuk pemulihan sudut. Kontrol berukuran minimal 48 unit pada sisi terpendek dengan ruang tersendiri di luar bidang gestur.
+## Hasil lokal
+
+- Godot 4.8 stable, data uji terisolasi. Impor, menu Tes, adegan mandiri, 36 skrip tests/test_*.gd dan naia/test_chain.gd lulus. Termasuk 177 pemeriksaan simulasi, 28 diagonal, 13 rangkaian dan 13 navigasi. Uji A* mencakup 1.800 rute tanpa menyentuh rel atau tiang, jalan memutar, celah dan tujuan tertutup.
+- Tes baru [test_menu_pulau.gd](godot-diorama/tests/test_menu_pulau.gd) lulus 8 pemeriksaan. Buka Sangga, kembali, bangun dua ruas lewat sentuhan di Pulau dengan karakter slot 001, tutup Bangun, kembali ke adegan lalu buka Pulau biasa. Kamera berpindah tanpa sisa sentuhan. Kedua ruas termuat dari disk dengan arah dan penghalang navigasi yang tepat.
+- Vulkan Mobile dengan llvmpipe di Xvfb lulus di 390×844 dan 844×390. Empat pose, fase, pergantian pose, busana, tempo, jeda, orbit, cubit, pemulihan sudut dan keluar diuji. Uji potret juga membuka Studio, Plaza, Pulau dan slot 001.
+- Pada uji visual tambahan, simulasi yang dibekukan menyisakan peringatan lama setelah uji pembatalan. Saya mengulang dengan simulasi aktif. Mengambil koordinat segera setelah memindahkan pemain menghasilkan 3,75 m dan tujuh kegagalan pada perbandingan terhadap posisi tetap. Setelah menunggu 25 frame agar kamera stabil sebelum memproyeksikan titik, hasilnya 3,76 m dan seluruh 24 pemeriksaan lulus tanpa mengubah kamera atau toleransi. Tangkapan akhir memakai simulasi aktif dan waktu kerja dipercepat melalui skrip uji.
 
 ## Penilaian visual
 
-Saya membuka hasil render Godot Vulkan Mobile melalui Xvfb dan llvmpipe. Setiap strip memuat enam sampel dengan lebar asli 390 piksel per frame dan bagian kontrol dipotong. Strip fase melewati Rayu, Gesek, Reda, lalu mulai kembali ke Rayu.
+Saya membuka hasil render langsung pada lebar HP.
 
-| Pose | Rayu | Gesek | Reda | Sudut lain | Strip |
-| --- | --- | --- | --- | --- | --- |
-| Peluk | [Penuh](cek/duet/rayu.png) | [Penuh](cek/duet/gesek.png) | [Penuh](cek/duet/reda.png) | [Dekat](cek/duet/dekat.png) · [Wajah](cek/duet/wajah.png) · [Sisi](cek/duet/sisi-20.png) | [Fase](cek/duet/fase-peluk.png) · [Gerak](cek/duet/gerak-peluk.png) |
-| Rangkul | [Penuh](cek/duet/rangkul-rayu.png) | [Penuh](cek/duet/rangkul-gesek.png) | [Penuh](cek/duet/rangkul-reda.png) | [Dekat](cek/duet/rangkul-dekat.png) · [Wajah](cek/duet/rangkul-wajah.png) · [Sisi](cek/duet/rangkul-sisi.png) | [Fase](cek/duet/fase-rangkul.png) · [Gerak](cek/duet/gerak-rangkul.png) |
-| Tatap | [Penuh](cek/duet/tatap-rayu.png) | [Penuh](cek/duet/tatap-gesek.png) | [Penuh](cek/duet/tatap-reda.png) | [Dekat](cek/duet/tatap-dekat.png) · [Wajah](cek/duet/tatap-wajah.png) · [Sisi](cek/duet/tatap-sisi.png) | [Fase](cek/duet/fase-tatap.png) · [Gerak](cek/duet/gerak-tatap.png) |
-| Sangga | [Penuh](cek/duet/sangga-rayu.png) | [Penuh](cek/duet/sangga-gesek.png) | [Penuh](cek/duet/sangga-reda.png) | [Dekat](cek/duet/sangga-dekat.png) · [Wajah](cek/duet/sangga-wajah.png) · [Sisi](cek/duet/sangga-sisi.png) | [Fase](cek/duet/fase-sangga.png) · [Gerak](cek/duet/gerak-sangga.png) |
+- [Ghost diagonal](cek/integrasi-main/ghost.png) memperlihatkan kedua cincin ujung, panjang 3,76 m dan sudut 29°. Panel biaya serta tombol Pasang tidak menutupi rel. Label status kiri atas kecil dan agak kabur.
+- [Rangkaian](cek/integrasi-main/run.png) membedakan pagar kayu, ruas terkunci kuning dan ujung hijau. Ruas pendek di kanan tampak rapat dari sudut ini. [Dua ruas terpasang](cek/integrasi-main/placed.png) menyisakan 4 kayu. [HUD setelah Selesai](cek/integrasi-main/hud.png) kembali menampilkan analog dan aksi. Lingkaran efek sempat melintasi pagar.
+- [Peluk](cek/integrasi-main/peluk.png), [Rangkul](cek/integrasi-main/rangkul.png), [Tatap](cek/integrasi-main/tatap.png) dan [Sangga](cek/integrasi-main/sangga.png) menampilkan dua wajah serta kaki dalam bingkai Penuh. Pada Rangkul tangan bertemu dekat gelang. Di Sangga tangan belakang tersembunyi dan siluet kaki berdekatan. [Kontrol lanskap](cek/integrasi-main/kontrol-lanskap.png) berada di kanan, terpisah dari tubuh. Dalam potret tombol berada di atas dan bawah. Tidak terlihat panel menutup wajah pada sampel ini.
 
-- **Sangga** paling jelas di Dekat. Garis miring kedua tubuh, kepala yang saling mendekat dan tangan di pinggang terbaca bersama. Pada percobaan awal lutut Naia keluar dari rok, paha Kirana memotong kelim, telapak meleset hingga 8,3 cm dan kamera memotong wajah Naia. Saya mengubah pijakan, arah lutut, bentuk kain saat melangkah, sasaran lengan dan bingkai kamera. Pada hasil akhir tangan penopang di belakang masih tersembunyi. Di Sisi kedua tungkai dalam dan sepatu kadang bertumpuk secara visual.
-- **Tatap** mempertahankan dua wajah dan telapak di antara tubuh. Perbedaan tinggi jari dan tekukan siku mengurangi kesan bercermin. Saya menggeser titik temu menjauh dari poni. Masih ada celah kecil di ujung jari dan helai tipis bisa tampak menyentuh jari saat orbit ekstrem.
-- **Rangkul** paling jelas menunjukkan susunan tangan dekat gelang. Jari lebih rapat dan mengikuti ayunan, tetapi jari di bahu masih tampak sejajar. Perbedaan fase paling samar di pose ini. Rig berhenti di pergelangan. Shader melengkungkan jari dan kuku tanpa sendi per ruas.
-- **Peluk** memperlihatkan kedua wajah dari sudut utama. Tangan di dada lebih rendah sehingga poni lebih bebas. Siku Naia yang mengarah ke kamera tetap terlihat pendek. Saat zum dari Sisi, tombol sempat menutup dahi. Bingkai manual kini mengikuti posisi kepala. Zum maksimum atau orbit belakang masih bisa mengeluarkan tangan dari bingkai atau menyembunyikan satu wajah.
-- [Peluk → Rangkul](cek/duet/alih.png), [Rangkul → Tatap](cek/duet/alih-tatap.png) dan [Tatap → Sangga](cek/duet/alih-sangga.png) masing-masing 1,65 detik. [Sangga → Peluk](cek/duet/alih-peluk.png) memadukan tiga gerak selama 3,63 detik. Tidak terlihat lompatan besar di sampel akhir. Jari sempat bertumpuk ketika tangan berputar turun. Kontak belakang dan kain masih berisiko beririsan dari sudut lain.
-
-## Pengujian lokal
-
-- Godot 4.8 stable meluluskan impor, menu Tes, adegan mandiri, 33 skrip tests/test_*.gd dan naia/test_chain.gd dengan data terisolasi. Sesi pertama terhenti saat test_sim. Pengulangan test_sim lulus dengan 177 pemeriksaan dan seluruh skrip sisanya lulus.
-- Uji Vulkan 390×844, 360×640 dan 844×390 lulus. Cakupan termasuk 12 arah perpindahan pose, perubahan tujuan saat menurun dan berbalik, fase, jeda, batas tempo, perubahan pakaian, rotasi, zum dan pemulihan kamera. Galeri mencatat perpindahan sendi maksimum 2,21 cm dan rotasi 7,13° per 1/60 detik. Galat pusat telapak terhadap sasaran IK di pose menetap kurang dari 0,003 mm. Ini tidak mengukur benturan permukaan.
-- Untuk mengulang galeri dari godot-diorama, jalankan `godot --audio-driver Dummy --rendering-method mobile --rendering-driver vulkan --resolution 390x844 -s res://naia/duet/review.gd -- /tmp/cek-duet gallery` pada layar Vulkan.
-- Preset Android Tes memakai `id.luki.dioramapulau.poles`, versi 0.17.0 (40), arm64-v8a saja, tanpa flag debuggable. Tanda tangan v2 dan v3 valid dengan sertifikat yang sama seperti 0.16.0. Ikon adaptif memuat background, foreground dan monochrome. Seluruh 25 berkas mipmap identik dengan 0.16.0. aapt2 masih memperingatkan referensi tambahan themed_icon.xml yang hilang. Ikon launcher yang dirujuk aplikasi adalah icon.xml dan tersedia.
-- Aset dari APK membuka naia/tes.tscn versi 0.17.0 dan menjalankan keempat pose × tiga fase di Godot Linux. Instalasi, ikon launcher, sentuhan fisik dan performa Android belum diuji pada perangkat.
+Pengujian memakai input sintetis. Instalasi, launcher, sentuhan fisik, performa dan perilaku di berbagai GPU Android belum diuji di HP.
