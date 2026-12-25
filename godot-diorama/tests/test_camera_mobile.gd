@@ -34,6 +34,16 @@ func _run() -> void:
 		game._player.global_position = Vector3(point.x, y + 0.1, point.y)
 		rig.yaw = angle
 		rig.pitch_extra = 0.0
+		rig.zoom_t = 1.0
+		rig._smooth_target = game._player.global_position + Vector3.UP * 1.35
+		var prior: float = rig._clearance_pitch
+		var smooth := true
+		for frame in 30:
+			rig._process(1.0 / 60.0)
+			if absf(rig._clearance_pitch - prior) > 0.0501:
+				smooth = false
+			prior = rig._clearance_pitch
+		_check(smooth and prior > 0.1, "naik bertahap tanpa loncatan di %s" % point)
 		rig._process(1.0)
 		var view: Camera3D = rig._camera
 		var target: Vector3 = game._player.global_position + Vector3.UP * 1.35

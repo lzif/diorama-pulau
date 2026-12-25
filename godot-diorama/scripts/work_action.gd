@@ -103,7 +103,9 @@ func begin(cfg_v: Dictionary, builder: Node3D,
 	if _shake_node != null:
 		_shake_base_rot = _shake_node.rotation
 		_shake_base_pos = _shake_node.position
-	_build_proxy()
+	# Rangkaian tetap ditampilkan utuh oleh pratinjau selama bekerja.
+	if not cfg.get("two_points", false):
+		_build_proxy()
 	_update_visual(0.0)
 
 
@@ -134,8 +136,12 @@ func _build_proxy() -> void:
 		var record_kind := "pohon-tanam" if kind == "pohon" else \
 			"rumah-pemain" if kind == "rumah" else kind
 		_proxy = DynamicView.build_node(record_kind,
-			25.0 if kind == "pohon" else 100.0)
+			25.0 if kind == "pohon" else 100.0, cfg.get("fence_span", Vector2.ZERO))
+		if kind == "pagar" and cfg.get("fence_vertical", false):
+			_proxy.rotation.y = PI / 2
 		_proxy.position = Vector3(at.x, _ground_y(at), at.y)
+		if kind == "pagar" and cfg.get("fence_span", Vector2.ZERO) != Vector2.ZERO:
+			DynamicView.fit_fence(_proxy, _world_data, at, cfg.fence_span)
 		# Proxy konstruksi tidak boleh menabrak pemain.
 		var stack: Array = [_proxy]
 		while not stack.is_empty():
@@ -152,6 +158,9 @@ func _build_proxy() -> void:
 		_proxy_pivot = Node3D.new()
 		_proxy_pivot.position = _proxy.position
 		add_child(_proxy_pivot)
+		if kind == "pagar":
+			_proxy_pivot.rotation.y = _proxy.rotation.y
+			_proxy_pivot.scale.x = maxf(1.0, cfg.get("fence_span", Vector2.ZERO).length() / 1.9)
 		_scaffold(kind)
 	elif action in ["tanah-naik", "tanah-turun"]:
 		_proxy = Node3D.new()
