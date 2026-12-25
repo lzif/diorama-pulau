@@ -1,0 +1,41 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://naia/duet/duet.gd" id="1"]
+
+[ext_resource type="Shader" path="res://naia/duet/dusk.gdshader" id="2"]
+[ext_resource type="Shader" path="res://naia/duet/rug.gdshader" id="3"]
+
+[sub_resource type="ShaderMaterial" id="dusk"]
+shader = ExtResource("2")
+
+[sub_resource type="QuadMesh" id="sky"]
+material = SubResource("dusk")
+size = Vector2(2, 2)
+
+[sub_resource type="ShaderMaterial" id="rug"]
+shader = ExtResource("3")
+
+[sub_resource type="PlaneMesh" id="mat"]
+material = SubResource("rug")
+size = Vector2(1.74, 1.74)
+
+[node name="Duet" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Camera" type="Camera3D" parent="."]
+projection = 1
+current = true
+
+[node name="Key" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-42, 38, 0)
+light_color = Color(1, 0.896, 0.848, 1)
+light_energy = 1.15
+
+[node name="Dusk" type="MeshInstance3D" parent="Camera"]
+position = Vector3(0, 0, -6)
+extra_cull_margin = 10.0
+mesh = SubResource("sky")
+
+[node name="Rug" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.014, -0.08)
+mesh = SubResource("mat")

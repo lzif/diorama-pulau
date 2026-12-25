@@ -57,6 +57,46 @@ Arah tersimpan dalam skema 10. Lembar aksi dan Jeda menyesuaikan layar
 portrait tinggi. Uji sentuh, inset, teks kecil dan Vulkan di HP masih terbuka.
 Tindak lanjut kamera dan HUD tercatat di ronde kedua.
 
+## Badan Naia dan Kirana · 23 Desember 2026
+
+[Fase 5](FASE-5-BADAN.md) memakai satu badan dewasa untuk dua rig. Tab
+[Busana](shots-badan/creator.png) memilih Lengkap, Pakaian dalam atau
+Telanjang. Album v1 menyimpan pilihan ini bersama morph. Saat dibuka
+lagi, creator memulihkan slot terakhir yang berhasil disimpan atau
+dimuat. Uji simpan, perpindahan empat karakter, restart dan
+[Plaza](shots-badan/plaza.png) lulus di Godot 4.8 Linux. Bukti tampak
+depan, samping 90° dan belakang untuk semua kombinasi serta foto dekat
+anatomi tersedia di laporan. Android belum terverifikasi tanpa HP fisik.
+
+## Kirana · Karakter kedua · 23 Desember 2026
+
+Ronde kepala sesudah `34e01f7` memperbaiki bob, poni, rahang, kelopak,
+iris, perona, jepit, anting, kerah dan kompas. Rasio lebar rambut atas
+terhadap pipi turun dari 1,86 menjadi 1,56. Acuan sekitar 1,57. Belum
+identik 1:1. Lihat [rasio dan selisih per panel](FASE-4-KARAKTER2.md#kepala-kirana)
+dan [Naia berdampingan dengan Kirana](shots-kirana-kepala/creator-naia-kirana.png).
+Render Godot 4.8 dan tiga perpindahan preset lulus di Linux 960 × 540.
+Uji lengkap terakhir pada 4.2. Hak bot tidak diubah. Android belum
+terverifikasi tanpa HP fisik.
+
+[Fase 4](FASE-4-KARAKTER2.md) menambahkan Kirana ke [pemilih karakter](shots-karakter2/creator.png)
+di samping Naia, Laras dan Suri. Model, rig, rambut dan busana Kirana terpisah.
+[Depan](shots-karakter2/body-front.png), [profil kepala](shots-karakter2/head-left.png)
+dan [belakang](shots-karakter2/body-back.png) direkam dari Godot.
+Uji perpindahan preset, 15 slider, modul, warna, ekspresi, pose, album
+dan restart lulus di Linux. Penilaian visual dan peringatan saat keluar
+dari dunia ada di laporan. Android belum terverifikasi tanpa HP fisik.
+
+## Naia · Profil wajah · 23 Desember 2026
+
+[Fase 3](FASE-3-PROFIL.md) membandingkan [profil awal](shots-naia-3/before-detail.png)
+dan [profil baru](shots-naia-3/detail.png) pada kamera 90° yang sama.
+Hidung lebih kecil, garis bibir lebih panjang, pipi lebih tirus dan
+dagu maju dengan rahang menyapu ke leher. Kesembilan slider wajah
+lulus uji minimum, default, maksimum dan reset di Godot. [Naia, Laras
+dan Suri](shots-naia-3/presets.png) tetap memakai preset semula.
+Android belum terverifikasi tanpa HP fisik.
+
 ## Playtest Web · 23 Desember 2026
 
 [Hasil dan matriks 94 gambar](PLAYTEST-WEB-2026-12-23.md) dari

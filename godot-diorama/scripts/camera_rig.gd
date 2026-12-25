@@ -73,6 +73,12 @@ func frame_build(facing: Vector2) -> void:
 	yaw = atan2(-facing.x, -facing.y)
 	pitch_extra = 0.24
 	_process(1.0)
+	frame_bottom_sheet()
+
+
+func frame_bottom_sheet() -> void:
+	# Sisakan ruang untuk kaki pemain di atas kisi Bangun dan Kuasa.
+	_camera.v_offset = -minf(1.15, _smooth_dist * .125)
 
 
 ## Geser bingkai proyeksi selama panel menutup bagian kanan.
@@ -90,10 +96,18 @@ func frame_sheet(point: Vector3) -> void:
 	if not is_finite(x) or vp.y <= 0.0:
 		return
 	_camera.h_offset = clampf((x - vp.x * 0.26) / vp.y * 3.0, -1.8, 1.8)
+	if target_node:
+		var player := target_node.global_position + Vector3.UP
+		var depth := -(_camera.global_transform.affine_inverse() * player).z
+		if depth > 0.0:
+			var excess := _camera.unproject_position(player).x - vp.x * .49
+			var margin := excess / vp.y * 2.0 * depth * tan(deg_to_rad(_camera.fov * .5))
+			_camera.h_offset = minf(2.6, _camera.h_offset + maxf(0.0, margin))
 
 
 func clear_frame() -> void:
 	_camera.h_offset = 0.0
+	_camera.v_offset = 0.0
 	if _camera.projection == Camera3D.PROJECTION_FRUSTUM:
 		_camera.set_perspective(_camera.fov, _camera.near, _camera.far)
 

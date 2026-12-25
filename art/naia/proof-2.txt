@@ -1,0 +1,106 @@
+Baseline 04726af, benchmark.gd dari checkpoint 6
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+screen=(1280, 720) preview=(736.0, 720.0) warmup=24 samples=90
+visible_base_triangles=178232 surfaces=39 with_lods=38 shape_keys=24
+editor fps=21.92 mean_ms=45.63 p95_ms=72.12 view_primitives=188708 view_calls=13 static_MiB=68.7
+face fps=13.56 mean_ms=73.74 p95_ms=96.62 view_primitives=235102 view_calls=9 static_MiB=69.2
+slider fps=13.86 mean_ms=72.16 p95_ms=95.73 view_primitives=235102 view_calls=9 static_MiB=69.2
+LAYOUT CHECK: 204 footprint, 0 overlap
+plaza fps=5.52 mean_ms=181.00 p95_ms=211.09 view_primitives=350835 view_calls=42 static_MiB=76.7
+
+Checkpoint 6, pengukuran setelah optimasi
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+screen=(1280, 720) preview=(736.0, 720.0) warmup=24 samples=90
+visible_base_triangles=118520 surfaces=39 with_lods=38 shape_keys=27
+editor fps=24.51 mean_ms=40.80 p95_ms=72.10 view_primitives=74738 view_calls=13 static_MiB=69.0
+face fps=14.44 mean_ms=69.27 p95_ms=93.27 view_primitives=179456 view_calls=9 static_MiB=69.5
+slider fps=14.41 mean_ms=69.41 p95_ms=94.56 view_primitives=179456 view_calls=9 static_MiB=69.5
+LAYOUT CHECK: 204 footprint, 0 overlap
+plaza fps=5.77 mean_ms=173.43 p95_ms=203.69 view_primitives=236733 view_calls=42 static_MiB=77.1
+
+Checkpoint 6, verifikasi ulang dari profil kosong · verify-creator.sh · exit 0
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+Eyes Blink default=0.0 values=[0.0, 0.5, 1.0, 0.0]
+Face JawWidth default=0.0 values=[0.0, 0.5, 1.0, 0.0]
+Blouse off/on res://addons/Godot-MToon-Shader/mtoon_cull_off.gdshader bones=18
+Glance Head degrees=8.41960577949963 blink=1.00000023841858 PASS
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+UI failures 0
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+UI failures 0
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+min eye_height=1.4285470135808
+base eye_height=1.56
+max eye_height=1.69718708193302
+cross eye_height=1.49716301423311
+inverse eye_height=1.6218030782938
+EXTREMES PASS
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+LAYOUT CHECK: 204 footprint, 0 overlap
+output/plaza-old.png (-25.69011, 4.962141, -3.821098) OK
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+LAYOUT CHECK: 204 footprint, 0 overlap
+output/plaza-new.png (-25.69011, 4.962141, -3.821098) OK
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+screen=(1280, 720) preview=(736.0, 720.0) warmup=24 samples=90
+visible_base_triangles=118520 surfaces=39 with_lods=38 shape_keys=27
+editor fps=24.97 mean_ms=40.05 p95_ms=66.66 view_primitives=74738 view_calls=13 static_MiB=69.0
+face fps=16.07 mean_ms=62.22 p95_ms=89.34 view_primitives=179456 view_calls=9 static_MiB=69.5
+slider fps=16.23 mean_ms=61.62 p95_ms=84.04 view_primitives=179456 view_calls=9 static_MiB=69.5
+LAYOUT CHECK: 204 footprint, 0 overlap
+plaza fps=5.96 mean_ms=167.87 p95_ms=210.06 view_primitives=236733 view_calls=42 static_MiB=77.1
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+Wrote Naia slot 3
+Wrote Laras slot 4
+Wrote Suri slot 5
+ALBUM restart=false failures=0
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+LAYOUT CHECK: 204 footprint, 0 overlap
+Restored Naia slot 3
+Restored Laras slot 4
+Restored Suri slot 5
+ALBUM restart=true failures=0
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+LAYOUT CHECK: 204 footprint, 0 overlap
+WORLD spawn=(-18.4, 3.409298, -3.6) same_slot_and_pose=true capture=OK
+
+Video · demo.gd dan ffprobe
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+LAYOUT CHECK: 204 footprint, 0 overlap
+DEMO frames=416 failures=0
+[STREAM]
+width=960
+height=540
+duration=26.000000
+nb_frames=416
+[/STREAM]
+
+SHA-256
+b61c0752caffb5dcc47d4b208867e9558f963a5a62deb987dcde9f5e1cd2de8b  godot-diorama/naia/naia.vrm
+36120967ce507eb2224f3fb89dae16565c1f8120f2461a56d0257f05eed2efb4  art/naia/naia.blend
+4f047f64743b29065baa66b83bce5a8e935c76760dba21c4cbf7a1ac5ba2ed54  shots-naia-2/06/studio.mp4

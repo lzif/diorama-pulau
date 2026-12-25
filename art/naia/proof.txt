@@ -1,0 +1,104 @@
+Uji awal Godette di proyek sementara (v2.1.0-assetlib)
+SCRIPT ERROR: Parse Error: Not all code paths return a value.
+          at: GDScript::reload (res://addons/vrm/1.0/VRMC_springBone.gd:287)
+SCRIPT ERROR: Parse Error: Not all code paths return a value.
+          at: GDScript::reload (res://addons/vrm/1.0/VRMC_materials_mtoon.gd:468)
+SCRIPT ERROR: Parse Error: Not all code paths return a value.
+          at: GDScript::reload (res://addons/vrm/1.0/VRMC_materials_hdr_emissiveMultiplier.gd:11)
+SCRIPT ERROR: Parse Error: Not all code paths return a value.
+          at: GDScript::reload (res://addons/vrm/1.0/VRMC_materials_hdr_emissiveMultiplier.gd:33)
+
+Uji Godette dengan e15199f dan patch pemetaan ShaderMaterial
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+Import VRM: res://Godette_vrm_v4.vrm ----------------------
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+Face Face res://addons/Godot-MToon-Shader/mtoon.gdshader
+Body Body res://addons/Godot-MToon-Shader/mtoon.gdshader
+MToon surfaces=2 frame=OK
+
+Naia before
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+Import VRM: res://naia/naia.vrm ----------------------
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+Eyes Blink default=0.0 values=[0.0, 0.5, 1.0, 0.0]
+Face JawWidth default=0.0 values=[0.0, 0.5, 1.0, 0.0]
+Blouse off/on res://addons/Godot-MToon-Shader/mtoon_cull_off.gdshader bones=18
+Glance Head degrees=8.41960577949963 blink=1.00000023841858 PASS
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+front (1200, 1440) OK
+quarter (1200, 1440) OK
+profile (1200, 1440) OK
+jaw (1200, 1440) OK
+glance (1200, 1440) OK
+half (1200, 1440) OK
+blink (1200, 1440) OK
+
+Naia after
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+Import VRM: res://naia/naia.vrm ----------------------
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+Eyes Blink default=0.0 values=[0.0, 0.5, 1.0, 0.0]
+Face JawWidth default=0.0 values=[0.0, 0.5, 1.0, 0.0]
+Blouse off/on res://addons/Godot-MToon-Shader/mtoon_cull_off.gdshader bones=18
+Glance Head degrees=8.41960577949963 blink=1.00000023841858 PASS
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+front (1200, 1440) OK
+quarter (1200, 1440) OK
+profile (1200, 1440) OK
+jaw (1200, 1440) OK
+glance (1200, 1440) OK
+half (1200, 1440) OK
+blink (1200, 1440) OK
+
+verify.sh di salinan bersih, direktori sementara disingkat
+Import VRM: res://naia/naia.vrm ----------------------
+Glance Head degrees=8.41960577949963 blink=1.00000023841858 PASS
+Import VRM: res://naia/naia.vrm ----------------------
+Glance Head degrees=8.41960577949963 blink=1.00000023841858 PASS
+front identical
+quarter identical
+profile identical
+blink identical
+half identical
+jaw identical
+glance identical
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+LAYOUT CHECK: 204 footprint, 0 overlap
+shots-naia/plaza.png (-25.69011, 4.962141, -3.821098) OK
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.305 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 19.1.7, 256 bits)
+
+LAYOUT CHECK: 204 footprint, 0 overlap
+shots-naia/plaza-old.png (-25.69011, 4.962141, -3.821098) OK
+
+SHA-256 aset dan frame yang disimpan
+8e20f1133a24bd806eddf4b2c5465fff5e96f5019da0dd0977b751f6dfe87d34  art/naia/naia.blend
+72115b55ab78eaad40192f1fc168b60a264f2f7ca059252e10e080c7621bb8bf  godot-diorama/naia/naia.vrm
+c1c9058babc3b40d73683b7ee7dbe0bdabd4566aab3543ec2f53561ea32771d7  shots-naia/blink.png
+ab3baa5b979cb9947c848dad4b953bd874f673a08dfa40b9da97b9c21fe81924  shots-naia/front.png
+54d5fc912fbe36cb12cc83e21a2cbaaafd091eac73e63923917cc6d3ed4e7e05  shots-naia/glance.png
+2dad6eae3418177024a0ce8c057cb099e3b6e69530caed03f8bac283e8ebc06f  shots-naia/half.png
+5d80c1d68570e9cccb7ce4d53e2667167ee392fed64ccf474859294e9d29516a  shots-naia/jaw.png
+1d9c36a7d6f9be593739b332a60a292eb9872909e9c114d50635dd50417866ed  shots-naia/plaza-old.png
+e9d86fbe8aef15dda26e10443fa7cc947d71eb2ac2af8a5e67e31e9e2d163c1c  shots-naia/plaza.png
+bc26d344088451e2ad4f3a322308e15bd9946f3b69bac1de90a9c83821ae26f5  shots-naia/profile.png
+33f067eafe4aedebebc837ef32ce698c627338522b88bd612a02b2289744c74b  shots-naia/quarter.png
